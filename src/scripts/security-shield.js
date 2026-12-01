@@ -7,7 +7,7 @@
   if (!/^https?:$/i.test(location.protocol)) return;
 
   const { api, getSettings, isHostInList } = cfg;
-  const { normalizeHost, isSafeBrandHost, inspectUrlThreat } = intel;
+  const { normalizeHost, isSafeBrandHost, inspectUrlThreat, inspectDownloadThreat } = intel;
   const host = normalizeHost(location.hostname);
 
   let blockTriggered = false;
@@ -221,6 +221,8 @@
   };
 
   // Capture-phase click guard for dangerous downloads & malicious outbound links (EICAR, AMTSO, .ps1/.bat/.exe baits)
+  const TRUSTED_PAYMENTS = ['stripe.com', 'paypal.com', 'sslcommerz.com', 'bkash.com', 'nagad.com.bd', 'shopify.com', 'adyen.com', 'checkout.com', 'razorpay.com', 'braintreegateway.com'];
+
   const attachClickGuard = (settings) => {
     document.addEventListener('click', (e) => {
       if (blockTriggered) return;
@@ -234,18 +236,20 @@
       } catch (_) {
         return;
       }
-      const hit = inspectUrlThreat(absUrl);
+      const dlAttr = anchor.getAttribute('download') || '';
+      const hit = inspectUrlThreat(absUrl) || (typeof inspectDownloadThreat === 'function' ? inspectDownloadThreat(absUrl, location.href, dlAttr) : null);
       if (!hit) return;
+      const targetHost = normalizeHost(absUrl) || host;
       const catEnabled = hit.category === 'scam'
-        ? Boolean(settings.features.scamProtection) && !isHostInList(normalizeHost(absUrl), settings.scamAllowedSites)
-        : Boolean(settings.features.malwareProtection) && !isHostInList(normalizeHost(absUrl), settings.malwareAllowedSites);
+        ? Boolean(settings.features.scamProtection) && !isHostInList(targetHost, settings.scamAllowedSites)
+        : Boolean(settings.features.malwareProtection) && !isHostInList(targetHost, settings.malwareAllowedSites);
       if (!catEnabled) return;
 
       e.preventDefault();
       e.stopImmediatePropagation();
       api.runtime.sendMessage({
         action: 'wblock:security:isSessionAllowed',
-        host: normalizeHost(absUrl),
+        host: targetHost,
         category: hit.category
       }).then((sess) => {
         if (sess && sess.allowed) {
@@ -260,6 +264,48 @@
           }).catch(() => {});
         }
       }).catch(() => {});
+    }, true);
+
+    // Formjacking / payment-skimmer & plaintext password form guard
+    document.addEventListener('submit', (e) => {
+      if (blockTriggered || !settings.features.scamProtection) return;
+      if (isHostInList(host, settings.scamAllowedSites) || isSafeBrandHost(host)) return;
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      const hasSensitive = Boolean(form.querySelector('input[type="password"], input[autocomplete*="cc-"], input[name*="card" i]'));
+      if (!hasSensitive) return;
+
+      let actionUrl = '';
+      try {
+        actionUrl = new URL(form.getAttribute('action') || location.href, location.href).href;
+      } catch (_) {
+        return;
+      }
+      const actionHost = normalizeHost(actionUrl);
+      const isPrivateLan = /^(?:localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(actionHost);
+      if (!isPrivateLan && /^http:\/\//i.test(actionUrl)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        triggerBlock({
+          category: 'scam',
+          source: 'Form Security Shield',
+          reason: `Blocked unencrypted HTTP submission of password/card fields to ${actionHost}.`
+        });
+        return;
+      }
+
+      if (actionHost && actionHost !== host && !actionHost.endsWith('.' + host) && !host.endsWith('.' + actionHost)) {
+        const isKnownPayment = TRUSTED_PAYMENTS.some((d) => actionHost === d || actionHost.endsWith('.' + d));
+        if (!isKnownPayment) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          triggerBlock({
+            category: 'scam',
+            source: 'Formjacking / Skimmer Shield',
+            reason: `Blocked suspicious cross-origin form submission of sensitive data from ${host} to ${actionHost}.`
+          });
+        }
+      }
     }, true);
   };
 
@@ -291,6 +337,16 @@
     revealDocument();
 
     if (!settings.features.malwareProtection && !settings.features.scamProtection) return;
+
+    document.addEventListener('wblock-security-threat', (ev) => {
+      const detail = ev && ev.detail ? ev.detail : null;
+      if (!detail || blockTriggered) return;
+      const cat = detail.category === 'scam' ? 'scam' : 'malware';
+      const enabled = cat === 'scam'
+        ? Boolean(settings.features.scamProtection) && !isHostInList(host, settings.scamAllowedSites)
+        : Boolean(settings.features.malwareProtection) && !isHostInList(host, settings.malwareAllowedSites);
+      if (enabled) triggerBlock(detail);
+    });
 
     attachClickGuard(settings);
 

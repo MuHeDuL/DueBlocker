@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.5.2] — 2026-12-02
+
+### Added
+- **Zero-Compromise Download, Clipboard & Formjacking Shield + 7,930 Offline Threat Rules:**
+  - **Real-Time Browser Download Guard (`downloads` API in `src/background.js`, `src/shared/threat-intel.js`, `src/warning/blocked.js`):** Cancels, removes, and erases flagged downloads **before** execution — stopping double-extension masquerades (`*.pdf.exe`, `*.jpg.scr`), high-risk OS script payloads (`.hta`, `.vbs`, `.ps1`, `.bat`, `.cmd`, `.scr`, `.pif`, `.lnk`, `.reg`), MotW-bypass disk images (`.iso`, `.img`, `.vhd`), `blob:`/`data:` executable droppers, and unverified executables/installers from untrusted domains with a full-screen Warning Page displaying the blocked filename.
+  - **7,930 Live Offline Threat Intelligence Rules (`src/rules/malware_rules.json`, `src/rules/scam_rules.json`, `src/shared/threat-feeds.js`):** Bundled `1,930` active **Abuse.ch URLhaus** + curated malware domains and `6,000` active **Phishing Army** + curated phishing/scam domains (`O(1)` `Set` lookup + MV3 DNR subresource blocks) 100% locally offline.
+  - **MAIN-World Clipboard Hijack Shield (`src/scripts/security-shield-main.js`):** Blocks silent ClickFix `navigator.clipboard.writeText()` and `copy` hijacks attempting to inject `powershell`, `mshta`, `cmd /c`, `certutil`, or `curl | sh` commands and immediately raises the Malware Warning Page.
+  - **Formjacking / Payment Skimmer & Insecure Password Guard (`src/scripts/security-shield.js`):** Blocks forms with password or credit-card fields submitting cross-origin to unverified third-party domains or unencrypted `http://` public hosts.
+
 ## [1.5.1] — 2026-12-02
 
 ### Improved

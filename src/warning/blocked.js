@@ -9,6 +9,7 @@
   const rawTargetUrl = params.get('url') || '';
   const source = params.get('source') || 'Offline Threat Database';
   const reason = params.get('reason') || 'Suspicious or known malicious behavior detected.';
+  const filename = params.get('filename') || '';
 
   let safeTargetUrl = '';
   let targetHost = '';
@@ -29,6 +30,8 @@
   const blockedCategory = document.getElementById('blockedCategory');
   const blockedSource = document.getElementById('blockedSource');
   const blockedReason = document.getElementById('blockedReason');
+  const blockedFileRow = document.getElementById('blockedFileRow');
+  const blockedFilename = document.getElementById('blockedFilename');
   const blockedUrl = document.getElementById('blockedUrl');
   const goBackBtn = document.getElementById('goBackBtn');
   const toggleBypassBtn = document.getElementById('toggleBypassBtn');
@@ -52,6 +55,11 @@
   blockedHost.textContent = targetHost || 'Unknown website';
   blockedSource.textContent = source;
   blockedReason.textContent = reason;
+  if (filename && blockedFileRow && blockedFilename) {
+    blockedFileRow.hidden = false;
+    blockedFilename.textContent = filename;
+    headlineText.textContent = 'Dangerous file download blocked';
+  }
   blockedUrl.textContent = safeTargetUrl || 'Not available';
 
   const isSimulationUrl =

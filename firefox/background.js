@@ -3,6 +3,7 @@
 
   if (typeof importScripts === 'function') {
     if (!globalThis.WBlockConfig) importScripts('shared/config.js');
+    if (!globalThis.WBlockThreatFeeds) importScripts('shared/threat-feeds.js');
     if (!globalThis.WBlockThreatIntel) importScripts('shared/threat-intel.js');
   }
 
@@ -17,7 +18,7 @@
     saveSettings,
     mergeSettings
   } = globalThis.WBlockConfig;
-  const { inspectUrlThreat } = globalThis.WBlockThreatIntel || {};
+  const { inspectUrlThreat, inspectDownloadThreat } = globalThis.WBlockThreatIntel || {};
 
   const DNR_RULE_IDS = {
     GPC: 1001,
@@ -780,7 +781,7 @@
     });
   }
 
-  const buildWarningPageUrl = (targetUrl, category, source, reason) => {
+  const buildWarningPageUrl = (targetUrl, category, source, reason, filename = '') => {
     const base = api.runtime.getURL('warning/blocked.html');
     const qs = new URLSearchParams({
       type: category === 'scam' ? 'scam' : 'malware',
@@ -788,6 +789,7 @@
       source: String(source || 'Offline Threat Database'),
       reason: String(reason || 'Suspicious or malicious activity detected.')
     });
+    if (filename) qs.set('filename', String(filename));
     return `${base}?${qs.toString()}`;
   };
 
@@ -867,6 +869,43 @@
   if (api.tabs && api.tabs.onRemoved) {
     api.tabs.onRemoved.addListener((tabId) => {
       tabSafeHistory.delete(tabId);
+    });
+  }
+
+  // Real-time Download Guard (cancels & erases risky downloads BEFORE saving/running)
+  if (api.downloads && api.downloads.onCreated) {
+    api.downloads.onCreated.addListener(async (item) => {
+      if (!item || typeof item.id !== 'number') return;
+      if (typeof inspectDownloadThreat !== 'function') return;
+
+      const rawUrl = item.finalUrl || item.url || '';
+      const referrer = item.referrer || '';
+      if (!rawUrl || /^(?:moz|chrome|safari-web)-extension:/i.test(rawUrl)) return;
+
+      const filename = String(item.filename || '').split(/[\\/]/).pop() || '';
+      const hit = inspectDownloadThreat(rawUrl, referrer, filename);
+      if (!hit) return;
+
+      const settings = cachedSettings || await refreshCachedSettings();
+      await loadSessionAllows();
+      const targetUrl = /^(?:blob|data):/i.test(rawUrl) && /^https?:/i.test(referrer) ? referrer : rawUrl;
+      const host = normalizeHost(targetUrl) || normalizeHost(referrer);
+
+      if (!settings || !settings.enabled || isHostInList(host, settings.disabledSites)) return;
+      if (!settings.features.malwareProtection || isHostInList(host, settings.malwareAllowedSites)) return;
+      if (host && isSessionHostAllowedSync(host, 'malware')) return;
+
+      // Cancel and remove immediately so no malicious file remains on disk
+      await api.downloads.cancel(item.id).catch(() => {});
+      if (typeof api.downloads.removeFile === 'function') {
+        await api.downloads.removeFile(item.id).catch(() => {});
+      }
+      await api.downloads.erase({ id: item.id }).catch(() => {});
+
+      queueStatIncrement('malwareBlocked', 1);
+      const displayName = filename || rawUrl.split('/').pop().split(/[?#]/)[0] || 'suspicious-file';
+      const warnUrl = buildWarningPageUrl(targetUrl, 'malware', hit.source, hit.reason, displayName);
+      await api.tabs.create({ url: warnUrl }).catch(() => {});
     });
   }
 

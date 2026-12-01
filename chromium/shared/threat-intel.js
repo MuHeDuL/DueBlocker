@@ -25,8 +25,32 @@
     'dutchbanglabank.com', 'steam.com', 'steampowered.com', 'steamcommunity.com',
     'adobe.com', 'dropbox.com', 'zoom.us', 'yahoo.com', 'nytimes.com', 'variety.com',
     'news.com.au', 'theaustralian.com.au', 'prothomalo.com', 'python.org', 'nodejs.org',
-    'videolan.org', 'obsproject.com', '7-zip.org', 'notepad-plus-plus.org', 'gimp.org'
+    'videolan.org', 'obsproject.com', '7-zip.org', 'notepad-plus-plus.org', 'gimp.org',
+    'ubuntu.com', 'fedoraproject.org', 'debian.org', 'nvidia.com', 'amd.com', 'intel.com',
+    'slack.com', 'spotify.com', 'npmjs.com', 'pypi.org', 'sourceforge.net', 'jetbrains.com'
   ];
+
+  // Build O(1) offline lookup Sets from bundled Abuse.ch URLhaus & Phishing Army feeds
+  let malwareFeedSet = null;
+  let scamFeedSet = null;
+  const ensureFeedSets = () => {
+    if (!malwareFeedSet) {
+      const f = root.WBlockThreatFeeds;
+      malwareFeedSet = new Set(f && Array.isArray(f.malware) ? f.malware : []);
+      scamFeedSet = new Set(f && Array.isArray(f.scam) ? f.scam : []);
+    }
+  };
+
+  const matchDomainSet = (host, set) => {
+    if (!host || !set || set.size === 0) return null;
+    if (set.has(host)) return host;
+    const parts = host.split('.');
+    for (let i = 1; i < parts.length - 1; i++) {
+      const parent = parts.slice(i).join('.');
+      if (set.has(parent)) return parent;
+    }
+    return null;
+  };
 
   // Curated offline Malware / Cryptojacking / Dropper / Scareware / Malware-Test domains
   const MALWARE_DOMAIN_REASONS = {
@@ -232,6 +256,24 @@
       };
     }
 
+    ensureFeedSets();
+    const feedMal = matchDomainSet(host, malwareFeedSet);
+    if (feedMal) {
+      return {
+        category: 'malware',
+        source: 'URLhaus Offline Feed',
+        reason: `Active malware / C2 host listed in offline URLhaus database (${feedMal}).`
+      };
+    }
+    const feedScam = matchDomainSet(host, scamFeedSet);
+    if (feedScam) {
+      return {
+        category: 'scam',
+        source: 'Phishing Army Offline Feed',
+        reason: `Active phishing / scam domain listed in offline Phishing Army database (${feedScam}).`
+      };
+    }
+
     if (isSafeBrandHost(host)) return null;
 
     // 4. High-risk executable script or suspicious binary download on untrusted domains
@@ -303,11 +345,89 @@
     return null;
   };
 
+  const DOUBLE_EXT_RE = /\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|webp|mp[34]|mov|avi|txt|rtf|csv|zip|rar|7z)\.(?:exe|msi|scr|bat|cmd|ps1|vbs|vbe|hta|js|jse|wsf|wsh|pif|lnk|jar)$/i;
+  const STRICT_DANGER_SCRIPT_EXT_RE = /\.(?:hta|vbs|vbe|ps1|bat|cmd|scr|pif|jse|wsf|wsh|cpl|reg|lnk|msc)$/i;
+  const DISK_MOTW_EXT_RE = /\.(?:iso|img|vhd|vhdx)$/i;
+  const INSTALLER_EXT_RE = /\.(?:exe|msi|apk|dmg|pkg|jar)$/i;
+
+  const inspectDownloadThreat = (rawUrl, referrerUrl = '', filename = '') => {
+    const urlHit = inspectUrlThreat(rawUrl);
+    if (urlHit) {
+      return {
+        ...urlHit,
+        category: 'malware',
+        reason: `${urlHit.reason} (Blocked before download)`
+      };
+    }
+    const refHit = referrerUrl ? inspectUrlThreat(referrerUrl) : null;
+    if (refHit) {
+      return {
+        category: 'malware',
+        source: refHit.source,
+        reason: `Download originated from flagged ${refHit.category} source (${refHit.reason}).`
+      };
+    }
+
+    const cleanFile = String(filename || '').split(/[\\/]/).pop().split(/[?#]/)[0].trim();
+    let urlPathFile = '';
+    try {
+      const parsed = new URL(rawUrl);
+      urlPathFile = parsed.pathname.split('/').pop() || '';
+    } catch (_) {}
+    const checkName = cleanFile || urlPathFile;
+    const effectiveUrl = rawUrl.startsWith('blob:') || rawUrl.startsWith('data:') ? (referrerUrl || rawUrl) : rawUrl;
+    const host = normalizeHost(effectiveUrl);
+    const trustedPublisher = isSafeBrandHost(host);
+
+    if (checkName && DOUBLE_EXT_RE.test(checkName)) {
+      return {
+        category: 'malware',
+        source: 'Zero-Compromise Download Shield',
+        reason: `Blocked double-extension malware masquerade file (${checkName}).`
+      };
+    }
+
+    if (/^(?:blob|data):/i.test(rawUrl) && checkName && (STRICT_DANGER_SCRIPT_EXT_RE.test(checkName) || INSTALLER_EXT_RE.test(checkName) || DISK_MOTW_EXT_RE.test(checkName))) {
+      return {
+        category: 'malware',
+        source: 'Zero-Compromise Download Shield',
+        reason: `Blocked client-side Blob/Data executable dropper (${checkName}).`
+      };
+    }
+
+    if (checkName && STRICT_DANGER_SCRIPT_EXT_RE.test(checkName) && !trustedPublisher) {
+      return {
+        category: 'malware',
+        source: 'Zero-Compromise Download Shield',
+        reason: `Blocked high-risk executable script file (${checkName}) from unverified source (${host || 'unknown'}).`
+      };
+    }
+
+    if (checkName && DISK_MOTW_EXT_RE.test(checkName) && !trustedPublisher) {
+      return {
+        category: 'malware',
+        source: 'Zero-Compromise Download Shield',
+        reason: `Blocked disk image file (${checkName}) that can bypass OS Mark-of-the-Web warnings.`
+      };
+    }
+
+    if (checkName && INSTALLER_EXT_RE.test(checkName) && !trustedPublisher) {
+      return {
+        category: 'malware',
+        source: 'Zero-Compromise Download Shield',
+        reason: `Unverified executable installer (${checkName}) from ${host || 'unknown source'} paused before saving.`
+      };
+    }
+
+    return null;
+  };
+
   root.WBlockThreatIntel = {
     normalizeHost,
     isSafeBrandHost,
     MALWARE_DOMAIN_REASONS,
     SCAM_DOMAIN_REASONS,
-    inspectUrlThreat
+    inspectUrlThreat,
+    inspectDownloadThreat
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
