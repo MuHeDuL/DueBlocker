@@ -73,12 +73,8 @@
     if (settings.features.fbAdBlocker) {
       parts.push(`
         section:has([aria-label*="sponsored content" i]):not(:has([role="feed"])),
-        div[role="feed"] > div:has(a[href*="/ads/about"]),
-        div[data-pagelet^="FeedUnit"]:has(a[href*="/ads/about"]),
         div[aria-posinset]:has(a[href*="/ads/about"]),
-        div[role="feed"] > div:has(a[href^="?"] svg use),
-        div[data-pagelet^="FeedUnit"]:has(a[href^="?"] svg use),
-        div[aria-posinset]:has(a[href^="?"] svg use),
+        div[data-pagelet^="FeedUnit"]:has(a[href*="/ads/about"]),
         a[href*="/ads/about"],
         a[href*="ads/library"],
         [aria-label="Sponsored"],
@@ -227,29 +223,35 @@
 
   // Walks up from an ad marker (e.g. a[href*="/ads/about"]) to the exact single feed post card
   const findFeedPostCard = (marker) => {
+    const fast = marker.closest('div[aria-posinset], div[data-pagelet^="FeedUnit"]');
+    if (fast) return fast;
+
     let cur = marker;
     let bestCard = null;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
+    for (let depth = 0; depth < 24 && cur && cur !== document.body && cur !== document.documentElement; depth++) {
       const parent = cur.parentElement;
       if (!parent) break;
       const pRole = parent.getAttribute('role');
       if (pRole === 'feed') return cur;
-      if (cur.hasAttribute('aria-posinset') || (cur.dataset.pagelet && cur.dataset.pagelet.startsWith('FeedUnit'))) {
-        return cur;
-      }
       if (countPostsInside(parent) > 1) {
         return bestCard || cur;
       }
-      if (
-        cur.querySelector('[data-ad-rendering-role="profile_name"], [aria-label^="Actions for this post"], [role="article"], h4') &&
-        cur.querySelector('[data-ad-rendering-role="like_button"], [aria-label*="Like"], [aria-label*="Comment"], [aria-label*="Actions for this post"]')
-      ) {
+      if (cur.querySelector('[aria-label^="Actions for this post"], [data-ad-rendering-role="profile_name"], [role="article"]')) {
         bestCard = cur;
       }
       cur = parent;
     }
     return bestCard;
   };
+
+  const HEADER_IGNORE_SELECTOR = [
+    'h1', 'h2', 'h3', 'h4', 'strong', 'blockquote',
+    '[data-ad-comet-preview="message"]', '[data-ad-preview="message"]',
+    '[data-ad-rendering-role="story_message"]', '[data-ad-rendering-role="image"]',
+    '[data-ad-rendering-role="meta"]', '[data-ad-rendering-role="cta-"]',
+    '[data-ad-rendering-role="like_button"]', '[data-ad-rendering-role="comment_button"]',
+    '[data-ad-rendering-role="share_button"]', '[role="toolbar"]'
+  ].join(', ');
 
   const isSponsoredFeedUnit = (unit) => {
     if (!unit) return false;
@@ -260,36 +262,18 @@
       return true;
     }
 
-    const unitRect = unit.getBoundingClientRect();
-
-    // Detect Facebook's SVG <use> obfuscated "Sponsored" / "Ad" link in the post header
-    // (e.g. <a href="?__cft__[0]=...#?ckg" target="_blank"><svg><use xlink:href="#SvgWml..."/></svg></a>)
-    for (const a of unit.querySelectorAll('a')) {
-      if (a.closest('[data-ad-comet-preview="message"], [data-ad-preview="message"], [data-ad-rendering-role="story_message"], [data-ad-rendering-role="image"], [data-ad-rendering-role="meta"], [data-ad-rendering-role="cta-"], blockquote')) {
-        continue;
-      }
-      try {
-        const r = a.getBoundingClientRect();
-        if (r.width < 2 || r.height < 2) continue;
-        if (unitRect.height > 0 && (r.top - unitRect.top > 260 || r.top - unitRect.top < -20)) continue;
-      } catch (_) {}
-      const rawHref = a.getAttribute('href') || '';
-      if (a.querySelector('svg use') && (rawHref.startsWith('?') || rawHref.startsWith('#') || rawHref.includes('#?') || a.getAttribute('target') === '_blank')) {
-        return true;
-      }
+    // Fast 0-reflow check for Facebook's SVG <use> obfuscated "Sponsored" / "Ad" header link
+    for (const a of unit.querySelectorAll('a[href^="?"], a[href*="#?"]')) {
+      if (a.closest(HEADER_IGNORE_SELECTOR)) continue;
+      if (a.querySelector('svg use')) return true;
     }
 
+    // Scan only compact header metadata nodes (avoids post body, media & reaction buttons)
     const candidates = unit.querySelectorAll('a, span, div[aria-label], svg[aria-label]');
     let checked = 0;
     for (const el of candidates) {
-      if (checked >= 250) break;
-      if (el.closest('h1, h2, h3, h4, strong, blockquote, [data-ad-comet-preview="message"], [data-ad-preview="message"]')) continue;
-
-      try {
-        const r = el.getBoundingClientRect();
-        if (r.width < 2 || r.height < 2) continue;
-        if (unitRect.height > 0 && (r.top - unitRect.top > 240 || r.top - unitRect.top < -20)) continue;
-      } catch (_) {}
+      if (checked >= 55) break;
+      if (el.closest(HEADER_IGNORE_SELECTOR)) continue;
 
       const aria = cleanZw(el.getAttribute('aria-label') || '');
       if (aria && SPONSORED_RE.test(aria)) return true;
@@ -301,14 +285,21 @@
       }
 
       const rawText = cleanZw(el.textContent || '');
-      if (rawText.length > 2000) continue;
+      if (rawText.length > 64) continue;
       checked += 1;
 
       if (rawText && rawText.length <= 32 && SPONSORED_RE.test(rawText)) {
         return true;
       }
 
-      if (el.children.length > 0 && el.children.length <= 250 && (rawText || el.querySelector('[aria-labelledby], use'))) {
+      // Only run Range-based visual reconstruction on genuine obfuscated multi-span words
+      if (
+        el.children.length >= 4 &&
+        el.children.length <= 45 &&
+        rawText.length >= 2 &&
+        rawText.length <= 40 &&
+        !el.querySelector('svg, img, video, h1, h2, h3, h4')
+      ) {
         const visual = readVisualLabel(el);
         if (visual && visual.length <= 32 && SPONSORED_RE.test(visual)) {
           return true;
@@ -335,14 +326,15 @@
 
   const collectFeedUnits = () => {
     const set = new Set();
-    for (const marker of document.querySelectorAll('[data-ad-rendering-role="profile_name"], [aria-label^="Actions for this post"], [role="article"]')) {
-      if (marker.parentElement && marker.parentElement.closest('[role="article"]')) continue;
-      const card = findFeedPostCard(marker);
-      if (card && countPostsInside(card) <= 1) set.add(card);
+    for (const el of document.querySelectorAll('div[aria-posinset], div[data-pagelet^="FeedUnit"], div[role="feed"] > div')) {
+      if (el.dataset.dueblockerHidden) continue;
+      if (countPostsInside(el) <= 1) set.add(el);
     }
-    for (const el of document.querySelectorAll('div[data-pagelet^="FeedUnit"], div[aria-posinset], div[role="feed"] > div')) {
-      if (countPostsInside(el) <= 1 && el.querySelector('[data-ad-rendering-role="profile_name"], [role="article"], h2, h3, h4, a[role="link"]')) {
-        set.add(el);
+    if (set.size === 0) {
+      for (const marker of document.querySelectorAll('[aria-label^="Actions for this post"], [data-ad-rendering-role="profile_name"]')) {
+        if (marker.closest('[data-dueblocker-hidden]')) continue;
+        const card = findFeedPostCard(marker);
+        if (card && countPostsInside(card) <= 1) set.add(card);
       }
     }
     return Array.from(set);
@@ -416,13 +408,13 @@
     if (!settings.features.fbAdBlocker) return 0;
     let hiddenCount = 0;
 
-    // 1. In-feed Reels cards containing Sponsored/Ad markers
-    const reelCards = document.querySelectorAll('div:has(> a[href*="/reel/"])');
-    for (const card of reelCards) {
-      if (card.dataset.dueblockerHidden) continue;
+    // 1. In-feed Reels cards containing Sponsored/Ad markers (query links directly, never div:has)
+    for (const link of document.querySelectorAll('a[href*="/reel/"]')) {
+      const card = link.parentElement;
+      if (!card || card.dataset.dueblockerHidden || card.closest('[data-dueblocker-hidden]')) continue;
       if (card.querySelectorAll('a[href*="/reel/"]').length > 2) continue;
       const isAd = Boolean(card.querySelector('a[href*="/ads/about"], [aria-label*="sponsored content" i], a[href^="?"] svg use, a[href*="#?"] svg use')) ||
-        Array.from(card.querySelectorAll('span, [aria-label]')).some((el) => {
+        Array.from(card.querySelectorAll('span, [aria-label]')).slice(0, 20).some((el) => {
           const txt = cleanZw(el.textContent || '');
           const aria = cleanZw(el.getAttribute('aria-label') || '');
           return (txt.length > 0 && txt.length <= 32 && SPONSORED_RE.test(txt)) || SPONSORED_RE.test(aria);
@@ -486,7 +478,7 @@
     // Fast path: catch any feed post containing explicit /ads/about or SVG <use> sponsor links
     if (settings.features.fbAdBlocker) {
       for (const marker of document.querySelectorAll('a[href*="/ads/about"], a[href*="ads/library"], a[href^="?"] svg use, a[href*="#?"] svg use')) {
-        if (marker.closest('[data-dueblocker-hidden], [data-ad-rendering-role="story_message"], [data-ad-rendering-role="image"], [data-ad-rendering-role="meta"], [data-ad-rendering-role="cta-"]')) continue;
+        if (marker.closest('[data-dueblocker-hidden], ' + HEADER_IGNORE_SELECTOR)) continue;
         const card = findFeedPostCard(marker);
         if (card && hideNode(card, 'feed-ad')) {
           adsHiddenNow += 1;
@@ -498,9 +490,11 @@
     for (const unit of units) {
       if (!unit || unit.dataset.dueblockerHidden) continue;
 
-      const sig = `${unit.children.length}:${(unit.textContent || '').length}`;
       const passes = Number(unit.dataset.dueblockerFbPasses || '0');
-      if (unit.dataset.dueblockerFbSig === sig && passes >= 6) continue;
+      const hasHeader = Boolean(unit.querySelector('[data-ad-rendering-role="profile_name"], [aria-label^="Actions for this post"], h4'));
+      if (hasHeader && passes >= 2) continue;
+      const sig = `${unit.children.length}:${hasHeader ? 1 : 0}`;
+      if (unit.dataset.dueblockerFbSig === sig && passes >= 3) continue;
       unit.dataset.dueblockerFbSig = sig;
       unit.dataset.dueblockerFbPasses = String(passes + 1);
 
@@ -527,7 +521,7 @@
     scanTimer = setTimeout(() => {
       scanTimer = null;
       scanFacebookFeed();
-    }, 280);
+    }, 420);
   };
 
   const observer = new MutationObserver(() => {
