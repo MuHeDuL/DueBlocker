@@ -10630,5 +10630,31 @@
         "main_frame"
       ]
     }
+  },
+  {
+    "id": 788,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||html-load.cc^",
+      "excludedResourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 789,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||fouanalytics.com^",
+      "excludedResourceTypes": [
+        "main_frame"
+      ]
+    }
   }
 ]

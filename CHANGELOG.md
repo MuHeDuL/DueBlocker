@@ -2,6 +2,12 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.2] — 2026-12-02
+
+### Added
+- **Anti-Adblock Recovery Proxy & Bot-Check Network Block (`src/rules/adblock_rules.json`):**
+  - Added rules `788` (`||html-load.cc^`) and `789` (`||fouanalytics.com^`) to block the `html-load.cc` Admiral/anti-adblock re-injection loader (`3.html-load.cc`, `html-load.cc`) and `api.fouanalytics.com` WebSocket probe before they execute on sites like Variety (`variety.com`).
+
 ## [1.4.1] — 2026-12-02
 
 ### Fixed
