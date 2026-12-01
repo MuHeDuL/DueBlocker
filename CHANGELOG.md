@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.8] — 2026-12-02
+
+### Fixed
+- **Recovered Article Layout CSS, Heatmap Tables & 914,763px SVG Fix (`src/scripts/bpc-paywall.js`):**
+  - Added `addRecoveredReaderStyle()` so articles recovered via `__NEXT_DATA__` / `ld+json` (`[data-wblock-bpc-recovered="1"]`) render inside a clean `740px` centered column with NYT Cheltenham/Imperial typography, styled Athletic playoff heatmap tables (`--ft-heat-bg`), and compact inline story cards instead of full-width unstyled paragraphs.
+  - Added `sanitizeRecoveredSubtree()` to strip unmounted Svelte Birdkit Sankey `<svg height="914763">` charts, `#svelte-announcer`, and inline `<style>` fragments from extracted payloads so page height no longer balloons to ~900,000px.
+  - Preserved or restored the article `<h1>` headline inside `header.bpc-recovered-header`.
+
 ## [1.3.7] — 2026-12-02
 
 ### Fixed

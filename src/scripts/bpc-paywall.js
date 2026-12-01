@@ -651,12 +651,100 @@
       return '';
     };
 
+    const addRecoveredReaderStyle = () => {
+      addStyle(
+        `[data-wblock-bpc-recovered="1"] {
+          max-width: 740px;
+          width: 100%;
+          box-sizing: border-box;
+          margin: 28px auto 48px;
+          padding: 0 20px;
+          color: #121212;
+          font-family: nyt-imperial, Georgia, Cambria, "Times New Roman", serif;
+          font-size: 19px;
+          line-height: 1.7;
+        }
+        [data-wblock-bpc-recovered="1"] > header.bpc-recovered-header {
+          margin: 0 0 24px;
+          padding-bottom: 16px;
+          border-bottom: 1px solid #e5e7eb;
+        }
+        [data-wblock-bpc-recovered="1"] h1 {
+          margin: 0 0 12px;
+          font-family: nyt-cheltenham, Georgia, serif;
+          font-size: clamp(28px, 4vw, 40px);
+          font-weight: 700;
+          line-height: 1.15;
+          color: #121212;
+        }
+        [data-wblock-bpc-recovered="1"] h2,
+        [data-wblock-bpc-recovered="1"] h3,
+        [data-wblock-bpc-recovered="1"] h4 {
+          margin: 28px 0 12px;
+          font-family: nyt-cheltenham, Georgia, serif;
+          font-weight: 700;
+          line-height: 1.25;
+          color: #121212;
+        }
+        [data-wblock-bpc-recovered="1"] h2 { font-size: 26px; }
+        [data-wblock-bpc-recovered="1"] h3 { font-size: 21px; }
+        [data-wblock-bpc-recovered="1"] p { margin: 0 0 18px; }
+        [data-wblock-bpc-recovered="1"] ul,
+        [data-wblock-bpc-recovered="1"] ol { margin: 0 0 18px 24px; padding-left: 16px; }
+        [data-wblock-bpc-recovered="1"] li { margin-bottom: 6px; }
+        [data-wblock-bpc-recovered="1"] a { color: #0f766e; text-decoration: underline; text-underline-offset: 2px; }
+        [data-wblock-bpc-recovered="1"] blockquote { margin: 20px 0; padding: 12px 18px; border-left: 3px solid #121212; background: #f9fafb; }
+        [data-wblock-bpc-recovered="1"] hr { border: 0; border-top: 1px solid #e5e7eb; margin: 28px 0; }
+        [data-wblock-bpc-recovered="1"] img,
+        [data-wblock-bpc-recovered="1"] figure { max-width: 100%; height: auto; border-radius: 6px; }
+        [data-wblock-bpc-recovered="1"] svg { max-width: 100%; max-height: 360px; }
+        [data-wblock-bpc-recovered="1"] .birdkit-body { margin: 24px 0; padding: 16px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fafafa; font-family: nyt-franklin, system-ui, sans-serif; }
+        [data-wblock-bpc-recovered="1"] .embed-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; color: #111827; }
+        [data-wblock-bpc-recovered="1"] .last-updated { font-size: 12px; color: #6b7280; margin-bottom: 12px; }
+        [data-wblock-bpc-recovered="1"] .graphic-wrapper-link { display: block; text-decoration: none; color: inherit; overflow-x: auto; }
+        [data-wblock-bpc-recovered="1"] table { width: 100%; border-collapse: collapse; font-family: nyt-franklin, system-ui, sans-serif; font-size: 13px; }
+        [data-wblock-bpc-recovered="1"] th,
+        [data-wblock-bpc-recovered="1"] td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: center; vertical-align: middle; }
+        [data-wblock-bpc-recovered="1"] th.left,
+        [data-wblock-bpc-recovered="1"] td.team-cell-td { text-align: left; }
+        [data-wblock-bpc-recovered="1"] td.data-cell { background: var(--ft-heat-bg, #f3f4f6); color: var(--ft-heat-text, #111827); font-weight: 600; }
+        [data-wblock-bpc-recovered="1"] .team-with-seed { display: inline-flex; align-items: center; gap: 8px; }
+        [data-wblock-bpc-recovered="1"] .team-mark { display: inline-flex; align-items: center; gap: 6px; }
+        [data-wblock-bpc-recovered="1"] img.team-logo { width: 22px; height: 22px; object-fit: contain; }
+        [data-wblock-bpc-recovered="1"] .th-mobile { display: none; }
+        [data-wblock-bpc-recovered="1"] .recircLink { margin-top: 10px; font-size: 13px; font-weight: 600; }
+        [data-wblock-bpc-recovered="1"] a.showcase-link-container { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; margin: 22px 0; border-top: 1px solid #d1d5db; border-bottom: 1px solid #d1d5db; text-decoration: none; color: #121212; font-family: nyt-franklin, system-ui, sans-serif; }
+        [data-wblock-bpc-recovered="1"] .showcase-link { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6b7280; }
+        [data-wblock-bpc-recovered="1"] .showcase-link-inner-content { display: flex; gap: 14px; align-items: center; }
+        [data-wblock-bpc-recovered="1"] img.showcase-link-image { width: 120px; height: 90px; object-fit: cover; flex-shrink: 0; border-radius: 6px; }
+        [data-wblock-bpc-recovered="1"] .showcase-link-title { font-family: nyt-cheltenham, Georgia, serif; font-size: 18px; font-weight: 600; line-height: 1.25; margin-bottom: 4px; }
+        [data-wblock-bpc-recovered="1"] .showcase-link-excerpt { font-size: 13px; color: #4b5563; line-height: 1.4; }`,
+        11
+      );
+    };
+
+    const sanitizeRecoveredSubtree = (root) => {
+      // Remove unmounted huge SVG Sankey/Birdkit diagrams (e.g., height="914763") & inline scripts/styles
+      for (const el of root.querySelectorAll('.team-sankey-wrapper-class, .sankey, #svelte-announcer, [data-ath-video-stream], ignore style, style')) {
+        el.remove();
+      }
+      for (const svg of root.querySelectorAll('svg')) {
+        const h = Number(svg.getAttribute('height') || 0);
+        if (h > 600 || svg.classList.contains('chart-svg')) {
+          const birdkit = svg.closest('.birdkit-body');
+          if (birdkit) birdkit.remove();
+          else svg.remove();
+        }
+      }
+    };
+
     const tryRecoverArticleJson = (articleSel, nextKeys = ['article_body_desktop', 'article_body', 'body_desktop', 'articleBody', 'body'], minLen = 450) => {
       const container = document.querySelector(articleSel);
       if (!container || container.getAttribute('data-wblock-bpc-unlocked') === '1' || !dompurify_loaded) return false;
       const visibleLen = Array.from(container.querySelectorAll('p'))
         .reduce((sum, p) => sum + ((p.textContent || '').trim().length), 0);
       let rawBody = '';
+      let nextTitle = '';
 
       const nextScript = document.querySelector('script#__NEXT_DATA__');
       if (nextScript && nextScript.text) {
@@ -664,6 +752,8 @@
           const nextJson = JSON.parse(nextScript.text);
           const candidate = findKeyJson(nextJson, nextKeys, Math.max(minLen, visibleLen + 200));
           rawBody = normalizeExtractedBody(candidate);
+          const foundTitle = findKeyJson(nextJson, ['article_title', 'headline', 'title'], 10);
+          if (typeof foundTitle === 'string') nextTitle = foundTitle.trim();
         } catch (_) {}
       }
 
@@ -676,6 +766,9 @@
             const normalized = normalizeExtractedBody(candidate);
             if (normalized.length > rawBody.length) {
               rawBody = normalized;
+            }
+            if (!nextTitle && ldJson && typeof ldJson.headline === 'string') {
+              nextTitle = ldJson.headline.trim();
             }
           } catch (_) {}
         }
@@ -693,6 +786,20 @@
       const recovered = doc.querySelector('div[data-wblock-bpc-recovered="1"]');
       if (!recovered || !recovered.textContent || recovered.textContent.trim().length <= visibleLen + 150) return false;
 
+      sanitizeRecoveredSubtree(recovered);
+
+      const existingH1 = container.querySelector('h1');
+      const titleText = (existingH1 && existingH1.textContent.trim()) || nextTitle || document.title.replace(/\s*-\s*The Athletic.*$/i, '').trim();
+      if (!recovered.querySelector('h1') && titleText) {
+        const hdr = document.createElement('header');
+        hdr.className = 'bpc-recovered-header';
+        const h1 = document.createElement('h1');
+        h1.textContent = titleText;
+        hdr.appendChild(h1);
+        recovered.prepend(hdr);
+      }
+
+      addRecoveredReaderStyle();
       container.setAttribute('data-wblock-bpc-unlocked', '1');
       container.innerHTML = '';
       container.appendChild(recovered);
@@ -941,6 +1048,7 @@
             lastHref = window.location.href;
             bpcNytArchiveTried = false;
             csDoneOnce = false;
+            document.querySelectorAll('[data-wblock-bpc-unlocked]').forEach((el) => el.removeAttribute('data-wblock-bpc-unlocked'));
             window.setTimeout(() => handleNytAthletic(), 400);
           }
           let needsClean = false;
