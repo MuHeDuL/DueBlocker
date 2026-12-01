@@ -223,27 +223,32 @@
       return true;
     }
 
-    // 2. Scan post header subtitle area (top 160px of card) for "Ad", "Ad ·", "Sponsored", etc.
+    // 2. Scan post header subtitle area (top 220px of card) for "Ad", "Ad ·", "Sponsored", etc.
     const unitRect = unit.getBoundingClientRect();
-    const candidates = unit.querySelectorAll('a, span[dir="auto"], span[id], span[aria-labelledby], span');
+    const candidates = unit.querySelectorAll('a, span, div[aria-label], svg[aria-label]');
     let checked = 0;
     for (const el of candidates) {
-      if (checked >= 45) break;
-      // Never treat author heading itself as subtitle label
+      if (checked >= 250) break;
       if (el.closest('h1, h2, h3, h4, strong, [data-ad-comet-preview="message"], [data-ad-preview="message"]')) continue;
 
       try {
         const r = el.getBoundingClientRect();
-        if (r.width < 4 || r.height < 4) continue;
-        if (unitRect.height > 0 && (r.top - unitRect.top > 160 || r.top - unitRect.top < -20)) continue;
+        if (r.width < 2 || r.height < 2) continue;
+        if (unitRect.height > 0 && (r.top - unitRect.top > 220 || r.top - unitRect.top < -20)) continue;
       } catch (_) {}
 
-      const rawText = cleanZw(el.textContent || '');
-      if (!rawText || rawText.length > 1200) continue;
-      checked += 1;
-
       const aria = cleanZw(el.getAttribute('aria-label') || '');
-      if (SPONSORED_RE.test(aria)) return true;
+      if (aria && SPONSORED_RE.test(aria)) return true;
+
+      if (el.tagName === 'svg') {
+        const svgText = cleanZw(el.textContent || '');
+        if (svgText && svgText.length <= 32 && SPONSORED_RE.test(svgText)) return true;
+        continue;
+      }
+
+      const rawText = cleanZw(el.textContent || '');
+      if (!rawText || rawText.length > 2000) continue;
+      checked += 1;
 
       // Fast plain-text check first (handles clean "Ad", "Ad ·", "Sponsored" immediately)
       if (rawText.length <= 32 && SPONSORED_RE.test(rawText)) {
@@ -251,7 +256,7 @@
       }
 
       // Full visual bounding-box reconstruction for obfuscated multi-span labels
-      if (el.children.length > 0 && el.children.length <= 45) {
+      if (el.children.length > 0 && el.children.length <= 250) {
         const visual = readVisualLabel(el);
         if (visual && visual.length <= 32 && SPONSORED_RE.test(visual)) {
           return true;
@@ -287,48 +292,54 @@
         set.add(article);
       }
     }
-    for (const el of document.querySelectorAll('div[data-pagelet^="FeedUnit"], div[aria-posinset]')) {
-      if (countTopLevelArticles(el) <= 1) {
+    for (const el of document.querySelectorAll('div[data-pagelet^="FeedUnit"], div[aria-posinset], div[role="feed"] > div')) {
+      if (countTopLevelArticles(el) <= 1 && el.querySelector('[role="article"], h2, h3, h4, a[role="link"]')) {
         set.add(el);
       }
     }
     return Array.from(set);
   };
 
-  // Right-Rail Sponsored section blocker: finds "Sponsored" heading in [role="complementary"]
+  // Right-Rail Sponsored section blocker: checks every right-rail/complementary container
   // and walks up until its parent also contains another sidebar section (like "Friend requests").
   const scanRightRail = () => {
     if (!settings.features.fbAdBlocker) return 0;
-    const rail = document.querySelector('[role="complementary"]');
-    if (!rail) return 0;
+    const rails = document.querySelectorAll('[role="complementary"], [data-pagelet="RightRail"]');
+    if (!rails || rails.length === 0) return 0;
 
     let hiddenCount = 0;
-    const headings = rail.querySelectorAll('h2, h3, h4, span');
-    for (const h of headings) {
-      if (h.closest('[data-dueblocker-hidden]')) continue;
-      const txt = cleanZw(h.textContent || '');
-      if (!SPONSORED_RE.test(txt)) continue;
-
-      let candidate = h;
-      let targetToHide = null;
-      while (candidate && candidate !== rail) {
-        const parent = candidate.parentElement;
-        if (!parent) break;
-        // Stop right below the container that holds other right-rail sections (Friend requests, Contacts, etc.)
-        const hasOtherSection = Array.from(parent.querySelectorAll('h2, h3, h4, span')).some((el) => {
-          if (candidate.contains(el)) return false;
-          const t = (el.textContent || '').trim();
-          return t && RAIL_OTHER_SECTION_RE.test(t);
-        });
-        if (hasOtherSection || parent === rail) {
-          targetToHide = candidate;
-          break;
+    for (const rail of rails) {
+      const headings = rail.querySelectorAll('h2, h3, h4, span');
+      for (const h of headings) {
+        if (h.closest('[data-dueblocker-hidden]')) continue;
+        const txt = cleanZw(h.textContent || '');
+        let matched = txt.length > 0 && txt.length <= 32 && SPONSORED_RE.test(txt);
+        if (!matched && h.children.length > 0 && h.children.length <= 60) {
+          const vis = readVisualLabel(h);
+          matched = Boolean(vis && vis.length <= 32 && SPONSORED_RE.test(vis));
         }
-        candidate = parent;
-      }
+        if (!matched) continue;
 
-      if (targetToHide && targetToHide !== rail) {
-        if (hideNode(targetToHide, 'rail-ad')) hiddenCount += 1;
+        let candidate = h;
+        let targetToHide = null;
+        while (candidate && candidate !== rail) {
+          const parent = candidate.parentElement;
+          if (!parent) break;
+          const hasOtherSection = Array.from(parent.querySelectorAll('h2, h3, h4, span')).some((el) => {
+            if (candidate.contains(el)) return false;
+            const t = cleanZw(el.textContent || '');
+            return t && RAIL_OTHER_SECTION_RE.test(t);
+          });
+          if (hasOtherSection || parent === rail) {
+            targetToHide = candidate;
+            break;
+          }
+          candidate = parent;
+        }
+
+        if (targetToHide && targetToHide !== rail) {
+          if (hideNode(targetToHide, 'rail-ad')) hiddenCount += 1;
+        }
       }
     }
     return hiddenCount;
