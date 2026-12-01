@@ -7,16 +7,20 @@
   if (!cfg || !intel || window.top !== window) return;
   if (!/^https?:$/i.test(location.protocol)) return;
 
-  const { api, getSettings, isHostInList } = cfg;
-  const { normalizeHost, inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence } = intel;
+  const { api, STORAGE_KEY, getSettings, mergeSettings, isHostInList } = cfg;
+  const { normalizeHost, isSafeBrandHost, inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence } = intel;
   const host = normalizeHost(location.hostname);
 
-  const syncDynamicIntel = (learningData) => {
+  const syncDynamicIntel = (learningData, currentCfg) => {
     if (!learningData || typeof setDynamicIntelligence !== 'function') return;
+    const feats = currentCfg && currentCfg.features ? currentCfg.features : {};
+    const masterOn = !currentCfg || currentCfg.enabled !== false;
+    const useAdaptive = masterOn && feats.adaptiveLearning !== false;
+    const useFeeds = masterOn && feats.threatFeedSync !== false;
     setDynamicIntelligence({
-      malware: learningData.syncedFeeds && learningData.syncedFeeds.malware,
-      scam: learningData.syncedFeeds && learningData.syncedFeeds.scam,
-      learnedThreats: learningData.learnedThreats
+      malware: useFeeds && learningData.syncedFeeds ? learningData.syncedFeeds.malware : [],
+      scam: useFeeds && learningData.syncedFeeds ? learningData.syncedFeeds.scam : [],
+      learnedThreats: useAdaptive ? (learningData.learnedThreats || {}) : {}
     });
   };
 
@@ -320,16 +324,22 @@
   };
 
   (async () => {
-    const [settings, learningData] = await Promise.all([
+    let [settings, learningData] = await Promise.all([
       getSettings(),
       learner ? learner.getLearning() : Promise.resolve(null)
     ]);
-    syncDynamicIntel(learningData);
+    syncDynamicIntel(learningData, settings);
 
-    if (learner && api.storage && api.storage.onChanged) {
+    if (api.storage && api.storage.onChanged) {
       api.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === 'local' && changes[learner.LEARNING_KEY]) {
-          syncDynamicIntel(learner.mergeLearning(changes[learner.LEARNING_KEY].newValue));
+        if (areaName !== 'local') return;
+        if (changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
+          settings = mergeSettings(changes[STORAGE_KEY].newValue);
+          syncDynamicIntel(learningData, settings);
+        }
+        if (learner && changes[learner.LEARNING_KEY]) {
+          learningData = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
+          syncDynamicIntel(learningData, settings);
         }
       });
     }

@@ -727,6 +727,10 @@
 
   resetAllBtn.addEventListener('click', async () => {
     if (!window.confirm('Reset all DueBlocker settings, site lists, and Zapper rules back to factory defaults?')) return;
+    const clearRes = await api.runtime.sendMessage({ action: 'wblock:learn:clearAll', includeFeeds: false }).catch(() => null);
+    if (clearRes && clearRes.learning) {
+      learningState = learner ? learner.mergeLearning(clearRes.learning) : clearRes.learning;
+    }
     settings = await saveSettings(mergeSettings({
       ...DEFAULT_SETTINGS,
       disabledSites: [],
@@ -737,6 +741,7 @@
       zapperRules: {}
     }));
     render();
+    renderLearning();
     showStatus('Factory defaults restored.');
   });
 

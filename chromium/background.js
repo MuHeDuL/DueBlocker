@@ -84,18 +84,24 @@
   const tabSafeHistory = new Map();
   const recentBlockedNavs = new Map();
 
-  const applyDynamicIntelFromLearning = (learning) => {
+  const applyDynamicIntelFromLearning = (learning, settingsOverride = null) => {
     if (!learning || typeof setDynamicIntelligence !== 'function') return;
+    const s = settingsOverride || cachedSettings;
+    const feats = s && s.features ? s.features : {};
+    const masterOn = !s || s.enabled !== false;
+    const useAdaptive = masterOn && feats.adaptiveLearning !== false;
+    const useFeeds = masterOn && feats.threatFeedSync !== false;
     setDynamicIntelligence({
-      malware: learning.syncedFeeds && learning.syncedFeeds.malware,
-      scam: learning.syncedFeeds && learning.syncedFeeds.scam,
-      learnedThreats: learning.learnedThreats
+      malware: useFeeds && learning.syncedFeeds ? learning.syncedFeeds.malware : [],
+      scam: useFeeds && learning.syncedFeeds ? learning.syncedFeeds.scam : [],
+      learnedThreats: useAdaptive ? (learning.learnedThreats || {}) : {}
     });
   };
 
   const refreshCachedSettings = async () => {
     try {
       cachedSettings = await getSettings();
+      applyDynamicIntelFromLearning(cachedLearning, cachedSettings);
     } catch (_) {}
     return cachedSettings;
   };
@@ -256,7 +262,7 @@
     if (bucket === undefined) {
       const url = `https://sponsor.ajay.app/api/skipSegments/${prefix}?categories=${encodeURIComponent(JSON.stringify(validCategories))}`;
       try {
-        const res = await fetch(url, { method: 'GET' });
+        const res = await fetch(url, { method: 'GET', credentials: 'omit' });
         if (res.status === 404) {
           bucket = [];
         } else if (res.ok) {
@@ -293,7 +299,7 @@
       let bucket = getBoundedCache(daCache, prefix);
       if (bucket === undefined) {
         try {
-          const res = await fetch(`https://sponsor.ajay.app/api/branding/${prefix}`, { method: 'GET' });
+          const res = await fetch(`https://sponsor.ajay.app/api/branding/${prefix}`, { method: 'GET', credentials: 'omit' });
           if (res.status === 404) {
             bucket = {};
           } else if (res.ok) {
@@ -324,7 +330,7 @@
     const cached = getBoundedCache(rydCache, videoId);
     if (cached !== undefined) return cached;
     try {
-      const res = await fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${encodeURIComponent(videoId)}`, { method: 'GET' });
+      const res = await fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${encodeURIComponent(videoId)}`, { method: 'GET', credentials: 'omit' });
       if (!res.ok) {
         if (res.status === 404) setBoundedCache(rydCache, videoId, null, RYD_TTL_MS);
         return null;
@@ -877,6 +883,7 @@
         const ch = changes[STORAGE_KEY];
         if (ch.newValue) {
           cachedSettings = mergeSettings(ch.newValue);
+          applyDynamicIntelFromLearning(cachedLearning, cachedSettings);
         }
         if (buildRulesConfigSig(ch.newValue) !== buildRulesConfigSig(ch.oldValue)) {
           syncBrowserRules();
@@ -1265,7 +1272,7 @@
           : (request.selector ? [request.selector] : []);
         const validSelectors = rawList
           .map((s) => String(s || '').trim())
-          .filter((s) => s && s.length <= 180 && !/[{}]/.test(s));
+          .filter((s) => s && s.length <= 180 && !/[{}/*;:\r\n\\]/.test(s));
         if (validSelectors.length === 0) return { ok: false };
 
         const updated = await mutateLearning((learning) => {
