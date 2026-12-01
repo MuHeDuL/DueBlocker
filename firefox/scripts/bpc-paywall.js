@@ -710,7 +710,7 @@
     const NYT_ATHLETIC_GATE_SEL = 'div#gateway-content, div[data-testid="vi-gateway-container"], div.vi-gateway-container, div[id^="gateway-"], div[data-testid="paywall"], div[data-testid="regiwall"], div[data-testid="inline-message"], div[id^="slideup-"], div#free-apron-cta, div.slideup-free-apron-container, div[class*="regiwall" i], div[class*="paywall-gateway" i]';
     const NYT_IFRAME_GATE_SEL = 'iframe[src*="myaccount.nytimes.com"], iframe[src*="nytimes.com/auth"], iframe[src*="auth.nytimes.com"], iframe[src*="accounts.google.com/gsi"], iframe[title*="log in" i], iframe[title*="sign in" i], iframe[title*="account" i], iframe[id*="regi" i], iframe[id*="auth" i], iframe[id*="paywall" i]';
     const NYT_ATHLETIC_ARTICLE_SEL = 'section[name="articleBody"], article#story, div#article-container-grid, main article, article, main';
-    const NYT_REGI_RE = /Log in or create a free account|Unlock this article instantly with a free registration|Create a free account|Create a free New York Times account|Subscribe to The Athletic|Log in or subscribe|Already a subscriber\?\s*Log in|Thank you for your patience while we verify access/i;
+    const NYT_REGI_RE = /Keep reading The Times|creating a free account|Log in or create a free account|Unlock this article instantly|free registration|Create a free account|Create a free New York Times account|Subscribe to The Athletic|Log in or subscribe|Already a subscriber\?\s*Log in|You have reached your limit of free articles|Continue reading your article|Thank you for your patience while we verify access/i;
     let bpcNytArchiveTried = false;
     let bpcNytCleaning = false;
 
@@ -719,9 +719,9 @@
       const safeToRemove = (el) => {
         if (!el || el === document.body || el === document.documentElement) return false;
         if (el.id === '__next' || el.id === 'app' || el.id === 'site-content' || el.id === 'main' || el.id === 'story') return false;
-        if (el.matches('article, main, header, nav')) return false;
-        if (el.closest('header, nav')) return false;
-        return !el.querySelector('article, main, header, nav');
+        if (el.matches('article, main, header, nav, footer')) return false;
+        if (el.closest('header, nav, footer')) return false;
+        return !el.querySelector('article, main, header, nav, footer');
       };
 
       const matchedLeaves = [];
@@ -730,7 +730,7 @@
           matchedLeaves.push(el);
           continue;
         }
-        if (el.tagName === 'DIV' && el.querySelector('article, main, header, nav')) continue;
+        if (el.tagName === 'DIV' && el.querySelector('article, main, header, nav, footer')) continue;
         const txt = (el.textContent || '').trim();
         if (txt && txt.length < 500 && NYT_REGI_RE.test(txt)) {
           matchedLeaves.push(el);
@@ -751,7 +751,7 @@
 
       // Check open Shadow DOM roots & fixed bottom-sheet / dimmed backdrop overlays
       const overlayCandidates = document.querySelectorAll(
-        'body > div, body > dialog, #__next > div, #__next > div > div, #app > div, #app > div > div, main > div, [role="presentation"], [role="dialog"], [aria-modal="true"], [aria-hidden="true"], [class*="backdrop" i], [class*="overlay" i], [class*="modal" i], [class*="regi" i], [class*="wall" i], [class*="curtain" i]'
+        'body > div, body > dialog, #__next > div, #__next > div > div, #__next > div > div > div, #app > div, #app > div > div, #site-content > div, main > div, [role="presentation"], [role="dialog"], [aria-modal="true"], [aria-hidden="true"], [class*="backdrop" i], [class*="overlay" i], [class*="modal" i], [class*="gateway" i], [class*="regi" i], [class*="wall" i], [class*="curtain" i]'
       );
       for (const el of overlayCandidates) {
         if (!el.isConnected || !safeToRemove(el)) continue;
@@ -764,8 +764,8 @@
           const st = window.getComputedStyle(el);
           if (st.position !== 'fixed') continue;
           const rect = el.getBoundingClientRect();
-          const coversBackdrop = rect.width >= window.innerWidth * 0.5 && rect.height >= window.innerHeight * 0.4;
-          const coversBottomSheet = rect.width >= window.innerWidth * 0.5 && rect.bottom >= window.innerHeight - 20 && rect.height >= 220;
+          const coversBackdrop = rect.width >= window.innerWidth * 0.5 && rect.height >= window.innerHeight * 0.35;
+          const coversBottomSheet = rect.width >= window.innerWidth * 0.5 && rect.bottom >= window.innerHeight - 20 && rect.height >= 120;
           if (coversBackdrop || coversBottomSheet) {
             el.remove();
             removed = true;
@@ -837,9 +837,9 @@
       return true;
     };
 
-    const tryArchiveOrWayback = async (rawUrl, articleEl) => {
+    const tryArchiveOrWayback = async (rawUrl, articleEl, headlineEl = null) => {
       const targetEl = articleEl || document.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
-      const bannerAnchor = targetEl || document.querySelector('main') || document.body;
+      const bannerAnchor = headlineEl || targetEl || document.querySelector('main') || document.body;
       if (bannerAnchor) insertNytFallbackBanner(bannerAnchor, rawUrl);
       if (!targetEl || targetEl.getAttribute('data-wblock-bpc-unlocked') === '1') return;
       const visibleLen = Array.from(targetEl.querySelectorAll('p'))
@@ -958,6 +958,7 @@
         });
         window.__wblockNytObserver = obs;
         window.setTimeout(() => handleNytAthletic(), 1500);
+        window.setTimeout(() => handleNytAthletic(), 3000);
       }
 
       const articleEl = document.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
@@ -975,11 +976,13 @@
       const looksGated = (gatePresent || modalRemoved || loginPromptVisible) && substantiveWords < 220;
       const silentTruncated = isArticlePath && substantiveWords < 220 && performance.now() > 1400;
 
+      const bannerTarget = articleEl || document.querySelector('article, main');
       if (looksGated || silentTruncated) {
         const recovered = tryRecoverArticleJson(NYT_ATHLETIC_ARTICLE_SEL);
         if (!recovered && !bpcNytArchiveTried) {
           bpcNytArchiveTried = true;
-          tryArchiveOrWayback(window.location.href, articleEl);
+          const headline = document.querySelector('article h1, main h1');
+          tryArchiveOrWayback(window.location.href, bannerTarget, headline);
         }
       }
     };

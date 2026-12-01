@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.6] — 2026-12-02
+
+### Fixed
+- **NYTimes `"Keep reading The Times"` Curtain & Deep Backdrop Sweep (`src/scripts/bpc-paywall.js`):**
+  - Added `"Keep reading The Times"`, `"creating a free account"`, `"free registration"`, `"You have reached your limit of free articles"`, and `"Continue reading your article"` to `NYT_REGI_RE`.
+  - Expanded backdrop/bottom-sheet cleanup to deeper portal wrappers (`#__next > div > div > div`, `#site-content > div`, `[class*="gateway" i]`), lowered bottom-sheet threshold (`>= 120px`), added delayed `3000ms` pass, and placed `#bpc_archive` directly above the article `<h1>` when server-truncated so 1-click archive/Wayback links stay visible above the fold.
+
 ## [1.3.5] — 2026-12-02
 
 ### Fixed
