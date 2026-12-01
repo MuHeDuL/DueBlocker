@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "1.5.2",
-  "description": "Standalone privacy, security, YouTube & Facebook enhancement suite: Malware & Scam Shield, Download Guard, Ad Blocker, Shorts Blocker, SponsorBlock, DeArrow, Paywall & Tracker Cleaner, and Element Zapper.",
+  "version": "1.6.0",
+  "description": "Standalone privacy, security & self-learning enhancement suite: Adaptive Malware & Scam Shield, Download Guard, Ad Blocker, Shorts Blocker, SponsorBlock, DeArrow, Paywall Cleaner, and Element Zapper.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -81,6 +81,7 @@
         "shared/config.js",
         "shared/threat-feeds.js",
         "shared/threat-intel.js",
+        "shared/learning-engine.js",
         "scripts/security-shield.js"
       ],
       "all_frames": false,
@@ -92,6 +93,7 @@
       ],
       "js": [
         "shared/config.js",
+        "shared/learning-engine.js",
         "scripts/no-autoplay-controller.js",
         "scripts/site-cleaner.js"
       ],
@@ -153,6 +155,7 @@
       "shared/config.js",
       "shared/threat-feeds.js",
       "shared/threat-intel.js",
+      "shared/learning-engine.js",
       "background.js"
     ],
     "persistent": false

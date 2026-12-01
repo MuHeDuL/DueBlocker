@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.6.0] — 2026-12-02
+
+### Added
+- **Self-Learning Adaptive Ad & Malware Engine + Community Threat Report Auto-Sync (`src/shared/learning-engine.js`, `src/shared/threat-intel.js`, `src/scripts/security-shield.js`, `src/scripts/site-cleaner.js`, `src/background.js`, `src/options/`, `src/popup/`):**
+  - **Local Adaptive Learning & Reputation Engine (`dueblockerLearningV1`):** Builds on-device site reputation history (`trusted` / `neutral` / `caution` / `blocked`) as you browse new websites without uploading any URLs. Clean visits build trust (`trustScore`), while blocked malware/scam triggers (`+55` risk) and heavy intrusive ad density (`+10` risk) log threat signals.
+  - **Auto-Generated Threat & Ad Rules:** Domains hitting `riskScore >= 75` (or repeated threat blocks) are automatically promoted into `learnedThreats` and enforced via pre-paint Warning Page checks + dynamic DNR subresource block rules (`7001`–`7060`). Newly observed ad-wrapper selectors are automatically learned per host (up to 12 safe selectors/site, protected with `:not(:has(main, article, header, nav, footer, h1, h2, h3, p, form, input))`) and injected early on repeat visits.
+  - **Optional Community Threat Report Sync (`threatFeedSync`):** Lazily refreshes local threat intelligence every 24h (or via **Sync Threat Reports Now**) from public **Abuse.ch URLhaus** and **Phishing Army** domain lists using anonymous `GET` (`credentials: 'omit'`).
+  - **Control Center "Adaptive Learning" Tab & Popup Toggles:** Added `Adaptive Learning Engine` & `Threat Report Auto-Sync` toggles, live **Learned Rules** KPI card, sync status bar, auto-promoted threat & ad-selector viewer, and searchable per-site reputation history with one-click **Forget** / **Clear Learning Memory** actions.
+
 ## [1.5.2] — 2026-12-02
 
 ### Added

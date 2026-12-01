@@ -14,7 +14,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>DueBlocker</h1>
-            <span class="version-badge" id="extVersion">v1.5.2</span>
+            <span class="version-badge" id="extVersion">v1.6.0</span>
           </div>
           <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
@@ -36,6 +36,11 @@
         <button class="nav-item" data-tab="security">
           <span class="nav-dot dot-rose"></span>
           <span>Security Shield</span>
+        </button>
+        <button class="nav-item" data-tab="learning">
+          <span class="nav-dot dot-teal"></span>
+          <span>Adaptive Learning</span>
+          <span class="nav-count" id="learnedBadge">0</span>
         </button>
         <button class="nav-item" data-tab="youtube">
           <span class="nav-dot dot-red"></span>
@@ -185,6 +190,68 @@
                 <div class="chip-list" id="scamAllowedChips"></div>
               </div>
             </div>
+          </div>
+        </section>
+
+        <!-- ADAPTIVE LEARNING & THREAT SYNC -->
+        <section class="panel-group" data-section="learning">
+          <div class="section-head">
+            <div>
+              <h2>Adaptive Learning &amp; Threat Report Sync</h2>
+              <p>Learns site reputation and ad selectors locally on your device, auto-blocks repeat risky domains, and optionally syncs public threat feeds (zero browsing data uploaded).</p>
+            </div>
+            <span class="section-badge badge-teal">Self-Learning</span>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <h3>Learning &amp; Intelligence Controls</h3>
+              <div class="toggle-list">
+                <label class="toggle-row" data-search="adaptive learning self learning reputation auto rules ad selector">
+                  <div class="t-meta">
+                    <span class="t-title">Adaptive Local Learning</span>
+                    <span class="t-desc">Tracks visited site trust/risk locally, learns clean ad-wrapper rules, and auto-blocks repeat threats</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="adaptiveLearning" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="community threat report auto sync urlhaus phishing army">
+                  <div class="t-meta">
+                    <span class="t-title">Community Threat Report Sync <span class="inline-chip">Read-Only 24h</span></span>
+                    <span class="t-desc">Fetches latest public Abuse.ch URLhaus &amp; Phishing Army domain lists via anonymous GET (never sends your history)</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="threatFeedSync" /><span class="slider"></span></span>
+                </label>
+              </div>
+              <div class="sync-box">
+                <div class="t-desc" id="feedSyncStatus">Threat feed cache: Not synced yet (bundled 8,720 DNR rules active).</div>
+                <div class="preset-buttons">
+                  <button class="btn btn-xs btn-outline" id="syncFeedsNowBtn">Sync Threat Reports Now</button>
+                  <button class="btn btn-xs btn-danger-outline" id="clearAllLearningBtn">Clear Learning Memory</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" data-search="auto learned threats ad selectors rules">
+              <div class="card-head-row">
+                <div>
+                  <h3>Auto-Generated Rules <span class="count-pill" id="learnedRulesPill">0</span></h3>
+                  <p class="desc">Domains promoted to real-time block rules and ad selectors learned automatically per site.</p>
+                </div>
+              </div>
+              <div id="learnedThreatsList" class="zapper-list"></div>
+              <div class="divider"></div>
+              <div id="learnedAdRulesList" class="zapper-list"></div>
+            </div>
+          </div>
+
+          <div class="card" data-search="site reputation history visited trusted caution blocked signals">
+            <div class="card-head-row">
+              <div>
+                <h3>Site Reputation History <span class="count-pill" id="reputationCountPill">0</span></h3>
+                <p class="desc">Recent sites evaluated on-device (shows visit count, trust/risk verdict, and detected signals).</p>
+              </div>
+            </div>
+            <div id="reputationList" class="zapper-list"></div>
           </div>
         </section>
 
@@ -522,6 +589,7 @@
   </div>
 
   <script src="../shared/config.js"></script>
+  <script src="../shared/learning-engine.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

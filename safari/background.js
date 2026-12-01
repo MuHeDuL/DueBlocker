@@ -5,6 +5,7 @@
     if (!globalThis.WBlockConfig) importScripts('shared/config.js');
     if (!globalThis.WBlockThreatFeeds) importScripts('shared/threat-feeds.js');
     if (!globalThis.WBlockThreatIntel) importScripts('shared/threat-intel.js');
+    if (!globalThis.WBlockLearningEngine) importScripts('shared/learning-engine.js');
   }
 
   const {
@@ -18,7 +19,8 @@
     saveSettings,
     mergeSettings
   } = globalThis.WBlockConfig;
-  const { inspectUrlThreat, inspectDownloadThreat } = globalThis.WBlockThreatIntel || {};
+  const { inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence } = globalThis.WBlockThreatIntel || {};
+  const learner = globalThis.WBlockLearningEngine;
 
   const DNR_RULE_IDS = {
     GPC: 1001,
@@ -58,7 +60,13 @@
     SECURITY_ALLOW_INITIATOR: 6001,
     SECURITY_ALLOW_REQUEST: 6002
   };
-  const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
+  const LEARNED_THREAT_BASE_ID = 7001;
+  const LEARNED_THREAT_MAX_RULES = 60;
+  const LEARNED_THREAT_RULE_IDS = Array.from(
+    { length: LEARNED_THREAT_MAX_RULES },
+    (_, i) => LEARNED_THREAT_BASE_ID + i
+  );
+  const ALL_DNR_RULE_IDS = [...Object.values(DNR_RULE_IDS), ...LEARNED_THREAT_RULE_IDS];
 
   const SCRIPT_IDS = {
     GPC: 'wblock-gpc-main',
@@ -70,8 +78,20 @@
   const sessionAllowCache = { malware: new Set(), scam: new Set() };
   let sessionAllowLoaded = false;
   let cachedSettings = null;
+  let cachedLearning = learner ? learner.mergeLearning(null) : null;
+  let learningWriteChain = Promise.resolve();
+  let activeFeedSyncPromise = null;
   const tabSafeHistory = new Map();
   const recentBlockedNavs = new Map();
+
+  const applyDynamicIntelFromLearning = (learning) => {
+    if (!learning || typeof setDynamicIntelligence !== 'function') return;
+    setDynamicIntelligence({
+      malware: learning.syncedFeeds && learning.syncedFeeds.malware,
+      scam: learning.syncedFeeds && learning.syncedFeeds.scam,
+      learnedThreats: learning.learnedThreats
+    });
+  };
 
   const refreshCachedSettings = async () => {
     try {
@@ -79,8 +99,61 @@
     } catch (_) {}
     return cachedSettings;
   };
-  refreshCachedSettings();
-  loadSessionAllows().catch(() => {});
+
+  const refreshCachedLearning = async () => {
+    if (!learner) return null;
+    try {
+      cachedLearning = await learner.getLearning();
+      applyDynamicIntelFromLearning(cachedLearning);
+    } catch (_) {}
+    return cachedLearning;
+  };
+
+  const mutateLearning = (mutator) => {
+    if (!learner) return Promise.resolve(null);
+    const next = learningWriteChain.then(async () => {
+      const current = cachedLearning ? learner.mergeLearning(cachedLearning) : await learner.getLearning();
+      const updated = (await mutator(current)) || current;
+      cachedLearning = await learner.saveLearning(updated);
+      applyDynamicIntelFromLearning(cachedLearning);
+      return cachedLearning;
+    });
+    learningWriteChain = next.catch(() => {});
+    return next;
+  };
+
+  const buildLearnedThreatsSig = (learning) => {
+    if (!learning || !learning.learnedThreats) return '';
+    return Object.entries(learning.learnedThreats)
+      .map(([h, entry]) => `${h}:${entry && entry.category ? entry.category : 'malware'}`)
+      .sort()
+      .join('|');
+  };
+
+  const computeLearnedRulesCount = (learning) => {
+    if (!learning) return 0;
+    const threatCount = Object.keys(learning.learnedThreats || {}).length;
+    let adCount = 0;
+    for (const list of Object.values(learning.learnedAdRules || {})) {
+      if (Array.isArray(list)) adCount += list.length;
+    }
+    return threatCount + adCount;
+  };
+
+  const syncLearnedRulesState = async (updatedLearning, prevThreatsSig = null) => {
+    if (!updatedLearning) return;
+    try {
+      const count = computeLearnedRulesCount(updatedLearning);
+      const settings = cachedSettings || await getSettings();
+      if (settings && settings.stats && settings.stats.learnedRulesCount !== count) {
+        settings.stats.learnedRulesCount = count;
+        cachedSettings = await saveSettings(settings);
+      }
+      if (prevThreatsSig !== null && prevThreatsSig !== buildLearnedThreatsSig(updatedLearning)) {
+        await syncBrowserRules(true);
+      }
+    } catch (_) {}
+  };
 
   const isSessionHostAllowedSync = (host, category) => {
     const h = normalizeHost(host);
@@ -106,6 +179,10 @@
       }
     } catch (_) {}
   };
+
+  refreshCachedSettings();
+  refreshCachedLearning();
+  loadSessionAllows().catch(() => {});
 
   const persistSessionAllows = async () => {
     try {
@@ -331,7 +408,8 @@
     malwareProtection: Boolean(s && s.features && s.features.malwareProtection),
     scamProtection: Boolean(s && s.features && s.features.scamProtection),
     bpcPaywallBypass: Boolean(s && s.features && s.features.bpcPaywallBypass),
-    paywallCleaner: Boolean(s && s.features && s.features.paywallCleaner)
+    paywallCleaner: Boolean(s && s.features && s.features.paywallCleaner),
+    adaptiveLearning: Boolean(s && s.features && s.features.adaptiveLearning)
   });
 
   const syncBrowserRules = (force = false) => {
@@ -601,6 +679,32 @@
           });
         }
 
+        // Auto-learned threat domain DNR subresource rules (main_frame goes to warning page)
+        if (settings.enabled && settings.features.adaptiveLearning && learner) {
+          if (!cachedLearning) await refreshCachedLearning();
+          const learnedEntries = Object.entries((cachedLearning && cachedLearning.learnedThreats) || {});
+          let ruleOffset = 0;
+          for (const [threatHost, meta] of learnedEntries) {
+            if (ruleOffset >= LEARNED_THREAT_MAX_RULES) break;
+            const normThreat = normalizeHost(threatHost);
+            if (!normThreat || normThreat.endsWith('.dueblocker.local')) continue;
+            const cat = meta && meta.category === 'scam' ? 'scam' : 'malware';
+            const catAllowed = cat === 'scam' ? !settings.features.scamProtection : !settings.features.malwareProtection;
+            if (catAllowed) continue;
+            if (isHostInList(normThreat, securityAllowed)) continue;
+            addRules.push({
+              id: LEARNED_THREAT_BASE_ID + ruleOffset,
+              priority: 25,
+              action: { type: 'block' },
+              condition: {
+                urlFilter: `||${normThreat}^`,
+                excludedResourceTypes: ['main_frame']
+              }
+            });
+            ruleOffset += 1;
+          }
+        }
+
         if (typeof dnr.updateEnabledRulesets === 'function') {
           const wantWebAds = Boolean(settings.enabled && settings.features.webAdBlocker);
           const wantMalware = Boolean(settings.enabled && settings.features.malwareProtection);
@@ -777,9 +881,118 @@
         if (buildRulesConfigSig(ch.newValue) !== buildRulesConfigSig(ch.oldValue)) {
           syncBrowserRules();
         }
+        if (cachedSettings && cachedSettings.enabled && cachedSettings.features && cachedSettings.features.threatFeedSync) {
+          maybeAutoSyncThreatFeeds();
+        }
+      }
+      if (areaName === 'local' && learner && changes[learner.LEARNING_KEY]) {
+        cachedLearning = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
+        applyDynamicIntelFromLearning(cachedLearning);
       }
     });
   }
+
+  const FEED_URLS = {
+    urlhaus: 'https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-domains-online.txt',
+    phishingArmy: 'https://phishing.army/download/phishing_army_blocklist.txt'
+  };
+  const FEED_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+  const parseDomainBlocklist = (text, limit = 2000) => {
+    const out = [];
+    const seen = new Set();
+    for (const rawLine of String(text || '').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith('!')) continue;
+      const domainToken = line.replace(/^\|\|/, '').split(/[\^/$*\s]/)[0];
+      const h = normalizeHost(domainToken);
+      if (!h || !h.includes('.') || seen.has(h)) continue;
+      seen.add(h);
+      out.push(h);
+      if (out.length >= limit) break;
+    }
+    return out;
+  };
+
+  const fetchFeedText = async (url) => {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!res.ok) return null;
+      return await res.text();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const syncCommunityThreatReports = async (force = false) => {
+    if (!learner) return { synced: false, reason: 'unavailable' };
+    if (activeFeedSyncPromise) return activeFeedSyncPromise;
+
+    activeFeedSyncPromise = (async () => {
+      try {
+        if (!cachedLearning) await refreshCachedLearning();
+        const lastSync = (cachedLearning && cachedLearning.syncedFeeds && cachedLearning.syncedFeeds.lastSyncAt) || 0;
+        if (!force && lastSync && (Date.now() - lastSync < FEED_SYNC_INTERVAL_MS)) {
+          return { synced: false, reason: 'fresh' };
+        }
+
+        const [urlhausText, phishingText] = await Promise.all([
+          fetchFeedText(FEED_URLS.urlhaus),
+          fetchFeedText(FEED_URLS.phishingArmy)
+        ]);
+        const malwareDomains = urlhausText ? parseDomainBlocklist(urlhausText, 2000) : null;
+        const scamDomains = phishingText ? parseDomainBlocklist(phishingText, 2000) : null;
+
+        if (!malwareDomains && !scamDomains) {
+          return { synced: false, reason: 'network' };
+        }
+
+        const now = Date.now();
+        await mutateLearning((learning) => {
+          if (malwareDomains && malwareDomains.length > 0) {
+            learning.syncedFeeds.malware = malwareDomains;
+          }
+          if (scamDomains && scamDomains.length > 0) {
+            learning.syncedFeeds.scam = scamDomains;
+          }
+          learning.syncedFeeds.lastSyncAt = now;
+          return learning;
+        });
+
+        return {
+          synced: true,
+          malwareCount: cachedLearning && cachedLearning.syncedFeeds ? cachedLearning.syncedFeeds.malware.length : 0,
+          scamCount: cachedLearning && cachedLearning.syncedFeeds ? cachedLearning.syncedFeeds.scam.length : 0,
+          lastSyncAt: now
+        };
+      } finally {
+        activeFeedSyncPromise = null;
+      }
+    })();
+
+    return activeFeedSyncPromise;
+  };
+
+  const maybeAutoSyncThreatFeeds = async () => {
+    try {
+      const settings = cachedSettings || await getSettings();
+      if (!settings || !settings.enabled || !settings.features || !settings.features.threatFeedSync) return;
+      if (!cachedLearning) await refreshCachedLearning();
+      const lastSync = (cachedLearning && cachedLearning.syncedFeeds && cachedLearning.syncedFeeds.lastSyncAt) || 0;
+      if (!lastSync || (Date.now() - lastSync >= FEED_SYNC_INTERVAL_MS)) {
+        syncCommunityThreatReports(false).catch(() => {});
+      }
+    } catch (_) {}
+  };
 
   const buildWarningPageUrl = (targetUrl, category, source, reason, filename = '') => {
     const base = api.runtime.getURL('warning/blocked.html');
@@ -809,6 +1022,24 @@
 
     const statKey = threat.category === 'scam' ? 'scamsBlocked' : 'malwareBlocked';
     queueStatIncrement(statKey, 1);
+
+    if (learner && (!cachedSettings || (cachedSettings.features && cachedSettings.features.adaptiveLearning !== false))) {
+      const host = normalizeHost(targetUrl);
+      if (host && !host.endsWith('.dueblocker.local')) {
+        const prevSig = buildLearnedThreatsSig(cachedLearning);
+        mutateLearning((learning) => {
+          learner.recordHostSignal(learning, host, {
+            riskDelta: 55,
+            signal: `blocked:${threat.source || threat.category || 'threat'}`,
+            category: threat.category === 'scam' ? 'scam' : 'malware',
+            reason: threat.reason || 'Blocked threat signal',
+            countVisit: true
+          });
+          return learning;
+        }).then((updated) => syncLearnedRulesState(updated, prevSig)).catch(() => {});
+      }
+    }
+
     await api.tabs.update(tabId, {
       url: buildWarningPageUrl(targetUrl, threat.category, threat.source, threat.reason)
     }).catch(() => {});
@@ -990,7 +1221,102 @@
       }
       case 'wblock:syncRules': {
         await syncBrowserRules();
+        maybeAutoSyncThreatFeeds();
         return { ok: true };
+      }
+      case 'wblock:learn:get': {
+        if (!learner) return { ok: false };
+        await refreshCachedLearning();
+        return { ok: true, learning: cachedLearning };
+      }
+      case 'wblock:learn:signal': {
+        if (!learner) return { ok: false };
+        const settings = cachedSettings || await getSettings();
+        if (settings && settings.features && settings.features.adaptiveLearning === false) {
+          return { ok: true, skipped: true };
+        }
+        const host = normalizeHost(request.host);
+        if (!host || host.endsWith('.dueblocker.local')) return { ok: false };
+        const prevSig = buildLearnedThreatsSig(cachedLearning);
+        const updated = await mutateLearning((learning) => {
+          learner.recordHostSignal(learning, host, {
+            riskDelta: Number(request.riskDelta || 0),
+            trustDelta: Number(request.trustDelta || 0),
+            signal: request.signal || '',
+            category: request.category || '',
+            reason: request.reason || '',
+            countVisit: Boolean(request.countVisit)
+          });
+          return learning;
+        });
+        await syncLearnedRulesState(updated, prevSig);
+        return { ok: true, learning: updated };
+      }
+      case 'wblock:learn:adSelector': {
+        if (!learner) return { ok: false };
+        const settings = cachedSettings || await getSettings();
+        if (settings && settings.features && settings.features.adaptiveLearning === false) {
+          return { ok: true, skipped: true };
+        }
+        const host = normalizeHost(request.host);
+        if (!host || host.endsWith('.dueblocker.local')) return { ok: false };
+        const rawList = Array.isArray(request.selectors)
+          ? request.selectors
+          : (request.selector ? [request.selector] : []);
+        const validSelectors = rawList
+          .map((s) => String(s || '').trim())
+          .filter((s) => s && s.length <= 180 && !/[{}]/.test(s));
+        if (validSelectors.length === 0) return { ok: false };
+
+        const updated = await mutateLearning((learning) => {
+          const existing = Array.isArray(learning.learnedAdRules[host]) ? [...learning.learnedAdRules[host]] : [];
+          for (const sel of validSelectors) {
+            if (!existing.includes(sel) && existing.length < learner.MAX_SELECTORS_PER_HOST) {
+              existing.push(sel);
+            }
+          }
+          learning.learnedAdRules[host] = existing;
+          const adHosts = Object.keys(learning.learnedAdRules);
+          if (adHosts.length > 120) {
+            delete learning.learnedAdRules[adHosts[0]];
+          }
+          return learning;
+        });
+        await syncLearnedRulesState(updated, null);
+        return { ok: true, learning: updated };
+      }
+      case 'wblock:learn:syncFeeds': {
+        const result = await syncCommunityThreatReports(Boolean(request.force));
+        return { ok: Boolean(result && result.synced), result, learning: cachedLearning };
+      }
+      case 'wblock:learn:clearSite': {
+        if (!learner) return { ok: false };
+        const host = normalizeHost(request.host);
+        if (!host) return { ok: false };
+        const prevSig = buildLearnedThreatsSig(cachedLearning);
+        const updated = await mutateLearning((learning) => {
+          delete learning.reputation[host];
+          delete learning.learnedThreats[host];
+          delete learning.learnedAdRules[host];
+          return learning;
+        });
+        await syncLearnedRulesState(updated, prevSig);
+        return { ok: true, learning: updated };
+      }
+      case 'wblock:learn:clearAll': {
+        if (!learner) return { ok: false };
+        const prevSig = buildLearnedThreatsSig(cachedLearning);
+        const updated = await mutateLearning((learning) => {
+          learning.reputation = {};
+          learning.learnedThreats = {};
+          learning.learnedAdRules = {};
+          if (request.includeFeeds) {
+            learning.syncedFeeds = { malware: [], scam: [], lastSyncAt: 0 };
+          }
+          return learning;
+        });
+        await syncLearnedRulesState(updated, prevSig);
+        return { ok: true, learning: updated };
       }
       default:
         return { ok: false };
@@ -1007,4 +1333,5 @@
   // Initial sync on worker/script start
   setupContextMenu();
   syncBrowserRules();
+  maybeAutoSyncThreatFeeds();
 })();

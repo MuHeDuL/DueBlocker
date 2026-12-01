@@ -17,6 +17,8 @@
     features: {
       malwareProtection: true,
       scamProtection: true,
+      adaptiveLearning: true,
+      threatFeedSync: true,
       youtubeAdBlocker: true,
       shortsBlocker: true,
       redirectShorts: true,
@@ -44,6 +46,7 @@
     stats: {
       malwareBlocked: 0,
       scamsBlocked: 0,
+      learnedRulesCount: 0,
       adsBlocked: 0,
       webAdsBlocked: 0,
       fbAdsBlocked: 0,

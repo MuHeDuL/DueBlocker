@@ -2,6 +2,7 @@
   'use strict';
 
   const { api, STORAGE_KEY, getSettings, saveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
+  const learner = globalThis.WBlockLearningEngine;
 
   const statusMsg = document.getElementById('statusMsg');
   const extVersion = document.getElementById('extVersion');
@@ -49,8 +50,18 @@
   const scamAllowedCount = document.getElementById('scamAllowedCount');
   const testMalwareBtn = document.getElementById('testMalwareBtn');
   const testScamBtn = document.getElementById('testScamBtn');
+  const learnedBadge = document.getElementById('learnedBadge');
+  const learnedRulesPill = document.getElementById('learnedRulesPill');
+  const reputationCountPill = document.getElementById('reputationCountPill');
+  const feedSyncStatus = document.getElementById('feedSyncStatus');
+  const syncFeedsNowBtn = document.getElementById('syncFeedsNowBtn');
+  const clearAllLearningBtn = document.getElementById('clearAllLearningBtn');
+  const learnedThreatsList = document.getElementById('learnedThreatsList');
+  const learnedAdRulesList = document.getElementById('learnedAdRulesList');
+  const reputationList = document.getElementById('reputationList');
 
   let settings = null;
+  let learningState = learner ? learner.mergeLearning(null) : null;
   let activeTab = 'all';
   let toastTimer = null;
 
@@ -168,6 +179,7 @@
     const items = [
       ['Malware Blocked', s.malwareBlocked],
       ['Scams Blocked', s.scamsBlocked],
+      ['Learned Rules', s.learnedRulesCount],
       ['YouTube Ads Blocked', s.adsBlocked],
       ['Web & Search Ads', s.webAdsBlocked],
       ['Facebook Ads', s.fbAdsBlocked],
@@ -190,6 +202,162 @@
       card.appendChild(lbl);
       card.appendChild(num);
       statsGrid.appendChild(card);
+    }
+  };
+
+  const renderLearning = () => {
+    if (!learningState || !learnedBadge) return;
+    const query = (settingsSearch.value || '').trim().toLowerCase();
+    const threats = Object.entries(learningState.learnedThreats || {});
+    const adEntries = Object.entries(learningState.learnedAdRules || {})
+      .filter(([, sels]) => Array.isArray(sels) && sels.length > 0);
+    const repEntries = Object.entries(learningState.reputation || {});
+
+    let adSelectorCount = 0;
+    for (const [, sels] of adEntries) adSelectorCount += sels.length;
+    const totalLearned = threats.length + adSelectorCount;
+
+    learnedBadge.textContent = String(totalLearned);
+    if (learnedRulesPill) learnedRulesPill.textContent = String(totalLearned);
+    if (reputationCountPill) reputationCountPill.textContent = String(repEntries.length);
+
+    if (feedSyncStatus) {
+      const feeds = learningState.syncedFeeds || {};
+      const mCount = Array.isArray(feeds.malware) ? feeds.malware.length : 0;
+      const sCount = Array.isArray(feeds.scam) ? feeds.scam.length : 0;
+      const lastTxt = feeds.lastSyncAt
+        ? new Date(feeds.lastSyncAt).toLocaleString()
+        : 'Not synced yet';
+      feedSyncStatus.textContent = `Feed Sync: ${lastTxt} · Cached ${formatNum(mCount)} malware + ${formatNum(sCount)} scam domains`;
+    }
+
+    const clearSite = async (domain) => {
+      const res = await api.runtime.sendMessage({ action: 'wblock:learn:clearSite', host: domain }).catch(() => null);
+      if (res && res.ok && res.learning) {
+        learningState = learner.mergeLearning(res.learning);
+        renderLearning();
+        showStatus(`Cleared learned data for ${domain}`);
+      }
+    };
+
+    if (learnedThreatsList) {
+      learnedThreatsList.innerHTML = '';
+      if (threats.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'desc';
+        empty.style.marginBottom = '0';
+        empty.textContent = 'No repeat-threat domains promoted yet. Sites blocked twice or hitting high risk thresholds auto-promote here.';
+        learnedThreatsList.appendChild(empty);
+      } else {
+        for (const [domain, meta] of threats) {
+          if (query && !domain.toLowerCase().includes(query) && !String(meta.reason || '').toLowerCase().includes(query) && !'auto learned threats rules'.includes(query)) {
+            continue;
+          }
+          const row = document.createElement('div');
+          row.className = 'zapper-item';
+          const left = document.createElement('div');
+          const strong = document.createElement('strong');
+          strong.textContent = domain;
+          const badge = document.createElement('span');
+          badge.className = 'verdict-badge verdict-blocked';
+          badge.textContent = meta && meta.category === 'scam' ? 'scam rule' : 'malware rule';
+          const sub = document.createElement('div');
+          sub.className = 'learning-meta';
+          sub.textContent = (meta && meta.reason) ? meta.reason : 'Auto-promoted threat rule';
+          left.appendChild(strong);
+          left.appendChild(badge);
+          left.appendChild(sub);
+          const rmBtn = document.createElement('button');
+          rmBtn.className = 'btn btn-xs btn-outline';
+          rmBtn.textContent = 'Forget';
+          rmBtn.addEventListener('click', () => clearSite(domain));
+          row.appendChild(left);
+          row.appendChild(rmBtn);
+          learnedThreatsList.appendChild(row);
+        }
+      }
+    }
+
+    if (learnedAdRulesList) {
+      learnedAdRulesList.innerHTML = '';
+      if (adEntries.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'desc';
+        empty.style.marginBottom = '0';
+        empty.textContent = 'No per-site ad selectors learned yet. As you browse sites with ads, safe selectors appear here.';
+        learnedAdRulesList.appendChild(empty);
+      } else {
+        for (const [domain, sels] of adEntries.slice(0, 40)) {
+          if (query && !domain.toLowerCase().includes(query) && !sels.some((s) => s.toLowerCase().includes(query)) && !'learned ad selectors rules'.includes(query)) {
+            continue;
+          }
+          const row = document.createElement('div');
+          row.className = 'zapper-item';
+          const left = document.createElement('div');
+          const strong = document.createElement('strong');
+          strong.textContent = `${domain} (${sels.length}) — `;
+          const code = document.createElement('code');
+          code.textContent = sels.slice(0, 3).join(', ') + (sels.length > 3 ? ` +${sels.length - 3} more` : '');
+          left.appendChild(strong);
+          left.appendChild(code);
+          const rmBtn = document.createElement('button');
+          rmBtn.className = 'btn btn-xs btn-outline';
+          rmBtn.textContent = 'Clear';
+          rmBtn.addEventListener('click', () => clearSite(domain));
+          row.appendChild(left);
+          row.appendChild(rmBtn);
+          learnedAdRulesList.appendChild(row);
+        }
+      }
+    }
+
+    if (reputationList) {
+      reputationList.innerHTML = '';
+      const verdictWeight = { blocked: 4, caution: 3, neutral: 2, trusted: 1 };
+      const sorted = [...repEntries].sort(([, a], [, b]) => {
+        const vw = (verdictWeight[b.verdict] || 0) - (verdictWeight[a.verdict] || 0);
+        if (vw !== 0) return vw;
+        return Number(b.lastSeen || 0) - Number(a.lastSeen || 0);
+      });
+
+      if (sorted.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'desc';
+        empty.style.marginBottom = '0';
+        empty.textContent = 'No site history recorded yet. Browse normally and DueBlocker will build local trust/risk intelligence.';
+        reputationList.appendChild(empty);
+      } else {
+        let shown = 0;
+        for (const [domain, entry] of sorted) {
+          if (query && !domain.toLowerCase().includes(query) && !String(entry.verdict || '').toLowerCase().includes(query) && !'site reputation history visited'.includes(query)) {
+            continue;
+          }
+          if (++shown > 60) break;
+          const row = document.createElement('div');
+          row.className = 'zapper-item';
+          const left = document.createElement('div');
+          const strong = document.createElement('strong');
+          strong.textContent = domain;
+          const verdict = entry.verdict || 'neutral';
+          const badge = document.createElement('span');
+          badge.className = `verdict-badge verdict-${verdict}`;
+          badge.textContent = verdict;
+          const sub = document.createElement('div');
+          sub.className = 'learning-meta';
+          const sigs = Array.isArray(entry.signals) && entry.signals.length > 0 ? ` · Signals: ${entry.signals.join(', ')}` : '';
+          sub.textContent = `Visits: ${entry.visits || 0} · Trust: ${entry.trustScore || 0} · Risk: ${entry.riskScore || 0}${sigs}`;
+          left.appendChild(strong);
+          left.appendChild(badge);
+          left.appendChild(sub);
+          const rmBtn = document.createElement('button');
+          rmBtn.className = 'btn btn-xs btn-outline';
+          rmBtn.textContent = 'Forget';
+          rmBtn.addEventListener('click', () => clearSite(domain));
+          row.appendChild(left);
+          row.appendChild(rmBtn);
+          reputationList.appendChild(row);
+        }
+      }
     }
   };
 
@@ -230,9 +398,18 @@
           .some((d) => d.toLowerCase().includes(q));
         if (hasSecDomainHit) anyMatch = true;
       }
+      if (sec === 'learning' && learningState) {
+        const hasLearnHit = [
+          ...Object.keys(learningState.reputation || {}),
+          ...Object.keys(learningState.learnedThreats || {}),
+          ...Object.keys(learningState.learnedAdRules || {})
+        ].some((d) => d.toLowerCase().includes(q));
+        if (hasLearnHit) anyMatch = true;
+      }
       group.hidden = !anyMatch;
     }
     renderZapper();
+    renderLearning();
   };
 
   const render = () => {
@@ -563,15 +740,58 @@
     showStatus('Factory defaults restored.');
   });
 
+  if (syncFeedsNowBtn) {
+    syncFeedsNowBtn.addEventListener('click', async () => {
+      const orig = syncFeedsNowBtn.textContent;
+      syncFeedsNowBtn.disabled = true;
+      syncFeedsNowBtn.textContent = 'Syncing...';
+      try {
+        const res = await api.runtime.sendMessage({ action: 'wblock:learn:syncFeeds', force: true }).catch(() => null);
+        if (res && res.learning) {
+          learningState = learner ? learner.mergeLearning(res.learning) : res.learning;
+          renderLearning();
+        }
+        if (res && res.ok && res.result) {
+          showStatus(`Synced ${formatNum(res.result.malwareCount)} malware & ${formatNum(res.result.scamCount)} scam domains.`);
+        } else {
+          showStatus('Could not reach public threat feeds right now — offline shield remains active.');
+        }
+      } finally {
+        syncFeedsNowBtn.disabled = false;
+        syncFeedsNowBtn.textContent = orig;
+      }
+    });
+  }
+
+  if (clearAllLearningBtn) {
+    clearAllLearningBtn.addEventListener('click', async () => {
+      if (!window.confirm('Clear learned site reputation history, auto-promoted threat rules, and learned ad selectors?')) return;
+      const res = await api.runtime.sendMessage({ action: 'wblock:learn:clearAll', includeFeeds: false }).catch(() => null);
+      if (res && res.ok && res.learning) {
+        learningState = learner ? learner.mergeLearning(res.learning) : res.learning;
+        renderLearning();
+        showStatus('Learning memory cleared.');
+      }
+    });
+  }
+
   api.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
       settings = mergeSettings(changes[STORAGE_KEY].newValue);
       render();
     }
+    if (area === 'local' && learner && changes[learner.LEARNING_KEY] && changes[learner.LEARNING_KEY].newValue) {
+      learningState = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
+      renderLearning();
+    }
   });
 
   (async () => {
-    settings = await getSettings();
+    [settings, learningState] = await Promise.all([
+      getSettings(),
+      learner ? learner.getLearning() : Promise.resolve(null)
+    ]);
     render();
+    renderLearning();
   })();
 })();

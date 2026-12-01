@@ -3,12 +3,22 @@
 
   const cfg = globalThis.WBlockConfig;
   const intel = globalThis.WBlockThreatIntel;
+  const learner = globalThis.WBlockLearningEngine;
   if (!cfg || !intel || window.top !== window) return;
   if (!/^https?:$/i.test(location.protocol)) return;
 
   const { api, getSettings, isHostInList } = cfg;
-  const { normalizeHost, isSafeBrandHost, inspectUrlThreat, inspectDownloadThreat } = intel;
+  const { normalizeHost, inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence } = intel;
   const host = normalizeHost(location.hostname);
+
+  const syncDynamicIntel = (learningData) => {
+    if (!learningData || typeof setDynamicIntelligence !== 'function') return;
+    setDynamicIntelligence({
+      malware: learningData.syncedFeeds && learningData.syncedFeeds.malware,
+      scam: learningData.syncedFeeds && learningData.syncedFeeds.scam,
+      learnedThreats: learningData.learnedThreats
+    });
+  };
 
   let blockTriggered = false;
   let unmasked = false;
@@ -310,33 +320,70 @@
   };
 
   (async () => {
-    const settings = await getSettings();
+    const [settings, learningData] = await Promise.all([
+      getSettings(),
+      learner ? learner.getLearning() : Promise.resolve(null)
+    ]);
+    syncDynamicIntel(learningData);
+
+    if (learner && api.storage && api.storage.onChanged) {
+      api.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName === 'local' && changes[learner.LEARNING_KEY]) {
+          syncDynamicIntel(learner.mergeLearning(changes[learner.LEARNING_KEY].newValue));
+        }
+      });
+    }
+
     if (!settings.enabled || isHostInList(host, settings.disabledSites)) {
       revealDocument();
       return;
     }
 
-    if (initialThreat) {
-      const catEnabled = initialThreat.category === 'malware'
+    const activeThreat = initialThreat || inspectUrlThreat(location.href);
+    if (activeThreat) {
+      const catEnabled = activeThreat.category === 'malware'
         ? Boolean(settings.features.malwareProtection) && !isHostInList(host, settings.malwareAllowedSites)
         : Boolean(settings.features.scamProtection) && !isHostInList(host, settings.scamAllowedSites);
 
       if (catEnabled) {
+        if (document.documentElement && !document.documentElement.dataset.wblockShieldHide) {
+          document.documentElement.dataset.wblockShieldHide = '1';
+          document.documentElement.style.setProperty('visibility', 'hidden', 'important');
+        }
         const sessionStatus = await api.runtime.sendMessage({
           action: 'wblock:security:isSessionAllowed',
           host,
-          category: initialThreat.category
+          category: activeThreat.category
         }).catch(() => ({ allowed: false }));
 
         if (!sessionStatus || !sessionStatus.allowed) {
-          await triggerBlock(initialThreat);
+          await triggerBlock(activeThreat);
           return;
         }
       }
     }
     revealDocument();
 
-    if (!settings.features.malwareProtection && !settings.features.scamProtection) return;
+    let cleanVisitRecorded = false;
+    const scheduleCleanVisitLearning = () => {
+      if (cleanVisitRecorded || !settings.features.adaptiveLearning || !host) return;
+      setTimeout(() => {
+        if (cleanVisitRecorded || blockTriggered || !settings.features.adaptiveLearning) return;
+        cleanVisitRecorded = true;
+        api.runtime.sendMessage({
+          action: 'wblock:learn:signal',
+          host,
+          trustDelta: 1,
+          countVisit: true,
+          signal: 'clean-visit'
+        }).catch(() => {});
+      }, 3000);
+    };
+
+    if (!settings.features.malwareProtection && !settings.features.scamProtection) {
+      scheduleCleanVisitLearning();
+      return;
+    }
 
     document.addEventListener('wblock-security-threat', (ev) => {
       const detail = ev && ev.detail ? ev.detail : null;
@@ -365,9 +412,13 @@
     };
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', runHeuristicPass, { once: true });
+      document.addEventListener('DOMContentLoaded', () => {
+        runHeuristicPass();
+        scheduleCleanVisitLearning();
+      }, { once: true });
     } else {
       runHeuristicPass();
+      scheduleCleanVisitLearning();
     }
 
     let timer = null;

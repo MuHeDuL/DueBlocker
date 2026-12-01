@@ -33,11 +33,27 @@
   // Build O(1) offline lookup Sets from bundled Abuse.ch URLhaus & Phishing Army feeds
   let malwareFeedSet = null;
   let scamFeedSet = null;
+  let syncedMalwareSet = new Set();
+  let syncedScamSet = new Set();
+  let learnedThreatMap = {};
+
   const ensureFeedSets = () => {
     if (!malwareFeedSet) {
       const f = root.WBlockThreatFeeds;
       malwareFeedSet = new Set(f && Array.isArray(f.malware) ? f.malware : []);
       scamFeedSet = new Set(f && Array.isArray(f.scam) ? f.scam : []);
+    }
+  };
+
+  const setDynamicIntelligence = (data = {}) => {
+    if (Array.isArray(data.malware)) {
+      syncedMalwareSet = new Set(data.malware);
+    }
+    if (Array.isArray(data.scam)) {
+      syncedScamSet = new Set(data.scam);
+    }
+    if (data.learnedThreats && typeof data.learnedThreats === 'object') {
+      learnedThreatMap = { ...data.learnedThreats };
     }
   };
 
@@ -274,6 +290,33 @@
       };
     }
 
+    const learnedHit = matchDomainMap(host, learnedThreatMap);
+    if (learnedHit && learnedHit.reason) {
+      const obj = learnedThreatMap[learnedHit.domain];
+      return {
+        category: obj && obj.category === 'scam' ? 'scam' : 'malware',
+        source: 'Adaptive Self-Learning Shield',
+        reason: (obj && obj.reason) || `Auto-blocked by local Adaptive Reputation (${learnedHit.domain}).`
+      };
+    }
+
+    const syncMal = matchDomainSet(host, syncedMalwareSet);
+    if (syncMal) {
+      return {
+        category: 'malware',
+        source: 'Live Synced Threat Report',
+        reason: `Recently reported malware / C2 host from synced URLhaus report (${syncMal}).`
+      };
+    }
+    const syncScam = matchDomainSet(host, syncedScamSet);
+    if (syncScam) {
+      return {
+        category: 'scam',
+        source: 'Live Synced Threat Report',
+        reason: `Recently reported phishing domain from synced Phishing Army report (${syncScam}).`
+      };
+    }
+
     if (isSafeBrandHost(host)) return null;
 
     // 4. High-risk executable script or suspicious binary download on untrusted domains
@@ -427,6 +470,7 @@
     isSafeBrandHost,
     MALWARE_DOMAIN_REASONS,
     SCAM_DOMAIN_REASONS,
+    setDynamicIntelligence,
     inspectUrlThreat,
     inspectDownloadThreat
   };

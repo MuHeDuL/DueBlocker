@@ -2,7 +2,7 @@
 
 **Official Repository:** [https://github.com/MuHeDuL/DueBlocker](https://github.com/MuHeDuL/DueBlocker)
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.5.2`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining **Malwarebytes-style Zero-Compromise Malware & Scam Protection** (**1,930 URLhaus malware rules + 6,000 Phishing Army scam rules**, Real-Time Browser Download Guard, MAIN-world ClickFix Clipboard Guard, Formjacking Skimmer Shield, and Full-Screen Warning Pages), a **790-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, News Corp Australia, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
+A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.6.0`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining **Self-Learning Adaptive Ad & Malware Protection** (local site reputation history, auto-generated threat & per-site ad rules, plus optional anonymous 24h **Community Threat Report Auto-Sync**), **Malwarebytes-style Zero-Compromise Security Shield** (**1,930 URLhaus malware rules + 6,000 Phishing Army scam rules**, Real-Time Browser Download Guard, MAIN-world ClickFix Clipboard Guard, Formjacking Skimmer Shield, and Full-Screen Warning Pages), a **790-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, News Corp Australia, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
 
 ---
 
@@ -12,12 +12,12 @@ Pick the folder or package that matches your browser:
 
 | Browser | Folder (Unpacked) | Package File | Notes |
 | --- | --- | --- | --- |
-| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.2` — Load `chromium/` via Developer Mode |
-| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.2` — Disable Brave Shields on YouTube to avoid double-blocking |
-| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.2` — Load `chromium/` via Developer Mode |
-| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.2` — Load `chromium/` via Developer Mode |
-| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.5.2`) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.4.11` Mozilla-signed) / [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.5.2`) | 1-click permanent install via `dueblocker-signed.xpi` (`v1.4.11`), or load `firefox/manifest.json` in `about:debugging` for `v1.5.2` |
-| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.5.2` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
+| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.6.0` — Load `chromium/` via Developer Mode |
+| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.6.0` — Disable Brave Shields on YouTube to avoid double-blocking |
+| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.6.0` — Load `chromium/` via Developer Mode |
+| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.6.0` — Load `chromium/` via Developer Mode |
+| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.6.0`) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.4.11` Mozilla-signed) / [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.6.0`) | 1-click permanent install via `dueblocker-signed.xpi` (`v1.4.11`), or load `firefox/manifest.json` in `about:debugging` for `v1.6.0` |
+| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.6.0` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
 
 ---
 
@@ -51,7 +51,7 @@ cd DueBlocker
   1. Open `about:addons` → click the Gear icon (⚙) → **Install Add-on From File...**
   2. Select **`packages/dueblocker-signed.xpi`** (Mozilla-signed `v1.4.11` — no `about:config` changes needed!).
   3. Make sure **"Access your data for all websites"** is enabled under `about:addons` → **DueBlocker** → **Permissions**.
-- **Latest `v1.5.2` (Temporary Add-on — Zero-Compromise Security Shield + 8,720 DNR Rules + Control Center):**
+- **Latest `v1.6.0` (Temporary Add-on — Self-Learning Adaptive Ad & Malware Shield + Community Threat Sync):**
   1. Open `about:debugging#/runtime/this-firefox`.
   2. Click **Load Temporary Add-on...** and select **`firefox/manifest.json`**.
 
@@ -104,9 +104,9 @@ DueBlocker/
 ├── safari/                         # Safari WebExtension build ready for Xcode converter
 ├── packages/
 │   ├── dueblocker-signed.xpi       # Official Mozilla-signed Firefox add-on (v1.4.11, 1-click install)
-│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.5.2)
-│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.5.2)
-│   └── dueblocker-safari.zip       # Latest Safari zip (v1.5.2)
+│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.6.0)
+│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.6.0)
+│   └── dueblocker-safari.zip       # Latest Safari zip (v1.6.0)
 ├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
@@ -118,6 +118,7 @@ DueBlocker/
 │   │   └── scam_rules.json         # 6,000-rule Phishing Army & scam DNR ruleset
 │   ├── shared/
 │   │   ├── config.js
+│   │   ├── learning-engine.js      # Local adaptive reputation, auto-threat & ad-rule learner
 │   │   ├── threat-feeds.js         # Compact offline URLhaus + Phishing Army snapshot
 │   │   └── threat-intel.js         # Offline threat DB, download & URL heuristic analyzer
 │   ├── warning/
@@ -139,7 +140,7 @@ DueBlocker/
 │   ├── options/
 │   └── icons/
 ├── build.py                        # Rebuilds chromium/, firefox/, safari/, and packages/ from src/
-├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.5.2)
+├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.6.0)
 ├── SAFARI_SETUP.md                 # macOS / iOS Xcode conversion & Safari install guide
 ├── PRIVACY.md
 └── README.md
@@ -161,7 +162,8 @@ python3 build.py
 
 See **[CHANGELOG.md](./CHANGELOG.md)** for full release notes.
 
-- **`v1.5.2` (Latest):** Upgraded to zero-compromise A-to-Z security — bundled **1,930 URLhaus malware** + **6,000 Phishing Army scam** offline DNR rules, added **Real-Time Browser Download Guard** (`downloads` API cancelling/erasing double-extension, OS-script, `.iso`/`.img`, `blob:` droppers & untrusted executables before saving), **MAIN-world ClickFix Clipboard Hijack Shield**, and **Formjacking / Payment Skimmer Shield**.
+- **`v1.6.0` (Latest):** Added **Self-Learning Adaptive Ad & Malware Engine** + **Community Threat Report Auto-Sync** — tracks site reputation (`trusted` / `caution` / `blocked`) strictly on-device (`dueblockerLearningV1`), auto-promotes repeat risky domains into Warning Page + dynamic DNR rules (`7001`–`7060`), learns safe per-site ad-wrapper selectors, optionally syncs public Abuse.ch URLhaus & Phishing Army domain lists every 24h via anonymous `GET`, and adds an **Adaptive Learning** panel in Control Center.
+- **`v1.5.2`:** Upgraded to zero-compromise A-to-Z security — bundled **1,930 URLhaus malware** + **6,000 Phishing Army scam** offline DNR rules, added **Real-Time Browser Download Guard** (`downloads` API cancelling/erasing double-extension, OS-script, `.iso`/`.img`, `blob:` droppers & untrusted executables before saving), **MAIN-world ClickFix Clipboard Hijack Shield**, and **Formjacking / Payment Skimmer Shield**.
 - **`v1.5.1`:** Upgraded Security Shield speed & coverage — synchronous `cachedSettings` + `tabs.onCreated` / `tabs.onUpdated` pre-DNS interception, capture-phase outbound/download click guard, `<meta refresh>` & clickjacking guards, and standard EICAR / AMTSO / Safe Browsing test support.
 - **`v1.5.0`:** Added **Malwarebytes-style Security Shield** with separate **Malware Protection** & **Scam & Phishing Protection** toggles, 100% offline DNR rulesets + real-time heuristic detection, full-screen Warning Page (`Go Back to Safety`, session allow & permanent allowlist), plus safe 1-click test buttons in Control Center.
 - **`v1.4.13`:** Security hardening — locked background `fetchBpcUrl` strictly to `HTTPS` + `GET` + `credentials: 'omit'` + allowlisted Archive/Wayback hosts with sender verification, and hardened inline HTML sanitization (`IFRAME`, `EMBED`, `STYLE`, `FORM`, `formaction`, `srcset`, `poster` stripped).

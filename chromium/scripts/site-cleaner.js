@@ -2,6 +2,7 @@
   'use strict';
 
   const cfg = globalThis.WBlockConfig;
+  const learner = globalThis.WBlockLearningEngine;
   if (!cfg || cfg.isCloudflareChallenge()) return;
   if (!/^https?:$/i.test(location.protocol)) return;
 
@@ -10,7 +11,10 @@
   const isTopFrame = window.top === window;
 
   let currentSettings = null;
+  let currentLearning = null;
   let paywallCleanedOnPage = false;
+  const sentLearnedSelectors = new Set();
+  let highAdDensityReported = false;
 
   // --- 1. Tracking URL Parameter Cleanup (Client-Side SPA & Redirect Fallback) ---
   const cleanCurrentUrl = () => {
@@ -391,6 +395,7 @@
     const shouldWebAdClean = active && currentSettings.features.webAdBlocker && !isYouTubeHost && !isFacebookHost;
     if (!shouldWebAdClean) {
       ensureStyleEl('wblock-web-ad-style', '');
+      ensureStyleEl('wblock-learned-ad-style', '');
       clearHiddenAds();
       return;
     }
@@ -401,6 +406,17 @@
     if (isProthomAloHost) css += '\n' + PROTHOMALO_AD_CSS;
     if (isPmcHost) css += '\n' + PMC_VARIETY_AD_CSS;
     ensureStyleEl('wblock-web-ad-style', css);
+
+    const learnedSelectors = currentSettings.features.adaptiveLearning &&
+      currentLearning &&
+      currentLearning.learnedAdRules &&
+      Array.isArray(currentLearning.learnedAdRules[host])
+      ? currentLearning.learnedAdRules[host]
+      : [];
+    const learnedCss = learnedSelectors
+      .map((sel) => `${sel}:not(:has(main, article, header, nav, footer, h1, h2, h3, p, form, input)) { display: none !important; height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; }`)
+      .join('\n');
+    ensureStyleEl('wblock-learned-ad-style', learnedCss);
   };
 
   // --- 3. Soft-Paywall / Scroll-Lock Runtime Cleaner ---
@@ -646,6 +662,35 @@
 
   const cleanUniversalAdWrappers = () => {
     let delta = 0;
+    const canLearnSelectors = Boolean(
+      isTopFrame &&
+      learner &&
+      currentSettings &&
+      currentSettings.features.adaptiveLearning &&
+      !isGoogleSearchHost &&
+      !isBingHost &&
+      !isDdgHost &&
+      !isYahooSearchHost &&
+      !isYouTubeHost &&
+      !isFacebookHost &&
+      !isHostInList(host, ['github.com', 'stackoverflow.com'])
+    );
+    const knownLearned = canLearnSelectors &&
+      currentLearning &&
+      currentLearning.learnedAdRules &&
+      Array.isArray(currentLearning.learnedAdRules[host])
+      ? new Set(currentLearning.learnedAdRules[host])
+      : new Set();
+    const discoveredSelectors = [];
+    const noteLearnedAdNode = (target) => {
+      if (!canLearnSelectors || !target) return;
+      if (sentLearnedSelectors.size + discoveredSelectors.length >= 12) return;
+      const sel = learner.extractSafeAdSelector(target);
+      if (!sel || sentLearnedSelectors.has(sel) || knownLearned.has(sel)) return;
+      sentLearnedSelectors.add(sel);
+      discoveredSelectors.push(sel);
+    };
+
     const adNodes = document.querySelectorAll(
       'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-ad-size], [data-ad-tar], [data-google-query-id], [data-google-container-id], [data-is-adhesion-ad], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], [id^="ad-hybrid-"], [id^="ad-halfpage-"], [id^="ad-leaderboard-"], [id^="ad-billboard-"], [id^="ad-mrec-"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, [class*="ads-container"], .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .ad-hybrid, .ad-block, .ad-halfpage, .ad-leaderboard, .ad-billboard, .ad-mrec, .advertisement, .pmc-a-ad, [id^="pmc-adm-"], [id^="var-dsk-"], [id^="var-mob-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
     );
@@ -655,6 +700,7 @@
       if (!countedWebAds.has(node)) {
         countedWebAds.add(node);
         delta += 1;
+        noteLearnedAdNode(node);
       }
       delta += collapseEmptyAdAncestors(node);
     }
@@ -678,6 +724,7 @@
             const rect = box.getBoundingClientRect();
             if (rect.height <= 650) {
               delta += hideWebAdNode(box);
+              noteLearnedAdNode(box);
               delta += collapseEmptyAdAncestors(box);
               break;
             }
@@ -685,6 +732,14 @@
           box = box.parentElement;
         }
       }
+    }
+
+    if (discoveredSelectors.length > 0) {
+      api.runtime.sendMessage({
+        action: 'wblock:learn:adSelector',
+        host,
+        selectors: discoveredSelectors
+      }).catch(() => {});
     }
     return delta;
   };
@@ -706,6 +761,16 @@
 
     if (delta > 0) {
       api.runtime.sendMessage({ action: 'wblock:stat', key: 'webAdsBlocked', delta }).catch(() => {});
+      if (delta >= 8 && !highAdDensityReported && currentSettings.features.adaptiveLearning && host) {
+        highAdDensityReported = true;
+        api.runtime.sendMessage({
+          action: 'wblock:learn:signal',
+          host,
+          riskDelta: 10,
+          signal: 'high-ad-density',
+          reason: 'Heavy intrusive ad density observed'
+        }).catch(() => {});
+      }
     }
   };
 
@@ -895,7 +960,10 @@
   };
 
   const init = async () => {
-    currentSettings = await getSettings();
+    [currentSettings, currentLearning] = await Promise.all([
+      getSettings(),
+      learner ? learner.getLearning() : Promise.resolve(null)
+    ]);
     cleanCurrentUrl();
     applyStyles();
     if (document.readyState === 'loading') {
@@ -958,6 +1026,9 @@
         applyStyles();
         cleanCurrentUrl();
         runWebAdCleanup();
+      } else if (areaName === 'local' && learner && changes[learner.LEARNING_KEY]) {
+        currentLearning = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
+        applyStyles();
       }
     });
   }

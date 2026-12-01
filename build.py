@@ -45,7 +45,7 @@ def build() -> None:
     copy_src_tree(FIREFOX_DIR)
     ff_manifest = dict(base_manifest)
     ff_manifest["background"] = {
-        "scripts": ["shared/config.js", "shared/threat-feeds.js", "shared/threat-intel.js", "background.js"]
+        "scripts": ["shared/config.js", "shared/threat-feeds.js", "shared/threat-intel.js", "shared/learning-engine.js", "background.js"]
     }
     ff_manifest["browser_specific_settings"] = {
         "gecko": {
@@ -78,7 +78,7 @@ def build() -> None:
     copy_src_tree(SAFARI_DIR)
     sf_manifest = dict(base_manifest)
     sf_manifest["background"] = {
-        "scripts": ["shared/config.js", "shared/threat-feeds.js", "shared/threat-intel.js", "background.js"],
+        "scripts": ["shared/config.js", "shared/threat-feeds.js", "shared/threat-intel.js", "shared/learning-engine.js", "background.js"],
         "persistent": False
     }
     (SAFARI_DIR / "manifest.json").write_text(
