@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.12] — 2026-12-02
+
+### Changed
+- **Redesigned Advanced Settings Control Center (`src/options/options.html`, `src/options/options.css`, `src/options/options.js`):**
+  - Built a modern sidebar-driven **Control Center** with dark glass styling, dynamic version badge, sidebar Master Protection toggle, tabbed section filtering (`All Settings`, `Overview & Stats`, `YouTube Suite`, `Facebook & Social`, `Web, Ads & Privacy`, `Paywall & Popups`, `Site Rules & Zapper`, `Backup & Reset`), and instant live search (`/` shortcut).
+  - Exposed **all** core extension toggles directly in Advanced Settings with auto-saving switches plus **Quick Profiles** (**Recommended**, **Strict Focus Mode**, **Minimal Ads-Only**).
+  - Added color-coded **SponsorBlock** category pills (with **All** / **Default** buttons), 8 live KPI **Statistics** cards (including the previously missing **`Web & Search Ads`** counter), interactive removable domain chips + bulk textarea edit for **Paused Sites** and **No-Autoplay Allowlist**, searchable **Element Zapper Rules** (`Clear All Rules`), live `storage.onChanged` sync with the popup, and **Factory Reset**.
+
 ## [1.4.11] — 2026-12-02
 
 ### Fixed

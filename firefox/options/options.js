@@ -1,31 +1,56 @@
 (function () {
   'use strict';
 
-  const { getSettings, saveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
+  const { api, STORAGE_KEY, getSettings, saveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
 
   const statusMsg = document.getElementById('statusMsg');
-  const tubeHideComments = document.getElementById('tubeHideComments');
-  const tubeHideRelated = document.getElementById('tubeHideRelated');
-  const tubeHideHomeFeed = document.getElementById('tubeHideHomeFeed');
-  const fbHideReels = document.getElementById('fbHideReels');
+  const extVersion = document.getElementById('extVersion');
+  const masterEnabled = document.getElementById('masterEnabled');
+  const protectionStateLabel = document.getElementById('protectionStateLabel');
+  const navTabs = document.getElementById('navTabs');
+  const panelsContainer = document.getElementById('panelsContainer');
+  const settingsSearch = document.getElementById('settingsSearch');
   const sbCategories = document.getElementById('sbCategories');
+  const sbSelectAll = document.getElementById('sbSelectAll');
+  const sbSelectDefault = document.getElementById('sbSelectDefault');
+  const disabledInput = document.getElementById('disabledInput');
+  const addDisabledBtn = document.getElementById('addDisabledBtn');
+  const disabledChips = document.getElementById('disabledChips');
+  const disabledCount = document.getElementById('disabledCount');
+  const toggleDisabledBulkBtn = document.getElementById('toggleDisabledBulkBtn');
   const disabledSites = document.getElementById('disabledSites');
+  const autoplayInput = document.getElementById('autoplayInput');
+  const addAutoplayBtn = document.getElementById('addAutoplayBtn');
+  const autoplayChips = document.getElementById('autoplayChips');
+  const autoplayCount = document.getElementById('autoplayCount');
+  const toggleAutoplayBulkBtn = document.getElementById('toggleAutoplayBulkBtn');
   const noAutoplayAllowedSites = document.getElementById('noAutoplayAllowedSites');
   const zapperList = document.getElementById('zapperList');
+  const zapperBadge = document.getElementById('zapperBadge');
+  const clearAllZapperBtn = document.getElementById('clearAllZapperBtn');
   const statsGrid = document.getElementById('statsGrid');
   const saveBtn = document.getElementById('saveBtn');
   const resetStatsBtn = document.getElementById('resetStatsBtn');
   const exportBtn = document.getElementById('exportBtn');
+  const exportBtn2 = document.getElementById('exportBtn2');
   const importInput = document.getElementById('importInput');
+  const importInput2 = document.getElementById('importInput2');
+  const resetAllBtn = document.getElementById('resetAllBtn');
+  const presetRecommended = document.getElementById('presetRecommended');
+  const presetFocus = document.getElementById('presetFocus');
+  const presetMinimal = document.getElementById('presetMinimal');
 
   let settings = null;
+  let activeTab = 'all';
+  let toastTimer = null;
 
   const showStatus = (msg) => {
     statusMsg.textContent = msg;
     statusMsg.hidden = false;
-    setTimeout(() => {
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
       statusMsg.hidden = true;
-    }, 3000);
+    }, 2600);
   };
 
   const parseDomainLines = (text) => {
@@ -37,19 +62,61 @@
     return out;
   };
 
+  const formatNum = (val) => Number(val || 0).toLocaleString();
+
+  const renderDomainChips = (list, container, countEl, placeholder, onRemove) => {
+    container.innerHTML = '';
+    const items = Array.isArray(list) ? list : [];
+    countEl.textContent = String(items.length);
+    if (items.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'desc';
+      empty.style.marginBottom = '0';
+      empty.textContent = placeholder;
+      container.appendChild(empty);
+      return;
+    }
+    for (const domain of items) {
+      const chip = document.createElement('span');
+      chip.className = 'domain-chip';
+      const label = document.createElement('span');
+      label.textContent = domain;
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.title = `Remove ${domain}`;
+      rm.textContent = '×';
+      rm.addEventListener('click', () => onRemove(domain));
+      chip.appendChild(label);
+      chip.appendChild(rm);
+      container.appendChild(chip);
+    }
+  };
+
   const renderZapper = () => {
     zapperList.innerHTML = '';
+    const query = (settingsSearch.value || '').trim().toLowerCase();
     const entries = Object.entries(settings.zapperRules || {}).filter(([, list]) => Array.isArray(list) && list.length > 0);
+    let totalRules = 0;
+    for (const [, list] of entries) totalRules += list.length;
+    zapperBadge.textContent = String(totalRules);
+    clearAllZapperBtn.hidden = totalRules === 0;
+
     if (entries.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'desc';
-      empty.textContent = 'No elements zapped yet. Use "Zap Element" from the popup or right-click menu on any website.';
+      empty.style.marginBottom = '0';
+      empty.textContent = 'No elements zapped yet. Use "Zap Element" from the popup or right-click menu on any site.';
       zapperList.appendChild(empty);
       return;
     }
 
+    let rendered = 0;
     for (const [domain, selectors] of entries) {
       for (const selector of selectors) {
+        if (query && !domain.toLowerCase().includes(query) && !selector.toLowerCase().includes(query) && !'element zapper css selector rules'.includes(query)) {
+          continue;
+        }
+        rendered++;
         const row = document.createElement('div');
         row.className = 'zapper-item';
 
@@ -62,14 +129,14 @@
         left.appendChild(code);
 
         const rmBtn = document.createElement('button');
-        rmBtn.className = 'btn btn-outline';
+        rmBtn.className = 'btn btn-xs btn-outline';
         rmBtn.textContent = 'Remove';
         rmBtn.addEventListener('click', async () => {
           settings.zapperRules[domain] = settings.zapperRules[domain].filter((s) => s !== selector);
           if (settings.zapperRules[domain].length === 0) delete settings.zapperRules[domain];
           settings = await saveSettings(settings);
           renderZapper();
-          showStatus('Zapper rule removed.');
+          showStatus(`Removed Zapper rule for ${domain}`);
         });
 
         row.appendChild(left);
@@ -77,71 +144,296 @@
         zapperList.appendChild(row);
       }
     }
+
+    if (rendered === 0 && query) {
+      const none = document.createElement('div');
+      none.className = 'desc';
+      none.textContent = `No Zapper rules match "${query}".`;
+      zapperList.appendChild(none);
+    }
   };
 
   const renderStats = () => {
     const s = settings.stats || {};
     const items = [
-      ['YT Ads Blocked', s.adsBlocked || 0],
-      ['FB Ads Blocked', s.fbAdsBlocked || 0],
-      ['Shorts Hidden', s.shortsHidden || 0],
-      ['Sponsors Skipped', s.sponsorsSkipped || 0],
-      ['DeArrow Titles', s.deArrowApplied || 0],
-      ['Trackers Cleaned', s.trackersCleaned || 0],
-      ['Paywalls Cleaned', s.paywallsCleaned || 0]
+      ['YouTube Ads Blocked', s.adsBlocked],
+      ['Web & Search Ads', s.webAdsBlocked],
+      ['Facebook Ads', s.fbAdsBlocked],
+      ['Shorts Hidden', s.shortsHidden],
+      ['Sponsors Skipped', s.sponsorsSkipped],
+      ['Paywalls & Nags', s.paywallsCleaned],
+      ['Trackers Cleaned', s.trackersCleaned],
+      ['DeArrow Applied', s.deArrowApplied]
     ];
     statsGrid.innerHTML = '';
     for (const [label, val] of items) {
-      const pill = document.createElement('div');
-      pill.className = 'stat-pill';
-      pill.textContent = label;
-      const strong = document.createElement('strong');
-      strong.textContent = String(val);
-      pill.appendChild(strong);
-      statsGrid.appendChild(pill);
+      const card = document.createElement('div');
+      card.className = 'stat-card';
+      const lbl = document.createElement('span');
+      lbl.className = 'stat-label';
+      lbl.textContent = label;
+      const num = document.createElement('strong');
+      num.className = 'stat-val';
+      num.textContent = formatNum(val);
+      card.appendChild(lbl);
+      card.appendChild(num);
+      statsGrid.appendChild(card);
     }
   };
 
+  const applyViewFilter = () => {
+    const q = (settingsSearch.value || '').trim().toLowerCase();
+    for (const group of panelsContainer.querySelectorAll('.panel-group')) {
+      const sec = group.getAttribute('data-section');
+      const tabVisible = activeTab === 'all' || activeTab === sec;
+      if (!q) {
+        group.hidden = !tabVisible;
+        for (const row of group.querySelectorAll('.toggle-row')) row.hidden = false;
+        continue;
+      }
+
+      // When searching, search across all panels
+      let anyMatch = false;
+      for (const row of group.querySelectorAll('.toggle-row')) {
+        const hay = `${row.textContent || ''} ${row.getAttribute('data-search') || ''}`.toLowerCase();
+        const hit = hay.includes(q);
+        row.hidden = !hit;
+        if (hit) anyMatch = true;
+      }
+      for (const card of group.querySelectorAll('[data-search]')) {
+        if (!card.classList.contains('toggle-row')) {
+          const hay = `${card.textContent || ''} ${card.getAttribute('data-search') || ''}`.toLowerCase();
+          if (hay.includes(q)) anyMatch = true;
+        }
+      }
+      if (sec === 'sites') {
+        const hasDomainHit = [...(settings.disabledSites || []), ...(settings.noAutoplayAllowedSites || [])]
+          .some((d) => d.toLowerCase().includes(q));
+        const hasZapHit = Object.entries(settings.zapperRules || {})
+          .some(([d, sels]) => d.toLowerCase().includes(q) || sels.some((s) => s.toLowerCase().includes(q)));
+        if (hasDomainHit || hasZapHit) anyMatch = true;
+      }
+      group.hidden = !anyMatch;
+    }
+    renderZapper();
+  };
+
   const render = () => {
-    tubeHideComments.checked = Boolean(settings.features.tubeHideComments);
-    tubeHideRelated.checked = Boolean(settings.features.tubeHideRelated);
-    tubeHideHomeFeed.checked = Boolean(settings.features.tubeHideHomeFeed);
-    fbHideReels.checked = Boolean(settings.features.fbHideReels);
+    try {
+      const mf = api.runtime.getManifest();
+      if (mf && mf.version && extVersion) extVersion.textContent = `v${mf.version}`;
+    } catch (_) {}
+
+    masterEnabled.checked = Boolean(settings.enabled);
+    protectionStateLabel.textContent = settings.enabled ? 'Protection Active' : 'Protection Paused';
+    protectionStateLabel.classList.toggle('is-paused', !settings.enabled);
+
+    for (const input of panelsContainer.querySelectorAll('input[data-feature]')) {
+      const key = input.getAttribute('data-feature');
+      input.checked = Boolean(settings.features && settings.features[key]);
+    }
 
     const activeCats = new Set(settings.sponsorCategories || []);
     for (const input of sbCategories.querySelectorAll('input[type="checkbox"]')) {
       input.checked = activeCats.has(input.value);
     }
 
-    disabledSites.value = (settings.disabledSites || []).join('\n');
-    noAutoplayAllowedSites.value = (settings.noAutoplayAllowedSites || []).join('\n');
-
-    renderZapper();
-    renderStats();
-  };
-
-  const init = async () => {
-    settings = await getSettings();
-    render();
-  };
-
-  saveBtn.addEventListener('click', async () => {
-    settings.features.tubeHideComments = tubeHideComments.checked;
-    settings.features.tubeHideRelated = tubeHideRelated.checked;
-    settings.features.tubeHideHomeFeed = tubeHideHomeFeed.checked;
-    settings.features.fbHideReels = fbHideReels.checked;
-
-    const cats = [];
-    for (const input of sbCategories.querySelectorAll('input[type="checkbox"]')) {
-      if (input.checked) cats.push(input.value);
+    if (document.activeElement !== disabledSites) {
+      disabledSites.value = (settings.disabledSites || []).join('\n');
     }
-    settings.sponsorCategories = cats.length > 0 ? cats : ['sponsor'];
-    settings.disabledSites = parseDomainLines(disabledSites.value);
-    settings.noAutoplayAllowedSites = parseDomainLines(noAutoplayAllowedSites.value);
+    if (document.activeElement !== noAutoplayAllowedSites) {
+      noAutoplayAllowedSites.value = (settings.noAutoplayAllowedSites || []).join('\n');
+    }
 
+    renderDomainChips(
+      settings.disabledSites,
+      disabledChips,
+      disabledCount,
+      'No paused sites.',
+      async (domain) => {
+        settings.disabledSites = (settings.disabledSites || []).filter((d) => d !== domain);
+        settings = await saveSettings(settings);
+        render();
+        showStatus(`Resumed ${domain}`);
+      }
+    );
+
+    renderDomainChips(
+      settings.noAutoplayAllowedSites,
+      autoplayChips,
+      autoplayCount,
+      'No allowlisted sites.',
+      async (domain) => {
+        settings.noAutoplayAllowedSites = (settings.noAutoplayAllowedSites || []).filter((d) => d !== domain);
+        settings = await saveSettings(settings);
+        render();
+        showStatus(`Removed ${domain} from Autoplay Allowlist`);
+      }
+    );
+
+    renderStats();
+    applyViewFilter();
+  };
+
+  const addDomainToList = async (inputEl, listKey, label) => {
+    const host = normalizeHost(inputEl.value);
+    if (!host) {
+      showStatus('Enter a valid domain (e.g., example.com)');
+      return;
+    }
+    const list = Array.isArray(settings[listKey]) ? [...settings[listKey]] : [];
+    if (!list.includes(host)) {
+      list.push(host);
+      settings[listKey] = list;
+      settings = await saveSettings(settings);
+      render();
+      showStatus(`Added ${host} to ${label}`);
+    } else {
+      showStatus(`${host} is already in ${label}`);
+    }
+    inputEl.value = '';
+  };
+
+  // --- Event Wiring ---
+  navTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.nav-item');
+    if (!btn) return;
+    activeTab = btn.getAttribute('data-tab') || 'all';
+    for (const item of navTabs.querySelectorAll('.nav-item')) {
+      item.classList.toggle('active', item === btn);
+    }
+    applyViewFilter();
+  });
+
+  settingsSearch.addEventListener('input', applyViewFilter);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== settingsSearch && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
+      e.preventDefault();
+      settingsSearch.focus();
+    }
+  });
+
+  masterEnabled.addEventListener('change', async () => {
+    settings.enabled = masterEnabled.checked;
     settings = await saveSettings(settings);
     render();
-    showStatus('Settings saved.');
+    showStatus(settings.enabled ? 'DueBlocker protection resumed.' : 'DueBlocker paused globally.');
+  });
+
+  panelsContainer.addEventListener('change', async (e) => {
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const featKey = target.getAttribute('data-feature');
+    if (featKey) {
+      settings.features[featKey] = target.checked;
+      settings = await saveSettings(settings);
+      showStatus('Preference saved.');
+      return;
+    }
+    if (target.closest('#sbCategories')) {
+      const cats = [];
+      for (const input of sbCategories.querySelectorAll('input[type="checkbox"]')) {
+        if (input.checked) cats.push(input.value);
+      }
+      settings.sponsorCategories = cats.length > 0 ? cats : ['sponsor'];
+      settings = await saveSettings(settings);
+      showStatus('SponsorBlock categories updated.');
+    }
+  });
+
+  sbSelectAll.addEventListener('click', async () => {
+    settings.sponsorCategories = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'music_offtopic'];
+    settings = await saveSettings(settings);
+    render();
+    showStatus('All SponsorBlock categories enabled.');
+  });
+
+  sbSelectDefault.addEventListener('click', async () => {
+    settings.sponsorCategories = [...DEFAULT_SETTINGS.sponsorCategories];
+    settings = await saveSettings(settings);
+    render();
+    showStatus('Default SponsorBlock categories restored.');
+  });
+
+  presetRecommended.addEventListener('click', async () => {
+    settings.features = { ...DEFAULT_SETTINGS.features };
+    settings = await saveSettings(settings);
+    render();
+    showStatus('Applied Recommended preset.');
+  });
+
+  presetFocus.addEventListener('click', async () => {
+    settings.features = {
+      ...DEFAULT_SETTINGS.features,
+      tubeHideComments: true,
+      tubeHideRelated: true,
+      tubeHideHomeFeed: true,
+      fbHideSuggested: true,
+      fbHideReels: true,
+      noAutoplay: true
+    };
+    settings = await saveSettings(settings);
+    render();
+    showStatus('Applied Strict Focus Mode preset.');
+  });
+
+  presetMinimal.addEventListener('click', async () => {
+    settings.features = {
+      ...DEFAULT_SETTINGS.features,
+      shortsBlocker: false,
+      redirectShorts: false,
+      sponsorBlock: false,
+      deArrow: false,
+      youtubeRyd: false,
+      bpcPaywallBypass: false,
+      universalLoginWallBypass: false,
+      noAutoplay: false
+    };
+    settings = await saveSettings(settings);
+    render();
+    showStatus('Applied Minimal Ads-Only preset.');
+  });
+
+  addDisabledBtn.addEventListener('click', () => addDomainToList(disabledInput, 'disabledSites', 'Paused Sites'));
+  disabledInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addDomainToList(disabledInput, 'disabledSites', 'Paused Sites');
+    }
+  });
+
+  addAutoplayBtn.addEventListener('click', () => addDomainToList(autoplayInput, 'noAutoplayAllowedSites', 'Autoplay Allowlist'));
+  autoplayInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addDomainToList(autoplayInput, 'noAutoplayAllowedSites', 'Autoplay Allowlist');
+    }
+  });
+
+  toggleDisabledBulkBtn.addEventListener('click', () => {
+    disabledSites.hidden = !disabledSites.hidden;
+    toggleDisabledBulkBtn.textContent = disabledSites.hidden ? 'Bulk Edit' : 'Hide Bulk';
+  });
+
+  toggleAutoplayBulkBtn.addEventListener('click', () => {
+    noAutoplayAllowedSites.hidden = !noAutoplayAllowedSites.hidden;
+    toggleAutoplayBulkBtn.textContent = noAutoplayAllowedSites.hidden ? 'Bulk Edit' : 'Hide Bulk';
+  });
+
+  saveBtn.addEventListener('click', async () => {
+    if (!disabledSites.hidden) settings.disabledSites = parseDomainLines(disabledSites.value);
+    if (!noAutoplayAllowedSites.hidden) settings.noAutoplayAllowedSites = parseDomainLines(noAutoplayAllowedSites.value);
+    settings = await saveSettings(settings);
+    render();
+    showStatus('All changes saved.');
+  });
+
+  clearAllZapperBtn.addEventListener('click', async () => {
+    if (!window.confirm('Clear all saved Element Zapper rules across all websites?')) return;
+    settings.zapperRules = {};
+    settings = await saveSettings(settings);
+    renderZapper();
+    showStatus('All Element Zapper rules cleared.');
   });
 
   resetStatsBtn.addEventListener('click', async () => {
@@ -151,18 +443,20 @@
     showStatus('Statistics reset.');
   });
 
-  exportBtn.addEventListener('click', () => {
+  const doExport = () => {
     const blob = new Blob([JSON.stringify(settings, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'dueblocker-settings.json';
+    a.download = `dueblocker-settings-v${settings.schemaVersion || 2}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+  };
+  exportBtn.addEventListener('click', doExport);
+  exportBtn2.addEventListener('click', doExport);
 
-  importInput.addEventListener('change', async () => {
-    const file = importInput.files && importInput.files[0];
+  const handleImport = async (inputEl) => {
+    const file = inputEl.files && inputEl.files[0];
     if (!file) return;
     try {
       const text = await file.text();
@@ -173,9 +467,34 @@
     } catch (_) {
       showStatus('Invalid JSON settings file.');
     } finally {
-      importInput.value = '';
+      inputEl.value = '';
+    }
+  };
+  importInput.addEventListener('change', () => handleImport(importInput));
+  importInput2.addEventListener('change', () => handleImport(importInput2));
+
+  resetAllBtn.addEventListener('click', async () => {
+    if (!window.confirm('Reset all DueBlocker settings, site lists, and Zapper rules back to factory defaults?')) return;
+    settings = await saveSettings(mergeSettings({
+      ...DEFAULT_SETTINGS,
+      disabledSites: [],
+      noAutoplayAllowedSites: [],
+      sponsorCategories: [...DEFAULT_SETTINGS.sponsorCategories],
+      zapperRules: {}
+    }));
+    render();
+    showStatus('Factory defaults restored.');
+  });
+
+  api.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
+      settings = mergeSettings(changes[STORAGE_KEY].newValue);
+      render();
     }
   });
 
-  init();
+  (async () => {
+    settings = await getSettings();
+    render();
+  })();
 })();

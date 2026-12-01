@@ -3,80 +3,448 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DueBlocker — Advanced Settings</title>
+  <title>DueBlocker — Control Center</title>
   <link rel="stylesheet" href="options.css" />
 </head>
 <body>
-  <div class="page">
-    <header class="top">
-      <div class="brand">
-        <img src="../icons/icon48.png" alt="DueBlocker" class="logo" />
-        <div>
-          <h1>DueBlocker Settings</h1>
-          <p>Standalone privacy, YouTube cleaner, SponsorBlock, DeArrow, No-Autoplay &amp; Zapper</p>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-card">
+        <img src="../icons/icon48.png" alt="DueBlocker" class="brand-logo" />
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>DueBlocker</h1>
+            <span class="version-badge" id="extVersion">v1.4.12</span>
+          </div>
+          <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
-      </div>
-      <div class="actions">
-        <button id="exportBtn" class="btn btn-outline">Export JSON</button>
-        <label class="btn btn-outline">
-          Import JSON
-          <input type="file" id="importInput" accept=".json,application/json" hidden />
+        <label class="switch master-switch" title="Master Switch: Pause or Resume all protection">
+          <input type="checkbox" id="masterEnabled" />
+          <span class="slider"></span>
         </label>
-        <button id="saveBtn" class="btn btn-primary">Save Changes</button>
       </div>
-    </header>
 
-    <div id="statusMsg" class="status" hidden></div>
+      <nav class="nav-list" id="navTabs" aria-label="Settings sections">
+        <button class="nav-item active" data-tab="all">
+          <span class="nav-dot dot-cyan"></span>
+          <span>All Settings</span>
+        </button>
+        <button class="nav-item" data-tab="overview">
+          <span class="nav-dot dot-indigo"></span>
+          <span>Overview &amp; Stats</span>
+        </button>
+        <button class="nav-item" data-tab="youtube">
+          <span class="nav-dot dot-red"></span>
+          <span>YouTube Suite</span>
+        </button>
+        <button class="nav-item" data-tab="facebook">
+          <span class="nav-dot dot-blue"></span>
+          <span>Facebook &amp; Social</span>
+        </button>
+        <button class="nav-item" data-tab="web">
+          <span class="nav-dot dot-emerald"></span>
+          <span>Web, Ads &amp; Privacy</span>
+        </button>
+        <button class="nav-item" data-tab="paywall">
+          <span class="nav-dot dot-amber"></span>
+          <span>Paywall &amp; Popups</span>
+        </button>
+        <button class="nav-item" data-tab="sites">
+          <span class="nav-dot dot-purple"></span>
+          <span>Site Rules &amp; Zapper</span>
+          <span class="nav-count" id="zapperBadge">0</span>
+        </button>
+        <button class="nav-item" data-tab="backup">
+          <span class="nav-dot dot-slate"></span>
+          <span>Backup &amp; Reset</span>
+        </button>
+      </nav>
 
-    <div class="grid">
-      <section class="card">
-        <h2>Extra Feed Cleaners (YT &amp; FB)</h2>
-        <p class="desc">Optional distraction-free toggles (off by default).</p>
-        <label class="check"><input type="checkbox" id="tubeHideComments" /> YouTube: Hide Comments Section</label>
-        <label class="check"><input type="checkbox" id="tubeHideRelated" /> YouTube: Hide Related / Up Next Sidebar</label>
-        <label class="check"><input type="checkbox" id="tubeHideHomeFeed" /> YouTube: Hide Home Page Video Grid</label>
-        <label class="check"><input type="checkbox" id="fbHideReels" /> Facebook: Hide Reels Links &amp; Tabs</label>
-      </section>
-
-      <section class="card">
-        <h2>SponsorBlock Categories</h2>
-        <p class="desc">Choose which segment types to skip automatically.</p>
-        <div class="checks-grid" id="sbCategories">
-          <label class="check"><input type="checkbox" value="sponsor" /> Sponsor</label>
-          <label class="check"><input type="checkbox" value="selfpromo" /> Self-Promotion</label>
-          <label class="check"><input type="checkbox" value="interaction" /> Interaction Reminder</label>
-          <label class="check"><input type="checkbox" value="intro" /> Intro / Intermission</label>
-          <label class="check"><input type="checkbox" value="outro" /> Outro / Endcards</label>
-          <label class="check"><input type="checkbox" value="preview" /> Preview / Recap</label>
-          <label class="check"><input type="checkbox" value="music_offtopic" /> Non-Music Section</label>
+      <div class="sidebar-foot">
+        <div class="foot-pill">
+          <span class="pulse-dot"></span>
+          <span>790 DNR Rules · Local Noop</span>
         </div>
-      </section>
+        <div class="foot-note">Zero telemetry · All settings stay on your device</div>
+      </div>
+    </aside>
 
-      <section class="card">
-        <h2>Paused Sites (All Features Disabled)</h2>
-        <p class="desc">One domain per line (e.g., <code>example.com</code>).</p>
-        <textarea id="disabledSites" rows="5" placeholder="example.com"></textarea>
-      </section>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="search-wrap">
+          <svg class="search-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
+            <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <input type="search" id="settingsSearch" placeholder="Search settings, domains, or zapper selectors… ( / )" autocomplete="off" />
+        </div>
+        <div class="top-actions">
+          <button id="exportBtn" class="btn btn-outline">Export JSON</button>
+          <label class="btn btn-outline">
+            Import JSON
+            <input type="file" id="importInput" accept=".json,application/json" hidden />
+          </label>
+          <button id="saveBtn" class="btn btn-primary">Save Changes</button>
+        </div>
+      </header>
 
-      <section class="card">
-        <h2>No-Autoplay Allowlist</h2>
-        <p class="desc">Sites where media autoplay is allowed (one domain per line).</p>
-        <textarea id="noAutoplayAllowedSites" rows="5" placeholder="meet.google.com"></textarea>
-      </section>
+      <div id="statusMsg" class="toast" role="status" aria-live="polite" hidden></div>
 
-      <section class="card full">
-        <h2>Element Zapper Rules</h2>
-        <p class="desc">Saved per-site CSS selectors hidden by the Element Zapper.</p>
-        <div id="zapperList" class="zapper-list"></div>
-      </section>
-
-      <section class="card full stats-card">
-        <div>
-          <h2>Statistics</h2>
+      <main class="panels" id="panelsContainer">
+        <!-- OVERVIEW & STATS -->
+        <section class="panel-group" data-section="overview">
+          <div class="section-head">
+            <div>
+              <h2>Overview &amp; Live Statistics</h2>
+              <p>Total items blocked across websites, YouTube, Facebook, and tracking links.</p>
+            </div>
+            <button id="resetStatsBtn" class="btn btn-sm btn-ghost">Reset Stats</button>
+          </div>
           <div class="stats-grid" id="statsGrid"></div>
-        </div>
-        <button id="resetStatsBtn" class="btn btn-outline">Reset Stats</button>
-      </section>
+
+          <div class="presets-bar card">
+            <div>
+              <h3>Quick Profiles</h3>
+              <p class="desc">Apply a curated setup in one click — you can customize individual toggles anytime.</p>
+            </div>
+            <div class="preset-buttons">
+              <button class="btn btn-sm btn-outline" id="presetRecommended">Recommended</button>
+              <button class="btn btn-sm btn-outline" id="presetFocus">Strict Focus Mode</button>
+              <button class="btn btn-sm btn-outline" id="presetMinimal">Minimal Ads-Only</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- YOUTUBE SUITE -->
+        <section class="panel-group" data-section="youtube">
+          <div class="section-head">
+            <div>
+              <h2>YouTube Suite</h2>
+              <p>Ad-free playback without interruption delays, Shorts blocking, SponsorBlock, DeArrow, and feed minimalism.</p>
+            </div>
+            <span class="section-badge badge-red">YouTube</span>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <h3>Core YouTube Protection</h3>
+              <div class="toggle-list">
+                <label class="toggle-row" data-search="youtube ad blocker player feed">
+                  <div class="t-meta">
+                    <span class="t-title">YouTube Ad Blocker</span>
+                    <span class="t-desc">Prunes player &amp; feed ad payloads in MAIN world without DNR slowdown</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="youtubeAdBlocker" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="shorts blocker shelf hide">
+                  <div class="t-meta">
+                    <span class="t-title">Shorts Blocker</span>
+                    <span class="t-desc">Removes Shorts shelves, sidebar tab, and Home/Search Shorts</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="shortsBlocker" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="redirect shorts watch player">
+                  <div class="t-meta">
+                    <span class="t-title">Redirect /shorts/ to Watch</span>
+                    <span class="t-desc">Converts Shorts URLs into the regular full-controls video player</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="redirectShorts" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="tube cleaner promos merch clutter">
+                  <div class="t-meta">
+                    <span class="t-title">Tube Cleaner (Promos &amp; Clutter)</span>
+                    <span class="t-desc">Hides Premium upsells, merch shelves, and promo banners</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="tubeCleaner" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="player cleaner endscreen cards watermark">
+                  <div class="t-meta">
+                    <span class="t-title">Player Cleaner (Cards &amp; Endscreen)</span>
+                    <span class="t-desc">Hides endscreen tiles, info cards, and branding watermarks</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="playerCleaner" /><span class="slider"></span></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Enhancements &amp; Distraction-Free</h3>
+              <div class="toggle-list">
+                <label class="toggle-row" data-search="sponsorblock auto skip segments">
+                  <div class="t-meta">
+                    <span class="t-title">SponsorBlock (Auto-Skip)</span>
+                    <span class="t-desc">Skips sponsor reads &amp; intros using k-anonymous prefix lookups</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="sponsorBlock" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="dearrow clean titles thumbnails">
+                  <div class="t-meta">
+                    <span class="t-title">DeArrow (Clean Titles &amp; Thumbs)</span>
+                    <span class="t-desc">Replaces clickbait titles &amp; noisy thumbnails with community picks</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="deArrow" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="return youtube dislike ryd">
+                  <div class="t-meta">
+                    <span class="t-title">Return YouTube Dislike</span>
+                    <span class="t-desc">Restores public dislike counts below videos</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="youtubeRyd" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="youtube hide comments section">
+                  <div class="t-meta">
+                    <span class="t-title">Hide Comments Section</span>
+                    <span class="t-desc">Removes video comment threads for cleaner watching</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" id="tubeHideComments" data-feature="tubeHideComments" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="youtube hide related up next sidebar">
+                  <div class="t-meta">
+                    <span class="t-title">Hide Related / Up Next Sidebar</span>
+                    <span class="t-desc">Hides recommendation sidebar next to the video player</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" id="tubeHideRelated" data-feature="tubeHideRelated" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="youtube hide home feed video grid">
+                  <div class="t-meta">
+                    <span class="t-title">Hide Home Page Video Grid</span>
+                    <span class="t-desc">Blanks algorithmic Home feed grid (Search still works normally)</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" id="tubeHideHomeFeed" data-feature="tubeHideHomeFeed" /><span class="slider"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card sb-card" data-search="sponsorblock categories sponsor selfpromo interaction intro outro preview music">
+            <div class="card-head-row">
+              <div>
+                <h3>SponsorBlock Segment Categories</h3>
+                <p class="desc">Select which crowd-sourced video segment types to skip automatically.</p>
+              </div>
+              <div class="mini-actions">
+                <button class="btn btn-xs btn-ghost" id="sbSelectAll">All</button>
+                <button class="btn btn-xs btn-ghost" id="sbSelectDefault">Default</button>
+              </div>
+            </div>
+            <div class="sb-pills" id="sbCategories">
+              <label class="sb-pill"><input type="checkbox" value="sponsor" /><span class="sb-swatch sw-sponsor"></span><span>Sponsor</span></label>
+              <label class="sb-pill"><input type="checkbox" value="selfpromo" /><span class="sb-swatch sw-selfpromo"></span><span>Self-Promotion</span></label>
+              <label class="sb-pill"><input type="checkbox" value="interaction" /><span class="sb-swatch sw-interaction"></span><span>Interaction Reminder</span></label>
+              <label class="sb-pill"><input type="checkbox" value="intro" /><span class="sb-swatch sw-intro"></span><span>Intro / Intermission</span></label>
+              <label class="sb-pill"><input type="checkbox" value="outro" /><span class="sb-swatch sw-outro"></span><span>Outro / Endcards</span></label>
+              <label class="sb-pill"><input type="checkbox" value="preview" /><span class="sb-swatch sw-preview"></span><span>Preview / Recap</span></label>
+              <label class="sb-pill"><input type="checkbox" value="music_offtopic" /><span class="sb-swatch sw-music"></span><span>Non-Music Section</span></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- FACEBOOK -->
+        <section class="panel-group" data-section="facebook">
+          <div class="section-head">
+            <div>
+              <h2>Facebook &amp; Social</h2>
+              <p>Hide Sponsored feed cards, Right-Rail ads, Reels ads, and optional suggested clutter without breaking feed scrolling.</p>
+            </div>
+            <span class="section-badge badge-blue">Facebook</span>
+          </div>
+          <div class="card">
+            <div class="toggle-list">
+              <label class="toggle-row" data-search="facebook ad blocker sponsored right rail reels">
+                <div class="t-meta">
+                  <span class="t-title">Facebook Ad Blocker</span>
+                  <span class="t-desc">Detects Sponsored disclosures, /t45.1600-4/ creatives, and Right-Rail ads</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="fbAdBlocker" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="facebook hide suggested reels cards feed">
+                <div class="t-meta">
+                  <span class="t-title">Hide Suggested &amp; Reels Feed Cards</span>
+                  <span class="t-desc">Removes "Suggested for you" and Reels cards in your News Feed</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="fbHideSuggested" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="facebook hide reels tabs links">
+                <div class="t-meta">
+                  <span class="t-title">Hide Reels Links &amp; Navigation Tabs</span>
+                  <span class="t-desc">Removes Reels shortcuts from top navigation and left sidebar</span>
+                </div>
+                <span class="switch"><input type="checkbox" id="fbHideReels" data-feature="fbHideReels" /><span class="slider"></span></span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- WEB & PRIVACY -->
+        <section class="panel-group" data-section="web">
+          <div class="section-head">
+            <div>
+              <h2>Web, Ads &amp; Privacy</h2>
+              <p>Cross-browser 790-rule DNR network blocking, local noop script stubs, media autoplay control, tracking URL cleaner, and GPC.</p>
+            </div>
+            <span class="section-badge badge-emerald">Network &amp; DOM</span>
+          </div>
+          <div class="card">
+            <div class="toggle-list">
+              <label class="toggle-row" data-search="web search ad blocker dnr google bing variety news">
+                <div class="t-meta">
+                  <span class="t-title">Web &amp; Search Ad Blocker <span class="inline-chip">790 DNR + Noop</span></span>
+                  <span class="t-desc">Blocks ad networks, trackers, S3 ad buckets, Search ads, and sticky ad slots</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="webAdBlocker" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="block media autoplay video gate">
+                <div class="t-meta">
+                  <span class="t-title">Block Media Autoplay</span>
+                  <span class="t-desc">Prevents unrequested video/audio playback until you click or press Space/K</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="noAutoplay" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="tracking url cleaner utm fbclid gclid si">
+                <div class="t-meta">
+                  <span class="t-title">Tracking URL Cleaner</span>
+                  <span class="t-desc">Strips utm_*, fbclid, gclid, YouTube si/pp, and Spotify si parameters</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="trackingCleaner" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="global privacy control gpc sec-gpc">
+                <div class="t-meta">
+                  <span class="t-title">Global Privacy Control (GPC)</span>
+                  <span class="t-desc">Signals "Do Not Sell or Share My Data" via Sec-GPC: 1 header &amp; navigator</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="gpc" /><span class="slider"></span></span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAYWALL & ANTI-ADBLOCK -->
+        <section class="panel-group" data-section="paywall">
+          <div class="section-head">
+            <div>
+              <h2>Paywall &amp; Anti-Adblock Bypass</h2>
+              <p>Reader-mode recovery, login/blur unlocking, and anti-adblock modal suppression with safe e-commerce &amp; auth exclusions.</p>
+            </div>
+            <span class="section-badge badge-amber">Reader Mode</span>
+          </div>
+          <div class="card">
+            <div class="toggle-list">
+              <label class="toggle-row" data-search="bypass paywalls clean bpc nytimes athletic prothom alo">
+                <div class="t-meta">
+                  <span class="t-title">Bypass Paywalls Clean (BPC)</span>
+                  <span class="t-desc">Unlocks NYTimes, The Athletic, Prothom Alo ePaper, News Corp, Piano &amp; Zephr articles</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="bpcPaywallBypass" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="universal login blur unlocker articles">
+                <div class="t-meta">
+                  <span class="t-title">Universal A–Z Login &amp; Blur Unlocker</span>
+                  <span class="t-desc">Clears soft registration curtains, blur filters, and article text truncation</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="universalLoginWallBypass" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="adblock nag admiral scroll lock cleaner">
+                <div class="t-meta">
+                  <span class="t-title">Adblock Nag &amp; Scroll-Lock Cleaner</span>
+                  <span class="t-desc">Blocks Admiral &amp; FundingChoices popups (including randomized links) &amp; unlocks scrolling</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="paywallCleaner" /><span class="slider"></span></span>
+              </label>
+            </div>
+            <div class="info-callout">
+              <strong>Safe Shopping &amp; Login Guard:</strong> Paywall bypass automatically skips banking, OAuth, PayPal/Stripe/bKash/Nagad/SSLCommerz, shopping carts, Shopify checkouts, and password forms.
+            </div>
+          </div>
+        </section>
+
+        <!-- SITE LISTS & ZAPPER -->
+        <section class="panel-group" data-section="sites">
+          <div class="section-head">
+            <div>
+              <h2>Site Exceptions &amp; Element Zapper</h2>
+              <p>Manage paused domains, autoplay allowlists, and custom per-site CSS rules saved by Element Zapper.</p>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="card" data-search="paused sites disabled allowlist domain">
+              <div class="card-head-row">
+                <div>
+                  <h3>Paused Sites <span class="count-pill" id="disabledCount">0</span></h3>
+                  <p class="desc">All DueBlocker features &amp; DNR blocks are paused on these domains.</p>
+                </div>
+                <button class="btn btn-xs btn-ghost" id="toggleDisabledBulkBtn">Bulk Edit</button>
+              </div>
+              <div class="domain-adder">
+                <input type="text" id="disabledInput" placeholder="example.com" autocomplete="off" />
+                <button class="btn btn-sm btn-outline" id="addDisabledBtn">+ Add</button>
+              </div>
+              <div class="chip-list" id="disabledChips"></div>
+              <textarea id="disabledSites" rows="4" placeholder="One domain per line (e.g. example.com)" hidden></textarea>
+            </div>
+
+            <div class="card" data-search="no autoplay allowlist video audio meet">
+              <div class="card-head-row">
+                <div>
+                  <h3>No-Autoplay Allowlist <span class="count-pill" id="autoplayCount">0</span></h3>
+                  <p class="desc">Media autoplay remains permitted on these sites when Autoplay Gate is ON.</p>
+                </div>
+                <button class="btn btn-xs btn-ghost" id="toggleAutoplayBulkBtn">Bulk Edit</button>
+              </div>
+              <div class="domain-adder">
+                <input type="text" id="autoplayInput" placeholder="meet.google.com" autocomplete="off" />
+                <button class="btn btn-sm btn-outline" id="addAutoplayBtn">+ Add</button>
+              </div>
+              <div class="chip-list" id="autoplayChips"></div>
+              <textarea id="noAutoplayAllowedSites" rows="4" placeholder="One domain per line (e.g. meet.google.com)" hidden></textarea>
+            </div>
+          </div>
+
+          <div class="card" data-search="element zapper css selector rules">
+            <div class="card-head-row">
+              <div>
+                <h3>Saved Element Zapper Rules</h3>
+                <p class="desc">Selectors permanently hidden on each site via "Zap Element".</p>
+              </div>
+              <button class="btn btn-sm btn-danger-outline" id="clearAllZapperBtn">Clear All Rules</button>
+            </div>
+            <div id="zapperList" class="zapper-list"></div>
+          </div>
+        </section>
+
+        <!-- BACKUP & RESET -->
+        <section class="panel-group" data-section="backup">
+          <div class="section-head">
+            <div>
+              <h2>Backup, Sync &amp; Factory Reset</h2>
+              <p>Export a portable JSON snapshot of all toggles, allowlists, SponsorBlock picks, and Zapper rules.</p>
+            </div>
+          </div>
+          <div class="card backup-card">
+            <div class="backup-row">
+              <div>
+                <h3>Export / Import Configuration</h3>
+                <p class="desc">Move your DueBlocker rules smoothly between Chrome, Firefox, and Safari.</p>
+              </div>
+              <div class="preset-buttons">
+                <button id="exportBtn2" class="btn btn-outline">Download Backup (.json)</button>
+                <label class="btn btn-outline">
+                  Restore Backup
+                  <input type="file" id="importInput2" accept=".json,application/json" hidden />
+                </label>
+              </div>
+            </div>
+            <div class="divider"></div>
+            <div class="backup-row">
+              <div>
+                <h3>Reset to Factory Defaults</h3>
+                <p class="desc">Restores default feature switches, SponsorBlock categories, and clears site/zapper lists.</p>
+              </div>
+              <button id="resetAllBtn" class="btn btn-danger-outline">Reset Everything</button>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
