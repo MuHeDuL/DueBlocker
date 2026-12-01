@@ -76,6 +76,10 @@
 
   const UNIVERSAL_WEB_AD_CSS = `
     ins.adsbygoogle,
+    amp-ad,
+    amp-embed[type="taboola"],
+    amp-embed[type="outbrain"],
+    amp-sticky-ad,
     [id^="div-gpt-ad"],
     [id^="google_ads_iframe"],
     iframe[id^="google_ads_"],
@@ -92,9 +96,24 @@
     [id^="outbrain_widget"],
     .mgbox,
     [id^="mgid-"],
+    [id^="cnx-"],
+    .cnx-main-container,
+    [class*="connatix"],
+    [id^="vdo_ai_"],
+    .vdo-container,
+    .primis-ad,
     [data-ad-slot],
     [data-ad-client],
+    [data-ad-unit],
+    [data-adunit],
+    [data-ad-region],
+    [data-dfp],
+    [data-gpt-ad],
     [data-google-query-id],
+    [aria-label="Advertisement"],
+    [aria-label="advertisement"],
+    [aria-label="Sponsored"],
+    [aria-label="Sponsored Content"],
     .adsbox,
     .adbox,
     .ad-banner,
@@ -104,6 +123,30 @@
     #ad-banner,
     #ad_banner,
     #banner_ad,
+    .ad-slot,
+    .ad_slot,
+    .adslot,
+    .ad-unit,
+    .ad_unit,
+    .adunit,
+    .ad-wrapper,
+    .ad_wrapper,
+    .ad-container,
+    .ad_container,
+    .dfp-ad,
+    [id^="dfp-ad-"],
+    [class*="dfp-ad"],
+    [class*="pmc-ad"],
+    .pmc-a-ad,
+    .admz,
+    .admz-label,
+    [class*="AdSlot"],
+    [class*="AdUnit"],
+    .sticky-ad,
+    #sticky-ad,
+    .ad-sticky,
+    [data-testid="sticky-ad"],
+    .advertisement,
     .advertisement-container,
     .ad-placeholder,
     .sponsored-content-banner,
@@ -350,6 +393,73 @@
     return delta;
   };
 
+  const AD_LABEL_RE = /^(advertisement|advertisements|sponsored|sponsored content|skip advertisement|supported by|বিজ্ঞাপন)$/i;
+
+  const collapseEmptyAdAncestors = (node) => {
+    let delta = 0;
+    let cur = node.parentElement;
+    for (let depth = 0; depth < 3 && cur && cur !== document.body && cur !== document.documentElement; depth++) {
+      if (cur.classList.contains('wblock-hidden-ad')) break;
+      if (cur.querySelector('article, main, nav, header, footer, h1, h2, form, input')) break;
+      const hasRealParagraph = Array.from(cur.querySelectorAll('p')).some(
+        (p) => (p.textContent || '').trim().length > 40
+      );
+      if (hasRealParagraph) break;
+      const text = (cur.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text.length <= 45 && (text === '' || AD_LABEL_RE.test(text))) {
+        delta += hideWebAdNode(cur);
+        cur = cur.parentElement;
+      } else {
+        break;
+      }
+    }
+    return delta;
+  };
+
+  const cleanUniversalAdWrappers = () => {
+    let delta = 0;
+    const adNodes = document.querySelectorAll(
+      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], .adsbox, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, .admz, [id^="dfp-ad-"], [class*="AdSlot"], [class*="AdUnit"]'
+    );
+    for (const node of adNodes) {
+      if (node.closest('.wblock-hidden-ad') && !node.classList.contains('wblock-hidden-ad')) continue;
+      if (!countedWebAds.has(node)) {
+        countedWebAds.add(node);
+        delta += 1;
+      }
+      delta += collapseEmptyAdAncestors(node);
+    }
+
+    // Catch 1st-party / direct-sold banner boxes labeled "Advertisement" or "বিজ্ঞাপন" (Prothom Alo, Variety, news sites)
+    if (!isGoogleSearchHost && !isBingHost && !isDdgHost && !isYahooSearchHost && !isHostInList(host, ['github.com', 'stackoverflow.com'])) {
+      const labelNodes = document.querySelectorAll('span, p, div');
+      let scanned = 0;
+      for (const lbl of labelNodes) {
+        if (++scanned > 1800) break;
+        if (lbl.children.length > 2) continue;
+        const txt = (lbl.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length > 25 || !AD_LABEL_RE.test(txt)) continue;
+        let box = lbl.parentElement;
+        for (let up = 0; up < 2 && box && box !== document.body && box !== document.documentElement; up++) {
+          if (box.classList.contains('wblock-hidden-ad')) break;
+          if (box.querySelector('article, main, nav, h1, h2, form, input')) break;
+          const boxText = (box.textContent || '').replace(/\s+/g, ' ').trim();
+          const hasAdMedia = Boolean(box.querySelector('iframe, ins, [id^="div-gpt-ad"], a > img, img'));
+          if (hasAdMedia && boxText.length <= 45) {
+            const rect = box.getBoundingClientRect();
+            if (rect.height <= 650) {
+              delta += hideWebAdNode(box);
+              delta += collapseEmptyAdAncestors(box);
+              break;
+            }
+          }
+          box = box.parentElement;
+        }
+      }
+    }
+    return delta;
+  };
+
   const runWebAdCleanup = () => {
     if (!isTopFrame || !currentSettings) return;
     if (!currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
@@ -363,17 +473,7 @@
     if (isNytOrAthleticHost) {
       delta += cleanNytimesAndAthleticAds();
     }
-
-    const genericNodes = document.querySelectorAll(
-      'ins.adsbygoogle, [id^="div-gpt-ad"], [id^="google_ads_iframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [data-ad-slot], .adsbox, .ad-banner, .ad_banner'
-    );
-    for (const node of genericNodes) {
-      if (node.closest('.wblock-hidden-ad') && !node.classList.contains('wblock-hidden-ad')) continue;
-      if (!countedWebAds.has(node)) {
-        countedWebAds.add(node);
-        delta += 1;
-      }
-    }
+    delta += cleanUniversalAdWrappers();
 
     if (delta > 0) {
       api.runtime.sendMessage({ action: 'wblock:stat', key: 'webAdsBlocked', delta }).catch(() => {});
