@@ -26,7 +26,9 @@
     YT_AD_STATS: 3004,
     YT_AD_PTRACKING: 3005,
     YT_AD_MIDROLL: 3006,
-    YT_AD_BREAK: 3007
+    YT_AD_BREAK: 3007,
+    WEB_AD_ALLOW_INITIATOR: 4001,
+    WEB_AD_ALLOW_REQUEST: 4002
   };
   const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
 
@@ -310,6 +312,40 @@
         // Note: YouTube ad/beacon endpoints are handled cleanly in MAIN world
         // (youtube-adblock-main.js) without DNR network errors, preventing
         // YouTube's "Experiencing interruptions?" playback delay.
+
+        if (settings.enabled && settings.features.webAdBlocker && excluded.length > 0) {
+          addRules.push({
+            id: DNR_RULE_IDS.WEB_AD_ALLOW_INITIATOR,
+            priority: 100,
+            action: { type: 'allow' },
+            condition: {
+              initiatorDomains: excluded,
+              resourceTypes: [
+                'sub_frame', 'stylesheet', 'script', 'image', 'font',
+                'object', 'xmlhttprequest', 'ping', 'csp_report', 'media',
+                'websocket', 'other'
+              ]
+            }
+          });
+          addRules.push({
+            id: DNR_RULE_IDS.WEB_AD_ALLOW_REQUEST,
+            priority: 100,
+            action: { type: 'allow' },
+            condition: {
+              requestDomains: excluded,
+              resourceTypes: ['main_frame', 'sub_frame']
+            }
+          });
+        }
+
+        if (typeof dnr.updateEnabledRulesets === 'function') {
+          const wantWebAds = Boolean(settings.enabled && settings.features.webAdBlocker);
+          await dnr.updateEnabledRulesets(
+            wantWebAds
+              ? { enableRulesetIds: ['dueblocker_ads'] }
+              : { disableRulesetIds: ['dueblocker_ads'] }
+          ).catch(() => {});
+        }
 
         try {
           await dnr.updateDynamicRules({

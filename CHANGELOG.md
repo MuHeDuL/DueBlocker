@@ -2,6 +2,18 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.0] — 2026-12-02
+
+### Added
+- **Universal Web & Search Ad Blocker (`webAdBlocker`, ON by default):**
+  - **Static MV3 DNR Ruleset (`src/rules/adblock_rules.json`):** Blocks 280+ major web ad networks, header-bidding exchanges, native ad widgets, analytics/telemetry endpoints, error trackers, social pixels, and OEM trackers (`doubleclick.net`, `googlesyndication.com`, `amazon-adsystem.com`, `criteo`, `taboola`, `outbrain`, `chartbeat`, `scorecardresearch`, `sentry`, `bugsnag`, `hotjar`, `google-analytics`, `yandex`, etc.) natively at the network layer while cleanly excluding YouTube endpoints handled by `youtube-adblock-main.js`.
+  - **Per-Site Pause Overrides:** `Pause Site` dynamically injects high-priority `allow` DNR rules so paused sites bypass static adblock rules cleanly.
+  - **Google Search & Search Engine Ad Cleaner:** Hides Google Search top/bottom/shopping Sponsored results (`#tads`, `#tadsb`, `#bottomads`, `.pla-unit`, `[data-text-ad]`, `/aclk` sponsored units) plus Bing, DuckDuckGo, and Yahoo search ads.
+  - **NYTimes, The Athletic & Universal Cosmetic Cleaner:** Collapses `StandardAd`, `dfp-ad`, `AdSlot`, `AdUnit`, `adsbygoogle`, `div-gpt-ad`, and `"Advertisement"` wrapper gaps across NYTimes, The Athletic, and general websites.
+  - **Popup Control & Stats:** Added **Web & Search Ad Blocker** toggle under *Web & Privacy* and updated footer stats to include `Web` blocked count.
+
+---
+
 ## [1.2.1] — 2026-12-02
 
 ### Fixed

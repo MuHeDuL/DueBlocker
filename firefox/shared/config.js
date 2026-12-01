@@ -27,6 +27,7 @@
       fbAdBlocker: true,
       fbHideSuggested: false,
       fbHideReels: false,
+      webAdBlocker: true,
       noAutoplay: false,
       paywallCleaner: true,
       bpcPaywallBypass: true,
@@ -37,6 +38,7 @@
     zapperRules: {},
     stats: {
       adsBlocked: 0,
+      webAdsBlocked: 0,
       fbAdsBlocked: 0,
       shortsHidden: 0,
       sponsorsSkipped: 0,

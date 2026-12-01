@@ -57,7 +57,7 @@
     }
 
     const s = settings.stats || {};
-    statsLineEl.textContent = `YT Ads: ${s.adsBlocked || 0} · FB Ads: ${s.fbAdsBlocked || 0} · Shorts: ${s.shortsHidden || 0} · SB: ${s.sponsorsSkipped || 0}`;
+    statsLineEl.textContent = `YT: ${s.adsBlocked || 0} · Web: ${s.webAdsBlocked || 0} · FB: ${s.fbAdsBlocked || 0} · Shorts: ${s.shortsHidden || 0}`;
   };
 
   const toggleDomainInList = (list, domain) => {

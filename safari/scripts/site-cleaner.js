@@ -66,6 +66,124 @@
   };
 
   const SKIP_PAYWALL_HOSTS = ['youtube.com', 'youtu.be', 'google.com', 'github.com', 'gmail.com', 'accounts.google.com'];
+  const isYouTubeHost = isHostInList(host, ['youtube.com', 'youtu.be']);
+  const isFacebookHost = isHostInList(host, ['facebook.com', 'fb.com']);
+  const isGoogleSearchHost = host === 'google.com' || /^google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
+  const isBingHost = isHostInList(host, ['bing.com']);
+  const isDdgHost = isHostInList(host, ['duckduckgo.com']);
+  const isYahooSearchHost = host === 'search.yahoo.com';
+  const isNytOrAthleticHost = isHostInList(host, ['nytimes.com', 'theathletic.com']);
+
+  const UNIVERSAL_WEB_AD_CSS = `
+    ins.adsbygoogle,
+    [id^="div-gpt-ad"],
+    [id^="google_ads_iframe"],
+    iframe[id^="google_ads_"],
+    iframe[src*="doubleclick.net"],
+    iframe[src*="googlesyndication.com"],
+    iframe[src*="amazon-adsystem.com"],
+    iframe[src*="adnxs.com"],
+    iframe[src*="criteo."],
+    [id^="taboola-"],
+    .trc_rbox_outer,
+    .trc_related_container,
+    .OUTBRAIN,
+    div.ob-widget,
+    [id^="outbrain_widget"],
+    .mgbox,
+    [id^="mgid-"],
+    [data-ad-slot],
+    [data-ad-client],
+    [data-google-query-id],
+    .adsbox,
+    .adbox,
+    .ad-banner,
+    .ad_banner,
+    .banner-ad,
+    .banner_ad,
+    #ad-banner,
+    #ad_banner,
+    #banner_ad,
+    .advertisement-container,
+    .ad-placeholder,
+    .sponsored-content-banner,
+    .wblock-hidden-ad {
+      display: none !important;
+      height: 0 !important;
+      min-height: 0 !important;
+      max-height: 0 !important;
+      overflow: hidden !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+    }
+  `;
+
+  const GOOGLE_SEARCH_AD_CSS = `
+    #tads,
+    #tadsb,
+    #bottomads,
+    #tvcap,
+    #rhs #tads,
+    .commercial-unit-desktop-top,
+    .commercial-unit-desktop-rhs,
+    .commercial-unit-mobile-top,
+    .cu-container,
+    .pla-unit,
+    .pla-unit-container,
+    [data-text-ad],
+    .uEierd,
+    div[aria-label="Ads"],
+    div[data-dtld]:has(a[href*="/aclk"]) {
+      display: none !important;
+    }
+  `;
+
+  const SEARCH_ENGINE_AD_CSS = `
+    li.b_ad,
+    .b_ad,
+    .b_adTop,
+    .b_adBottom,
+    .sb_add,
+    .results--ads,
+    #ads,
+    [data-testid="ad"],
+    ol.searchCenterTopAds,
+    ol.searchCenterBottomAds,
+    .dd.ads,
+    .compList.ads {
+      display: none !important;
+    }
+  `;
+
+  const NYT_ATHLETIC_AD_CSS = `
+    div[data-testid="StandardAd"],
+    [data-testid^="StandardAd"],
+    [data-testid="ad-slot"],
+    [data-testid^="ad-container"],
+    #top-wrapper,
+    #bottom-wrapper,
+    #sponsor-wrapper,
+    #leaderboard-wrapper,
+    [id^="dfp-ad-"],
+    [id^="story-ad-"],
+    [class*="AdSlot"],
+    [class*="AdUnit"],
+    .nytc---ad {
+      display: none !important;
+      height: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+  `;
+
+  const countedWebAds = new WeakSet();
+  const clearHiddenAds = () => {
+    for (const el of document.querySelectorAll('.wblock-hidden-ad')) {
+      el.classList.remove('wblock-hidden-ad');
+    }
+  };
 
   const applyStyles = () => {
     if (!currentSettings) return;
@@ -81,6 +199,19 @@
     // Paywall / Nag rules (skip YouTube and standard webmail/auth apps)
     const shouldPaywallClean = isTopFrame && active && currentSettings.features.paywallCleaner && !isHostInList(host, SKIP_PAYWALL_HOSTS);
     ensureStyleEl('wblock-paywall-style', shouldPaywallClean ? PAYWALL_CSS : '');
+
+    // Universal Web & Search Ad Blocker CSS (YouTube and Facebook use dedicated suites)
+    const shouldWebAdClean = active && currentSettings.features.webAdBlocker && !isYouTubeHost && !isFacebookHost;
+    if (!shouldWebAdClean) {
+      ensureStyleEl('wblock-web-ad-style', '');
+      clearHiddenAds();
+      return;
+    }
+    let css = UNIVERSAL_WEB_AD_CSS;
+    if (isGoogleSearchHost) css += '\n' + GOOGLE_SEARCH_AD_CSS;
+    if (isBingHost || isDdgHost || isYahooSearchHost) css += '\n' + SEARCH_ENGINE_AD_CSS;
+    if (isNytOrAthleticHost) css += '\n' + NYT_ATHLETIC_AD_CSS;
+    ensureStyleEl('wblock-web-ad-style', css);
   };
 
   // --- 3. Soft-Paywall / Scroll-Lock Runtime Cleaner ---
@@ -132,6 +263,120 @@
     if (removedSomething && !paywallCleanedOnPage) {
       paywallCleanedOnPage = true;
       api.runtime.sendMessage({ action: 'wblock:stat', key: 'paywallsCleaned', delta: 1 }).catch(() => {});
+    }
+  };
+
+  // --- 3B. Universal Web, Search Engine, NYTimes & The Athletic Ad Cleanup ---
+  const GOOGLE_SPONSORED_LABELS = new Set([
+    'sponsored', 'sponsored result', 'sponsored results', 'ad', 'ads', 'প্রায়োজিত'
+  ]);
+
+  const hideWebAdNode = (el) => {
+    if (!el || el.nodeType !== 1) return 0;
+    if (!el.classList.contains('wblock-hidden-ad')) {
+      el.classList.add('wblock-hidden-ad');
+    }
+    if (countedWebAds.has(el)) return 0;
+    countedWebAds.add(el);
+    return 1;
+  };
+
+  const cleanGoogleSearchAds = () => {
+    let delta = 0;
+    const directSelectors = [
+      '#tads', '#tadsb', '#bottomads', '#tvcap',
+      '.commercial-unit-desktop-top', '.commercial-unit-desktop-rhs',
+      '.commercial-unit-mobile-top', '.cu-container', '.pla-unit',
+      '.pla-unit-container', '[data-text-ad]', '.uEierd', 'div[aria-label="Ads"]'
+    ];
+    for (const sel of directSelectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (el.closest('.wblock-hidden-ad') && !el.classList.contains('wblock-hidden-ad')) continue;
+        delta += hideWebAdNode(el);
+      }
+    }
+
+    const scope = document.getElementById('center_col') || document.getElementById('main') || document;
+    const candidates = scope.querySelectorAll('.MjjYud, div[data-dtld], g-card, g-scrolling-carousel');
+    for (const card of candidates) {
+      if (card.classList.contains('wblock-hidden-ad') || card.closest('.wblock-hidden-ad')) continue;
+      if (card.querySelector('#rso, #search, #center_col, #main, #botstuff, .MjjYud')) continue;
+
+      const hasAclk = Boolean(card.querySelector('a[href*="/aclk?"], a[href*="googleadservices.com/pagead/aclk"], a[data-rw*="aclk"]'));
+      if (hasAclk && (card.matches('div[data-dtld], g-scrolling-carousel') || card.querySelector('.pla-unit, [data-text-ad]'))) {
+        delta += hideWebAdNode(card);
+        continue;
+      }
+
+      const badges = card.querySelectorAll('span, div[role="heading"], h2, h3');
+      let hasSponsoredLabel = false;
+      let checked = 0;
+      for (const b of badges) {
+        if (++checked > 10) break;
+        const txt = (b.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (txt && GOOGLE_SPONSORED_LABELS.has(txt)) {
+          hasSponsoredLabel = true;
+          break;
+        }
+      }
+      if (hasSponsoredLabel && (hasAclk || card.querySelector('a[data-pcu], a[href*="googleadservices"]'))) {
+        delta += hideWebAdNode(card);
+      }
+    }
+    return delta;
+  };
+
+  const cleanNytimesAndAthleticAds = () => {
+    let delta = 0;
+    const adNodes = document.querySelectorAll(
+      'div[data-testid="StandardAd"], [data-testid^="StandardAd"], [data-testid="ad-slot"], [data-testid^="ad-container"], [id^="dfp-ad-"], [id^="story-ad-"], [id^="div-gpt-ad"], #top-wrapper, #bottom-wrapper, #sponsor-wrapper, #leaderboard-wrapper, [class*="AdSlot"], [class*="AdUnit"], .nytc---ad'
+    );
+    for (const node of adNodes) {
+      delta += hideWebAdNode(node);
+      let cur = node.parentElement;
+      for (let depth = 0; depth < 2 && cur && cur !== document.body && cur !== document.documentElement; depth++) {
+        if (cur.querySelector('article, h1, h2, h3, main')) break;
+        const pTags = cur.querySelectorAll('p');
+        if (pTags.length > 0) break;
+        const label = (cur.textContent || '').replace(/\s+/g, ' ').trim();
+        if (label.length <= 45 && /^(advertisement|skip advertisement|supported by)?$/i.test(label)) {
+          delta += hideWebAdNode(cur);
+          cur = cur.parentElement;
+        } else {
+          break;
+        }
+      }
+    }
+    return delta;
+  };
+
+  const runWebAdCleanup = () => {
+    if (!isTopFrame || !currentSettings) return;
+    if (!currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
+    if (!currentSettings.features.webAdBlocker) return;
+    if (isYouTubeHost || isFacebookHost || cfg.isCloudflareChallenge()) return;
+
+    let delta = 0;
+    if (isGoogleSearchHost) {
+      delta += cleanGoogleSearchAds();
+    }
+    if (isNytOrAthleticHost) {
+      delta += cleanNytimesAndAthleticAds();
+    }
+
+    const genericNodes = document.querySelectorAll(
+      'ins.adsbygoogle, [id^="div-gpt-ad"], [id^="google_ads_iframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [data-ad-slot], .adsbox, .ad-banner, .ad_banner'
+    );
+    for (const node of genericNodes) {
+      if (node.closest('.wblock-hidden-ad') && !node.classList.contains('wblock-hidden-ad')) continue;
+      if (!countedWebAds.has(node)) {
+        countedWebAds.add(node);
+        delta += 1;
+      }
+    }
+
+    if (delta > 0) {
+      api.runtime.sendMessage({ action: 'wblock:stat', key: 'webAdsBlocked', delta }).catch(() => {});
     }
   };
 
@@ -314,41 +559,49 @@
   };
 
   // --- Initialization & Listeners ---
+  const runAllCleaners = () => {
+    runPaywallCleanup();
+    runWebAdCleanup();
+  };
+
   const init = async () => {
     currentSettings = await getSettings();
     cleanCurrentUrl();
     applyStyles();
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', runPaywallCleanup, { once: true });
+      document.addEventListener('DOMContentLoaded', runAllCleaners, { once: true });
     } else {
-      runPaywallCleanup();
+      runAllCleaners();
     }
   };
 
   init();
 
-  if (isTopFrame && !isHostInList(host, SKIP_PAYWALL_HOSTS)) {
-    window.addEventListener('popstate', cleanCurrentUrl);
-    window.addEventListener('hashchange', cleanCurrentUrl);
-
-    let observerTimer = null;
-    const observer = new MutationObserver(() => {
-      if (observerTimer !== null) return;
-      observerTimer = setTimeout(() => {
-        observerTimer = null;
-        runPaywallCleanup();
-      }, 350);
-    });
-    const startObs = () => {
-      if (document.documentElement) {
-        observer.observe(document.documentElement, { childList: true, subtree: true });
-      }
+  if (isTopFrame) {
+    const onUrlChange = () => {
+      cleanCurrentUrl();
+      runWebAdCleanup();
     };
-    if (document.documentElement) startObs();
-    else document.addEventListener('DOMContentLoaded', startObs, { once: true });
-  } else if (isTopFrame) {
-    window.addEventListener('popstate', cleanCurrentUrl);
-    window.addEventListener('hashchange', cleanCurrentUrl);
+    window.addEventListener('popstate', onUrlChange);
+    window.addEventListener('hashchange', onUrlChange);
+
+    if (!isYouTubeHost && !isFacebookHost) {
+      let observerTimer = null;
+      const observer = new MutationObserver(() => {
+        if (observerTimer !== null) return;
+        observerTimer = setTimeout(() => {
+          observerTimer = null;
+          runAllCleaners();
+        }, 300);
+      });
+      const startObs = () => {
+        if (document.documentElement) {
+          observer.observe(document.documentElement, { childList: true, subtree: true });
+        }
+      };
+      if (document.documentElement) startObs();
+      else document.addEventListener('DOMContentLoaded', startObs, { once: true });
+    }
   }
 
   api.runtime.onMessage.addListener((msg) => {
@@ -364,6 +617,7 @@
         currentSettings = cfg.mergeSettings(changes[STORAGE_KEY].newValue);
         applyStyles();
         cleanCurrentUrl();
+        runWebAdCleanup();
       }
     });
   }
