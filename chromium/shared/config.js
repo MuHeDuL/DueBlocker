@@ -31,6 +31,7 @@
       noAutoplay: false,
       paywallCleaner: true,
       bpcPaywallBypass: true,
+      universalLoginWallBypass: true,
       trackingCleaner: true,
       gpc: true
     },

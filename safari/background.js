@@ -40,7 +40,11 @@
     BPC_PIANO_JS_BLOCK: 5009,
     BPC_NEWS_REFERER_HEADERS: 5010,
     BPC_NYT_METER_SVC_BLOCK: 5011,
-    BPC_NYT_REGILITE_BLOCK: 5012
+    BPC_NYT_REGILITE_BLOCK: 5012,
+    BPC_BUY_TINYPASS_BLOCK: 5013,
+    BPC_EXP_TINYPASS_BLOCK: 5014,
+    BPC_ZEPHR_BLOCK: 5015,
+    BPC_POOOL_BLOCK: 5016
   };
   const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
 
@@ -376,7 +380,11 @@
             [DNR_RULE_IDS.BPC_AMP_ACCESS_BLOCK, '||cdn.ampproject.org/v*/amp-access-', excluded],
             [DNR_RULE_IDS.BPC_AMP_SUBS_BLOCK, '||cdn.ampproject.org/v*/amp-subscriptions-', excluded],
             [DNR_RULE_IDS.BPC_TINYPASS_BLOCK, '||cdn.tinypass.com/', excluded],
-            [DNR_RULE_IDS.BPC_PIANO_JS_BLOCK, '||cdn.piano.io/api/', excluded]
+            [DNR_RULE_IDS.BPC_PIANO_JS_BLOCK, '||cdn.piano.io/api/', excluded],
+            [DNR_RULE_IDS.BPC_BUY_TINYPASS_BLOCK, '||buy.tinypass.com/', excluded],
+            [DNR_RULE_IDS.BPC_EXP_TINYPASS_BLOCK, '||experience.tinypass.com/', excluded],
+            [DNR_RULE_IDS.BPC_ZEPHR_BLOCK, '||assets.zephr.com/', excluded],
+            [DNR_RULE_IDS.BPC_POOOL_BLOCK, '||cdn.poool.fr/', excluded]
           ];
           for (const [id, urlFilter, reqExcl] of bpcBlockSpecs) {
             const condition = {

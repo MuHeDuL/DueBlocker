@@ -39,6 +39,9 @@
     .paywall-overlay,
     .metered-paywall,
     .qi-paywall-container,
+    #paywallAnchor,
+    .login-popup-backdrop.paywall1,
+    #premiumPopup,
     [data-testid="paywall-modal"],
     [class*="paywall-overlay"],
     [class*="adblock-modal"],
@@ -65,7 +68,8 @@
     }
   };
 
-  const SKIP_PAYWALL_HOSTS = ['youtube.com', 'youtu.be', 'google.com', 'github.com', 'gmail.com', 'accounts.google.com'];
+  const SKIP_PAYWALL_HOSTS = ['youtube.com', 'youtu.be', 'google.com', 'github.com', 'gitlab.com', 'gmail.com', 'accounts.google.com'];
+  const isAuthPath = () => /^\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|checkout|subscribe|pricing|payment|billing)\b/i.test(location.pathname);
   const isYouTubeHost = isHostInList(host, ['youtube.com', 'youtu.be']);
   const isFacebookHost = isHostInList(host, ['facebook.com', 'fb.com']);
   const isGoogleSearchHost = host === 'google.com' || /^google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
@@ -286,7 +290,7 @@
     ensureStyleEl('wblock-zapper-style', zapCss);
 
     // Paywall / Nag rules (skip YouTube and standard webmail/auth apps)
-    const shouldPaywallClean = isTopFrame && active && currentSettings.features.paywallCleaner && !isHostInList(host, SKIP_PAYWALL_HOSTS);
+    const shouldPaywallClean = isTopFrame && active && currentSettings.features.paywallCleaner && !isHostInList(host, SKIP_PAYWALL_HOSTS) && !isAuthPath();
     ensureStyleEl('wblock-paywall-style', shouldPaywallClean ? PAYWALL_CSS : '');
 
     // Universal Web & Search Ad Blocker CSS (YouTube and Facebook use dedicated suites)
@@ -308,14 +312,15 @@
   const PAYWALL_MODAL_SELECTORS = [
     '.fc-ab-root', '.fc-dialog-overlay', '.tp-modal', '.tp-backdrop',
     '#gateway-content', '.paywall-overlay', '.metered-paywall',
-    '.qi-paywall-container', '[data-testid="paywall-modal"]'
+    '.qi-paywall-container', '[data-testid="paywall-modal"]',
+    '#paywallAnchor', '.login-popup-backdrop.paywall1', '#premiumPopup'
   ];
 
   const runPaywallCleanup = () => {
     if (!isTopFrame || !currentSettings) return;
     if (!currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
     if (!currentSettings.features.paywallCleaner) return;
-    if (isHostInList(host, SKIP_PAYWALL_HOSTS)) return;
+    if (isHostInList(host, SKIP_PAYWALL_HOSTS) || isAuthPath()) return;
     if (cfg.isCloudflareChallenge()) return;
 
     let removedSomething = false;

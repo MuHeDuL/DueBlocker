@@ -2,6 +2,16 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.0] — 2026-12-02
+
+### Added
+- **Dedicated Popup `Paywall Bypass` UI Section (`src/popup/popup.html`, `src/shared/config.js`):**
+  - Added a dedicated **Paywall Bypass** section in the extension popup grouping **Bypass Paywalls Clean (BPC)** (`bpcPaywallBypass`), the new **Universal A–Z Login & Blur Unlocker** (`universalLoginWallBypass`, ON by default), and **Adblock Nag & Scroll-Lock Cleaner** (`paywallCleaner`).
+- **Universal A–Z Paywall & Login-Wall Engine (`src/scripts/bpc-paywall.js`, `src/background.js`, `src/scripts/site-cleaner.js`):**
+  - Added **Prothom Alo ePaper (`epaper.prothomalo.com`)** bypass hiding/removing `#paywallAnchor`, `.login-popup-backdrop`, `.paywall1`, `#premiumPopup`, and `.site-overlay` (`paywallpage` gate) so all e-paper pages remain readable without sign-in nag overlays.
+  - Added `runUniversalPaywallEngine()` across all non-excluded sites (safely skipping login/auth/checkout/banking URLs and hosts): removes Piano/Tinypass/Zephr/Poool/Pelcro/Wallkit/Qi/LeakyPaywall/Evolok gates, strips English & Bengali login/subscription modal overlays and dimmed backdrops, unlocks blur/truncation/scroll locks, runs AMP unhide, and recovers truncated bodies via `__NEXT_DATA__` / `ld+json` / Archive + Wayback fallback.
+  - Added MV3 DNR script rules in `src/background.js` for `buy.tinypass.com`, `experience.tinypass.com`, `assets.zephr.com`, and `cdn.poool.fr`.
+
 ## [1.3.8] — 2026-12-02
 
 ### Fixed

@@ -11,9 +11,15 @@
   const BPC_EXCLUDED_HOSTS = [
     'google.com', 'youtube.com', 'youtu.be', 'facebook.com', 'fb.com',
     'twitter.com', 'x.com', 'instagram.com', 'reddit.com', 'wikipedia.org',
-    'github.com'
+    'github.com', 'gitlab.com', 'live.com', 'microsoft.com', 'apple.com',
+    'paypal.com', 'stripe.com', 'bkash.com', 'nagad.com', 'cloudflare.com'
   ];
-  if (isHostInList(host, BPC_EXCLUDED_HOSTS) || /(^|\.)google\./i.test(host) || /(^|\.)amazon\./i.test(host)) {
+  if (
+    isHostInList(host, BPC_EXCLUDED_HOSTS) ||
+    /(^|\.)google\./i.test(host) ||
+    /(^|\.)amazon\./i.test(host) ||
+    /^(accounts|auth|login|sso|mail|bank|checkout)\./i.test(host)
+  ) {
     return;
   }
 
@@ -70,7 +76,7 @@
   const DOMPurify = { sanitize: sanitizeHtml };
   const dompurify_loaded = true;
 
-  const startBpc = () => {
+  const startBpc = (bpcFeatures = {}) => {
     const ext_chromium = navigator.userAgent.toLowerCase().includes('chrome');
     const mobile = navigator.userAgent.toLowerCase().includes('mobile');
     let domain;
@@ -1233,6 +1239,18 @@
         hideDOMStyle('div.indy-paywall-banner');
       } else if (matchDomain('theatlantic.com')) {
         hideDOMStyle('aside#paywall, div[class^="LostInventoryMessage_"]');
+      } else if (matchDomain(['epaper.prothomalo.com', 'prothomalo.com'])) {
+        hideDOMStyle('#paywallAnchor, .login-popup-backdrop, .paywall1, #premiumPopup, #divSubscriptionPopUpMessage, #TrialPopUpMessage, div.site-overlay { display: none !important; visibility: hidden !important; pointer-events: none !important; }');
+        removeDOMElement(
+          ...document.querySelectorAll('#paywallAnchor, .login-popup-backdrop, .paywall1, #premiumPopup, #divSubscriptionPopUpMessage, #TrialPopUpMessage, div.site-overlay, div.modal-backdrop')
+        );
+        document.querySelectorAll('[paywallpage]').forEach((el) => el.removeAttribute('paywallpage'));
+        for (const root of [document.documentElement, document.body]) {
+          if (root && root.style && (root.style.overflow === 'hidden' || root.style.position === 'fixed')) {
+            root.style.overflow = 'auto';
+            root.style.position = 'static';
+          }
+        }
       } else if (matchDomain(['nytimes.com', 'theathletic.com'])) {
         handleNytAthletic();
       } else if (matchDomain('washingtonpost.com')) {
@@ -1429,9 +1447,154 @@
       leaky_paywall_unhide();
     };
 
+    const UNIVERSAL_AUTH_PATH_RE = /^\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|checkout|subscribe|pricing|payment|billing|myaccount)\b/i;
+    const UNIVERSAL_VENDOR_WALL_SEL = [
+      '.tp-modal', '.tp-backdrop', '.tp-iframe-wrapper', '.piano-paywall',
+      '[class*="piano-offer" i]', '[id^="piano_"]', '[id^="tinypass"]',
+      '#pmc-zephr-paywall', '[class*="zephr-paywall" i]', '[id^="poool-"]:not(:empty)',
+      '[class*="pelcro" i]', '.wkwp-paywall-block', '.qi-paywall-container',
+      '#issuem-leaky-paywall-nag', '[class*="evolok" i]', '.fc-ab-root',
+      '.fc-dialog-overlay', '#gateway-content', '.paywall-overlay', '.metered-paywall',
+      '#paywallAnchor', '.login-popup-backdrop.paywall1', '#premiumPopup',
+      '[data-testid="paywall-modal"]', '[data-testid="paywall"]', '[data-testid="regiwall"]',
+      '[id*="paywall" i]:not(main):not(article):not(body):not(html)',
+      '[class*="paywall-modal" i]', '[class*="paywall-overlay" i]', '[class*="paywall-backdrop" i]'
+    ].join(', ');
+    const UNIVERSAL_PAYWALL_TEXT_RE = /Keep reading The Times|creating a free account|Log in or create a free account|Unlock this article|free registration|Subscribe to continue|Subscribe now to read|Subscribe to unlock|Become a member to continue|Already a subscriber\?|You have reached your.*(?:free article|reading) limit|Free articles remaining|Sign in to continue reading|Log in to continue reading|Create a free account to read|For an uninterrupted Ad free experience subscribe|পত্রিকা ফ্রি পড়তে সাইন ইন করুন|বাকি অংশ পড়তে.*(?:সাইন ইন|লগইন|সাবস্ক্রাইব)|ফ্রি পড়তে নিবন্ধন|সাবস্ক্রিপশন করলে পাবেন/i;
+    let bpcUniversalArchiveTried = false;
+    let bpcUniversalCleaning = false;
+
+    const runUniversalPaywallEngine = () => {
+      if (matchDomain(['nytimes.com', 'theathletic.com'])) return;
+      if (UNIVERSAL_AUTH_PATH_RE.test(window.location.pathname)) return;
+      if (bpcUniversalCleaning) return;
+      bpcUniversalCleaning = true;
+
+      try {
+        let removedSomething = false;
+        const safeEl = (el) => {
+          if (!el || el === document.body || el === document.documentElement) return false;
+          if (el.matches('main, article, header, nav, footer')) return false;
+          if (el.closest('header, nav, footer')) return false;
+          return !el.querySelector('main, article, header, nav, footer');
+        };
+
+        // 1. Remove known A-Z vendor paywall gates cleanly
+        for (const el of document.querySelectorAll(UNIVERSAL_VENDOR_WALL_SEL)) {
+          if (safeEl(el)) {
+            el.remove();
+            removedSomething = true;
+          }
+        }
+
+        // 2. Detect multi-language paywall/login modals & popups by text + modal structure
+        for (const leaf of document.querySelectorAll('h1, h2, h3, h4, p, span, div, [role="dialog"], [aria-modal="true"]')) {
+          if (leaf.tagName === 'DIV' && leaf.querySelector('main, article, header, nav, footer')) continue;
+          const txt = (leaf.textContent || '').trim();
+          if (!txt || txt.length > 600 || !UNIVERSAL_PAYWALL_TEXT_RE.test(txt)) continue;
+
+          let curr = leaf;
+          while (curr && curr.parentElement && safeEl(curr.parentElement) && (curr.parentElement.textContent || '').length < 3500) {
+            curr = curr.parentElement;
+          }
+          if (!safeEl(curr)) continue;
+          let stPos = '';
+          try { stPos = window.getComputedStyle(curr).position; } catch (_) {}
+          const looksLikeWall = stPos === 'fixed' || stPos === 'sticky' ||
+            curr.matches('[role="dialog"], [aria-modal="true"]') ||
+            /paywall|wall|popup|modal|overlay|backdrop|gate|regi|curtain|subscribe|nag/i.test(`${curr.id || ''} ${curr.className || ''}`);
+          if (looksLikeWall) {
+            curr.remove();
+            removedSomething = true;
+          }
+        }
+
+        if (removedSomething) {
+          // 3. Sweep orphaned dimmed backdrops, unlock scroll, and unblur content
+          for (const bg of document.querySelectorAll('div.site-overlay, div.modal-backdrop, [class*="backdrop" i], [class*="paywall-overlay" i], body > div[style*="position: fixed"]')) {
+            if (!safeEl(bg)) continue;
+            try {
+              const st = window.getComputedStyle(bg);
+              const rect = bg.getBoundingClientRect();
+              if (st.position === 'fixed' && rect.width >= window.innerWidth * 0.5 && rect.height >= window.innerHeight * 0.4 && !(bg.innerText || '').trim()) {
+                bg.remove();
+              } else if (bg.classList.contains('site-overlay') || bg.classList.contains('modal-backdrop')) {
+                bg.remove();
+              }
+            } catch (_) {}
+          }
+
+          addStyle(
+            'html, body { overflow-y: auto !important; } article *, main *, .entry-content *, .post-content *, .article-body * { filter: none !important; -webkit-filter: none !important; mask-image: none !important; -webkit-mask-image: none !important; }',
+            12
+          );
+          for (const root of [document.documentElement, document.body]) {
+            if (!root) continue;
+            root.removeAttribute('inert');
+            if (root.getAttribute('aria-hidden') === 'true') root.removeAttribute('aria-hidden');
+            if (root.style && (root.style.overflow === 'hidden' || root.style.overflowY === 'hidden' || root.style.position === 'fixed')) {
+              root.style.overflow = 'auto';
+              if (root.style.position === 'fixed') root.style.position = 'static';
+            }
+          }
+          for (const blurred of document.querySelectorAll('.blurred, .blurredImage, .truncated, [class*="paywall-blur" i]')) {
+            blurred.classList.remove('blurred', 'blurredImage', 'truncated');
+            blurred.style.maxHeight = 'none';
+            blurred.style.filter = 'none';
+          }
+
+          amp_unhide_subscr_section();
+          amp_unhide_access_hide();
+
+          // 4. Universal inline JSON / Archive recovery if prose was server-truncated (skip image-based e-papers)
+          if (!matchDomain(['epaper.prothomalo.com']) && !/^epaper\./i.test(host)) {
+            const art = document.querySelector('article, main, div.entry-content, div.post-content, div.article-body');
+            if (art && art.getAttribute('data-wblock-bpc-unlocked') !== '1') {
+              const words = Array.from(art.querySelectorAll('p'))
+                .map((p) => (p.textContent || '').trim())
+                .filter((t) => t.length >= 50)
+                .join(' ')
+                .split(/\s+/)
+                .filter(Boolean).length;
+              if (words < 160 && !tryRecoverArticleJson('article, main, div.entry-content, div.post-content, div.article-body') && !bpcUniversalArchiveTried) {
+                bpcUniversalArchiveTried = true;
+                tryArchiveOrWayback(window.location.href, art, document.querySelector('article h1, main h1'));
+              }
+            }
+          }
+        }
+      } finally {
+        bpcUniversalCleaning = false;
+      }
+    };
+
     const run = () => {
       for (let n = 0; n < 4; n++) {
-        setTimeout(() => cs_default(), n * 300);
+        setTimeout(() => {
+          if (bpcFeatures.bpcPaywallBypass !== false) cs_default();
+          if (bpcFeatures.universalLoginWallBypass !== false) runUniversalPaywallEngine();
+        }, n * 300);
+      }
+      if (bpcFeatures.universalLoginWallBypass !== false && !window.__wblockUniversalObs && document.documentElement) {
+        let scheduled = false;
+        const obs = new window.MutationObserver((mutations) => {
+          if (bpcUniversalCleaning) return;
+          for (const m of mutations) {
+            if (m.addedNodes && m.addedNodes.length > 0) {
+              if (!scheduled) {
+                scheduled = true;
+                window.requestAnimationFrame(() => {
+                  scheduled = false;
+                  if (bpcFeatures.bpcPaywallBypass !== false) cs_default();
+                  runUniversalPaywallEngine();
+                });
+              }
+              break;
+            }
+          }
+        });
+        obs.observe(document.documentElement, { childList: true, subtree: true });
+        window.__wblockUniversalObs = obs;
       }
     };
 
@@ -1444,7 +1607,7 @@
 
   getSettings().then((settings) => {
     if (!settings.enabled || isHostInList(host, settings.disabledSites)) return;
-    if (!settings.features.bpcPaywallBypass) return;
-    startBpc();
+    if (!settings.features.bpcPaywallBypass && !settings.features.universalLoginWallBypass) return;
+    startBpc(settings.features);
   });
 })();
