@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to **DueBlocker** are documented in this file.
+
+## [1.2.1] — 2026-12-02
+
+### Fixed
+- **Facebook Feed Ad Blocker:** Updated card detection to catch Sponsored / `Ad` feed posts that omit `[role="article"]` or `FeedUnit` attributes by walking up from `a[href*="/ads/about"]`, `a[href*="ads/library"]`, `[data-ad-rendering-role="profile_name"]`, and `[aria-label^="Actions for this post"]` without false-positively hiding organic posts (ignored `data-ad-comet-preview` on normal posts and avoided mutating Comet Relay JSON streams).
+- **Facebook Right-Rail Sponsored Blocker:** Added direct `<section>` targeting (`aria-label*="sponsored content"` and `<h3>Sponsored</h3>`) next to sibling `Friend requests` / `Birthdays` / `Contacts` blocks, eliminating right-rail Sponsored cards cleanly.
+- **Facebook Reels Ads:** Expanded header text scan and badge matching for `"Ad"` and sponsored Reels cards.
+
+---
+
+## [1.2.0] — 2026-12-01
+
+### Added
+- **Return YouTube Dislike (`youtubeRyd`):** Restores dislike counts on YouTube watch pages via `https://returnyoutubedislikeapi.com/` with an independent ON/OFF toggle.
+- **Bypass Paywalls Clean (`bpc-paywall.js`):** Integrated site-specific paywall/article cleanup module with its own independent ON/OFF toggle in the popup.
+
+### Fixed
+- Removed aggressive Facebook Relay `JSON.parse` mutation that caused News Feed pagination to stall on infinite loading.
+
+---
+
+## [1.1.1] — 2026-12-01
+
+### Improved
+- Upgraded Facebook Sponsored detection with visual bounding-box (`getBoundingClientRect`) label reconstruction for obfuscated "Sponsored" / "প্রায়োজিত" text spans.
+
+---
+
+## [1.1.0] — 2026-12-01
+
+### Added
+- **Facebook Ad Blocker Suite (`facebook-suite.js`):** Blocks Facebook Sponsored posts, right-rail ads, and optional Suggested / Reels feed cards with popup toggles.
+- **Safari WebExtension Target (`safari/` + `packages/dueblocker-safari.zip`):** Added Safari manifest configuration and `SAFARI_SETUP.md` Xcode conversion guide.
+
+### Changed
+- **Autoplay Enabled by Default:** Turned **Block Media Autoplay** (`noAutoplay`) OFF by default (`false` in schema v2 migration) so videos autoplay normally unless the user explicitly enables blocking.
+
+---
+
+## [1.0.0] — 2026-12-01
+
+### Added
+- Initial release of **DueBlocker** (Mozilla-signed Firefox release in `packages/dueblocker-signed.xpi`).
+- YouTube Ad Blocker (`MAIN` world pruning + DOM cleanup), Shorts Blocker & `/shorts/` redirect, Tube & Player Cleaners, SponsorBlock with Undo toast, DeArrow title/thumbnail cleaner, soft-paywall cleaner, tracking URL stripper, `Sec-GPC: 1` header, and interactive Element Zapper.
