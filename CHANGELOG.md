@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.7] — 2026-12-02
+
+### Fixed
+- **NYTimes & The Athletic CSS Breakage & Infinite Height Loop (`src/scripts/bpc-paywall.js`):**
+  - Removed aggressive `position: static !important` and `height: auto !important` overrides on `#__next`, `#__next > div`, `main`, and `#site-content` inside `unlockOverflow()` that broke Next.js `aspect-ratio` containers and triggered `ResizeObserver` height growth.
+  - Replaced raw archive DOM swapping (`replaceChild`) in `extractAndSwapArticle()` with clean prose-only extraction into a scoped `#bpc_reader_body` card, keeping original site CSS, fonts, header, and hero layout intact without unstyled `<svg>`/`<img>` blowout.
+  - Scoped attribute mutation monitoring to `aria-hidden` and `inert` only (removed `style` mutation watching) to prevent React/ResizeObserver re-trigger loops.
+
 ## [1.3.6] — 2026-12-02
 
 ### Fixed

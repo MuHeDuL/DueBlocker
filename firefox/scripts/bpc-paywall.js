@@ -610,33 +610,25 @@
 
     const unlockOverflow = () => {
       addStyle(
-        'html, body, #__next, #__next > div, #app, #app > div, #app > div > div, #site-content, #story, section[name="articleBody"], main, div.css-mcm29f { overflow: visible !important; height: auto !important; max-height: none !important; position: static !important; mask-image: none !important; -webkit-mask-image: none !important; filter: none !important; pointer-events: auto !important; opacity: 1 !important; }',
+        'html, body { overflow-y: auto !important; overflow-x: clip !important; } div.css-mcm29f, section[name="articleBody"] { max-height: none !important; mask-image: none !important; -webkit-mask-image: none !important; }',
         9
       );
-      const targets = [
-        document.documentElement,
-        document.body,
-        document.getElementById('__next'),
-        document.querySelector('#__next > div'),
-        document.querySelector('#app > div'),
-        document.getElementById('site-content'),
-        document.querySelector('main'),
-        document.querySelector('article'),
-        document.querySelector('section[name="articleBody"]')
-      ];
-      for (const el of targets) {
+      for (const root of [document.documentElement, document.body]) {
+        if (!root) continue;
+        root.removeAttribute('inert');
+        if (root.getAttribute('aria-hidden') === 'true') root.removeAttribute('aria-hidden');
+        if (root.style && (root.style.overflow === 'hidden' || root.style.overflowY === 'hidden' || root.style.position === 'fixed')) {
+          root.style.overflow = 'visible';
+          root.style.overflowY = 'auto';
+          if (root.style.position === 'fixed') root.style.position = 'static';
+        }
+      }
+      for (const rootId of ['__next', 'app', 'site-content', 'main', 'story']) {
+        const el = document.getElementById(rootId);
         if (!el) continue;
         el.removeAttribute('inert');
         if (el.getAttribute('aria-hidden') === 'true') el.removeAttribute('aria-hidden');
-        if (el.style) {
-          if (el.style.overflow === 'hidden' || el.style.position === 'fixed' || el.style.maxHeight) {
-            el.style.overflow = 'visible';
-            el.style.position = 'static';
-            el.style.maxHeight = 'none';
-            el.style.height = 'auto';
-          }
-          if (el.style.pointerEvents === 'none') el.style.pointerEvents = 'auto';
-        }
+        if (el.style && el.style.pointerEvents === 'none') el.style.pointerEvents = 'auto';
       }
     };
 
@@ -824,15 +816,50 @@
     };
 
     const extractAndSwapArticle = (html, targetEl, visibleLen) => {
-      if (!html || !targetEl || !targetEl.parentNode || !dompurify_loaded) return false;
+      if (!html || !targetEl || !dompurify_loaded) return false;
       const parser = new DOMParser();
       const doc = parser.parseFromString(DOMPurify.sanitize(html, dompurify_options), 'text/html');
-      const candidate = doc.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
-      if (!candidate || !candidate.textContent || candidate.textContent.trim().length <= visibleLen + 150) {
+      const candidate = doc.querySelector(NYT_ATHLETIC_ARTICLE_SEL) || doc.body;
+      if (!candidate) return false;
+
+      // Extract only clean prose blocks so unstyled archive CSS/SVGs never break live layout
+      const readerBox = document.createElement('div');
+      readerBox.id = 'bpc_reader_body';
+      readerBox.setAttribute('data-wblock-bpc-unlocked', '1');
+      readerBox.setAttribute(
+        'style',
+        'max-width: 680px; margin: 20px auto; padding: 16px 18px; background: #ffffff; color: #111827; font-family: Georgia, Cambria, "Times New Roman", serif; font-size: 18px; line-height: 1.72; border-top: 2px solid #e5e7eb;'
+      );
+
+      let totalChars = 0;
+      const seen = new Set();
+      for (const node of candidate.querySelectorAll('h2, h3, h4, p, blockquote, li')) {
+        if (node.closest('nav, header, footer, aside, form, [id*="paywall" i], [class*="paywall" i]')) continue;
+        const txt = (node.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length < 20 || NYT_REGI_RE.test(txt)) continue;
+        if (/^Advertisement$|^Continue reading|^Read more/i.test(txt)) continue;
+        if (seen.has(txt)) continue;
+        seen.add(txt);
+        const tag = node.tagName.toLowerCase();
+        const out = document.createElement(tag === 'li' ? 'p' : tag);
+        out.textContent = txt;
+        out.setAttribute(
+          'style',
+          tag.startsWith('h')
+            ? 'margin: 20px 0 10px; font-weight: 700; font-size: 22px; line-height: 1.3; color: #111827;'
+            : 'margin: 0 0 16px; color: #1f2937;'
+        );
+        readerBox.appendChild(out);
+        totalChars += txt.length;
+      }
+
+      if (totalChars <= visibleLen + 150 || document.getElementById('bpc_reader_body')) {
         return false;
       }
+
       targetEl.setAttribute('data-wblock-bpc-unlocked', '1');
-      targetEl.parentNode.replaceChild(candidate, targetEl);
+      const bodySlot = targetEl.querySelector('section[name="articleBody"], #article-container-grid') || targetEl;
+      bodySlot.appendChild(readerBox);
       if (func_post) func_post();
       return true;
     };
@@ -920,7 +947,7 @@
           for (const m of mutations) {
             if (m.type === 'attributes') {
               const t = m.target;
-              if (t instanceof Element && (t.matches('[aria-hidden="true"], [inert]') || (!t.querySelector('article, main, header, nav') && m.attributeName === 'style'))) {
+              if (t instanceof Element && (t.getAttribute('aria-hidden') === 'true' || t.hasAttribute('inert'))) {
                 needsClean = true;
                 break;
               }
@@ -954,7 +981,7 @@
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ['style', 'class', 'hidden', 'aria-hidden', 'inert']
+          attributeFilter: ['aria-hidden', 'inert']
         });
         window.__wblockNytObserver = obs;
         window.setTimeout(() => handleNytAthletic(), 1500);
