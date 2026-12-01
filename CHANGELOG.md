@@ -13,6 +13,7 @@ All notable changes to **DueBlocker** are documented in this file.
   - **Facebook Ad Creative & Performance Fix:** Updated `facebook-suite.js` with `countPostsInside()` canonical marker counting, ad-only `/t45.1600-4/` creative & `[data-ad-rendering-role="cta-"]` external CTA detection (avoiding false positives on organic timestamps/feeds), and 0-reflow header scanning for fast News Feed loading.
   - **Performance & YouTube Load Fix:** Ignored `stats`-only `storage.onChanged` updates across `background.js`, `youtube-suite.js`, `facebook-suite.js`, and `site-cleaner.js` (preventing 787 DNR rulesets and DOM scanners from recompiling/re-running on every stat increment), added `frameworkUpdates` / `entityBatchUpdate` / `engagementPanels` to `SKIP_SUBTREES` in `youtube-adblock-main.js` (depth cap 14), and removed `offsetParent` reflow checks from RYD.
   - **Popup Control & Stats:** Added **Web & Search Ad Blocker** toggle under *Web & Privacy* and updated footer stats to include `Web` blocked count.
+- **Mozilla Signed Package:** Officially signed `v1.3.0` Firefox XPI ready for 1-click installation at `packages/dueblocker-signed.xpi`.
 
 ---
 
