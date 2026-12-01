@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.4] — 2026-12-02
+
+### Fixed
+- **The Athletic / NYTimes Registration Modal & Dimmed Backdrop Removal (`src/scripts/bpc-paywall.js`):**
+  - Added `removeNytModalByTextAndBackdrop()` inside `cleanNytAthleticOverlays()` to detect and remove the `"Log in or create a free account / Unlock this article instantly with a free registration"` bottom-sheet dialog, auth iframes (`myaccount.nytimes.com`), and orphaned full-viewport dimmed fixed backdrops while safely preserving `<article>`, `<main>`, `<header>`, and `<nav>`.
+  - Cleared `inert`, `aria-hidden`, `pointer-events: none`, and overflow locks across `#__next`, `#app`, `#site-content`, and `main`.
+  - Kept the NYTimes/Athletic `MutationObserver` active across scroll-triggered late modals (batched via `requestAnimationFrame`) and updated truncated-body recovery threshold.
+
 ## [1.3.3] — 2026-12-02
 
 ### Changed
