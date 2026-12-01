@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.9] — 2026-12-02
+
+### Security & Safety
+- **Hardened E-Commerce, Shopping Cart, Form & Payment Gateway Exclusions (`src/scripts/bpc-paywall.js`, `src/scripts/site-cleaner.js`):**
+  - Expanded `BPC_EXCLUDED_HOSTS` and `UNIVERSAL_AUTH_PATH_RE` / `isAuthPath()` to protect Shopify `/checkouts/...`, `/cart`, `/basket`, `/onepagecheckout`, `pay.*` subdomains, `sslcommerz.com`, `aamarpay.com`, `razorpay.com`, `payoneer.com`, and `wise.com` alongside `paypal.com`, `stripe.com`, `bkash.com`, `nagad.com`, `amazon.*`, and strict login/billing paths.
+  - Added `form, input` guards to `UNIVERSAL_WEB_AD_CSS` `[data-ad-size]`, `[data-ad-tar]`, and `[class*="ads-container"]` rules so no login, payment, or checkout form container can ever be hidden.
+
 ## [1.4.8] — 2026-12-02
 
 ### Fixed

@@ -93,7 +93,7 @@
 
   const SKIP_PAYWALL_HOSTS = ['youtube.com', 'youtu.be', 'google.com', 'github.com', 'gitlab.com', 'gmail.com', 'accounts.google.com'];
   const isAuthPath = () =>
-    /^\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|subscribe|pricing|payment|billing)(?:\/|$)/i.test(location.pathname) ||
+    /^\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|subscribe|pricing|payment|billing|cart|basket|checkouts|onepagecheckout)(?:\/|$)/i.test(location.pathname) ||
     /^\/checkout(?:\/(?:cart|bag|payment|shipping|review|confirm))?\/?$/i.test(location.pathname);
   const isYouTubeHost = isHostInList(host, ['youtube.com', 'youtu.be']);
   const isFacebookHost = isHostInList(host, ['facebook.com', 'fb.com']);
@@ -229,9 +229,9 @@
     [data-is-adhesion-ad]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     [data-google-container-id]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     [id^="pmc-adm-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
-    [data-ad-size]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol)),
-    [data-ad-tar]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol)),
-    [class*="ads-container"]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol)),
+    [data-ad-size]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, form, input)),
+    [data-ad-tar]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, form, input)),
+    [class*="ads-container"]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, form, input)),
     [id^="ad-hybrid-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     [id^="ad-halfpage-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     [id^="ad-leaderboard-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),

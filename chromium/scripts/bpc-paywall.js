@@ -12,13 +12,14 @@
     'google.com', 'youtube.com', 'youtu.be', 'facebook.com', 'fb.com',
     'twitter.com', 'x.com', 'instagram.com', 'reddit.com', 'wikipedia.org',
     'github.com', 'gitlab.com', 'live.com', 'microsoft.com', 'apple.com',
-    'paypal.com', 'stripe.com', 'bkash.com', 'nagad.com', 'cloudflare.com'
+    'paypal.com', 'stripe.com', 'bkash.com', 'nagad.com', 'sslcommerz.com',
+    'aamarpay.com', 'razorpay.com', 'payoneer.com', 'wise.com', 'cloudflare.com'
   ];
   if (
     isHostInList(host, BPC_EXCLUDED_HOSTS) ||
     /(^|\.)google\./i.test(host) ||
     /(^|\.)amazon\./i.test(host) ||
-    /^(accounts|auth|login|sso|mail|bank|checkout)\./i.test(host)
+    /^(accounts|auth|login|sso|mail|bank|checkout|pay)\./i.test(host)
   ) {
     return;
   }
@@ -1472,7 +1473,7 @@
       leaky_paywall_unhide();
     };
 
-    const UNIVERSAL_AUTH_PATH_RE = /^(?:\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|subscribe|pricing|payment|billing|myaccount)(?:\/|$)|\/checkout(?:\/(?:cart|bag|payment|shipping|review|confirm))?\/?$)/i;
+    const UNIVERSAL_AUTH_PATH_RE = /^(?:\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|subscribe|pricing|payment|billing|myaccount|cart|basket|checkouts|onepagecheckout)(?:\/|$)|\/checkout(?:\/(?:cart|bag|payment|shipping|review|confirm))?\/?$)/i;
     const UNIVERSAL_VENDOR_WALL_SEL = [
       '.tp-modal', '.tp-backdrop', '.tp-iframe-wrapper', '.piano-paywall',
       '[class*="piano-offer" i]', '[id^="piano_"]', '[id^="tinypass"]',
