@@ -1,0 +1,475 @@
+(function () {
+  'use strict';
+
+  if (typeof importScripts === 'function' && !globalThis.WBlockConfig) {
+    importScripts('shared/config.js');
+  }
+
+  const {
+    api,
+    STORAGE_KEY,
+    GLOBAL_TRACKING_PARAMS,
+    YOUTUBE_TRACKING_PARAMS,
+    getSettings,
+    saveSettings,
+    mergeSettings
+  } = globalThis.WBlockConfig;
+
+  const DNR_RULE_IDS = {
+    GPC: 1001,
+    GLOBAL_TRACKING: 2001,
+    YOUTUBE_TRACKING: 2002,
+    SPOTIFY_TRACKING: 2003,
+    YT_AD_DOUBLECLICK: 3001,
+    YT_AD_SYNDICATION: 3002,
+    YT_AD_PAGEAD: 3003,
+    YT_AD_STATS: 3004,
+    YT_AD_PTRACKING: 3005,
+    YT_AD_MIDROLL: 3006,
+    YT_AD_BREAK: 3007
+  };
+  const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
+
+  const SCRIPT_IDS = {
+    GPC: 'wblock-gpc-main',
+    NO_AUTOPLAY: 'wblock-no-autoplay-gate-main'
+  };
+
+  const ZAP_MENU_ID = 'wblock-zap-element';
+
+  // Bounded TTL caches for SponsorBlock & DeArrow k-anonymity prefix queries
+  const sbCache = new Map();
+  const daCache = new Map();
+  const CACHE_MAX = 250;
+  const SB_TTL_MS = 10 * 60 * 1000;
+  const DA_TTL_MS = 15 * 60 * 1000;
+
+  const setBoundedCache = (map, key, value, ttlMs) => {
+    if (map.size >= CACHE_MAX) {
+      map.delete(map.keys().next().value);
+    }
+    map.set(key, { value, expiresAt: Date.now() + ttlMs });
+  };
+
+  const getBoundedCache = (map, key) => {
+    const entry = map.get(key);
+    if (!entry) return undefined;
+    if (Date.now() > entry.expiresAt) {
+      map.delete(key);
+      return undefined;
+    }
+    return entry.value;
+  };
+
+  const sha256Hex = async (text) => {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  };
+
+  const fetchSponsorBlockSegments = async (videoId, categories) => {
+    if (!videoId || typeof videoId !== 'string') return [];
+    const validCategories = Array.isArray(categories) && categories.length > 0
+      ? categories
+      : ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro'];
+
+    const hash = await sha256Hex(videoId);
+    const prefix = hash.slice(0, 4);
+    const catKey = [...validCategories].sort().join(',');
+    const cacheKey = `${prefix}:${catKey}`;
+
+    let bucket = getBoundedCache(sbCache, cacheKey);
+    if (bucket === undefined) {
+      const url = `https://sponsor.ajay.app/api/skipSegments/${prefix}?categories=${encodeURIComponent(JSON.stringify(validCategories))}`;
+      try {
+        const res = await fetch(url, { method: 'GET' });
+        if (res.status === 404) {
+          bucket = [];
+        } else if (res.ok) {
+          const json = await res.json();
+          bucket = Array.isArray(json) ? json : [];
+        } else {
+          return [];
+        }
+        setBoundedCache(sbCache, cacheKey, bucket, SB_TTL_MS);
+      } catch (_) {
+        return [];
+      }
+    }
+
+    const match = bucket.find((item) => item && item.videoID === videoId);
+    return match && Array.isArray(match.segments) ? match.segments : [];
+  };
+
+  const fetchDeArrowBatch = async (videoIds) => {
+    if (!Array.isArray(videoIds) || videoIds.length === 0) return {};
+    const uniqueIds = [...new Set(videoIds.filter((id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{6,20}$/.test(id)))];
+    if (uniqueIds.length === 0) return {};
+
+    // Group video IDs by 4-char SHA-256 prefix
+    const prefixMap = new Map();
+    await Promise.all(uniqueIds.map(async (id) => {
+      const prefix = (await sha256Hex(id)).slice(0, 4);
+      if (!prefixMap.has(prefix)) prefixMap.set(prefix, []);
+      prefixMap.get(prefix).push(id);
+    }));
+
+    const result = {};
+    await Promise.all(Array.from(prefixMap.entries()).map(async ([prefix, ids]) => {
+      let bucket = getBoundedCache(daCache, prefix);
+      if (bucket === undefined) {
+        try {
+          const res = await fetch(`https://sponsor.ajay.app/api/branding/${prefix}`, { method: 'GET' });
+          if (res.status === 404) {
+            bucket = {};
+          } else if (res.ok) {
+            const json = await res.json();
+            bucket = json && typeof json === 'object' ? json : {};
+          } else {
+            bucket = null;
+          }
+          if (bucket !== null) {
+            setBoundedCache(daCache, prefix, bucket, DA_TTL_MS);
+          }
+        } catch (_) {
+          bucket = null;
+        }
+      }
+      if (bucket) {
+        for (const id of ids) {
+          if (bucket[id]) result[id] = bucket[id];
+        }
+      }
+    }));
+
+    return result;
+  };
+
+  // Debounced stats accumulator
+  let pendingStats = {};
+  let statsTimer = null;
+  const queueStatIncrement = (key, delta = 1) => {
+    if (!key || typeof delta !== 'number' || delta <= 0) return;
+    pendingStats[key] = (pendingStats[key] || 0) + delta;
+    if (statsTimer !== null) return;
+    statsTimer = setTimeout(async () => {
+      statsTimer = null;
+      const snapshot = pendingStats;
+      pendingStats = {};
+      try {
+        const settings = await getSettings();
+        for (const [k, v] of Object.entries(snapshot)) {
+          settings.stats[k] = (Number(settings.stats[k]) || 0) + v;
+        }
+        await saveSettings(settings);
+      } catch (_) {}
+    }, 1200);
+  };
+
+  let syncQueue = Promise.resolve();
+  const syncBrowserRules = () => {
+    syncQueue = syncQueue.then(async () => {
+      const settings = await getSettings();
+      const excluded = (settings.disabledSites || [])
+        .map((s) => String(s || '').trim().toLowerCase().replace(/^www\./, ''))
+        .filter(Boolean);
+
+      // 1. Declarative Net Request rules (Tracking Cleaner + GPC)
+      const dnr = api.declarativeNetRequest;
+      if (dnr && typeof dnr.updateDynamicRules === 'function') {
+        const addRules = [];
+        if (settings.enabled && settings.features.gpc) {
+          const condition = {
+            resourceTypes: [
+              'main_frame', 'sub_frame', 'stylesheet', 'script',
+              'image', 'font', 'xmlhttprequest', 'ping', 'media',
+              'websocket', 'other'
+            ]
+          };
+          if (excluded.length > 0) {
+            condition.excludedInitiatorDomains = excluded;
+            condition.excludedRequestDomains = excluded;
+          }
+          addRules.push({
+            id: DNR_RULE_IDS.GPC,
+            priority: 2,
+            action: {
+              type: 'modifyHeaders',
+              requestHeaders: [{ header: 'Sec-GPC', operation: 'set', value: '1' }]
+            },
+            condition
+          });
+        }
+
+        if (settings.enabled && settings.features.trackingCleaner) {
+          const baseCond = {
+            resourceTypes: ['main_frame', 'sub_frame']
+          };
+          if (excluded.length > 0) {
+            baseCond.excludedRequestDomains = excluded;
+          }
+          addRules.push({
+            id: DNR_RULE_IDS.GLOBAL_TRACKING,
+            priority: 1,
+            action: {
+              type: 'redirect',
+              redirect: {
+                transform: {
+                  queryTransform: {
+                    removeParams: GLOBAL_TRACKING_PARAMS
+                  }
+                }
+              }
+            },
+            condition: baseCond
+          });
+          if (!excluded.includes('youtube.com') && !excluded.includes('youtu.be')) {
+            addRules.push({
+              id: DNR_RULE_IDS.YOUTUBE_TRACKING,
+              priority: 1,
+              action: {
+                type: 'redirect',
+                redirect: {
+                  transform: {
+                    queryTransform: {
+                      removeParams: YOUTUBE_TRACKING_PARAMS
+                    }
+                  }
+                }
+              },
+              condition: {
+                requestDomains: ['youtube.com', 'youtu.be'],
+                resourceTypes: ['main_frame', 'sub_frame']
+              }
+            });
+          }
+          if (!excluded.includes('open.spotify.com') && !excluded.includes('spotify.com')) {
+            addRules.push({
+              id: DNR_RULE_IDS.SPOTIFY_TRACKING,
+              priority: 1,
+              action: {
+                type: 'redirect',
+                redirect: {
+                  transform: {
+                    queryTransform: {
+                      removeParams: ['si']
+                    }
+                  }
+                }
+              },
+              condition: {
+                requestDomains: ['open.spotify.com'],
+                resourceTypes: ['main_frame', 'sub_frame']
+              }
+            });
+          }
+        }
+
+        // Note: YouTube ad/beacon endpoints are handled cleanly in MAIN world
+        // (youtube-adblock-main.js) without DNR network errors, preventing
+        // YouTube's "Experiencing interruptions?" playback delay.
+
+        try {
+          await dnr.updateDynamicRules({
+            removeRuleIds: ALL_DNR_RULE_IDS,
+            addRules
+          });
+        } catch (err) {
+          // Fallback: if any rule shape isn't supported by an older runtime, clear ours and retry individually
+          try {
+            await dnr.updateDynamicRules({ removeRuleIds: ALL_DNR_RULE_IDS });
+            for (const rule of addRules) {
+              await dnr.updateDynamicRules({ addRules: [rule] }).catch(() => {});
+            }
+          } catch (_) {}
+        }
+      }
+
+      // 2. MAIN-world script registration (GPC + No-Autoplay Gate)
+      if (api.scripting && typeof api.scripting.registerContentScripts === 'function') {
+        const wantGpc = Boolean(settings.enabled && settings.features.gpc);
+        const wantNoAutoplay = Boolean(settings.enabled && settings.features.noAutoplay);
+
+        try {
+          const registered = await api.scripting.getRegisteredContentScripts({
+            ids: [SCRIPT_IDS.GPC, SCRIPT_IDS.NO_AUTOPLAY, 'wblock-yt-adblock-main']
+          });
+          const hasGpc = registered.some((s) => s.id === SCRIPT_IDS.GPC);
+          const hasNoAutoplay = registered.some((s) => s.id === SCRIPT_IDS.NO_AUTOPLAY);
+          const hasLegacyYt = registered.some((s) => s.id === 'wblock-yt-adblock-main');
+
+          const toRemove = [];
+          if (hasGpc && !wantGpc) toRemove.push(SCRIPT_IDS.GPC);
+          if (hasNoAutoplay && !wantNoAutoplay) toRemove.push(SCRIPT_IDS.NO_AUTOPLAY);
+          if (hasLegacyYt) toRemove.push('wblock-yt-adblock-main');
+          if (toRemove.length > 0) {
+            await api.scripting.unregisterContentScripts({ ids: toRemove }).catch(() => {});
+          }
+
+          const toAdd = [];
+          if (wantGpc && !hasGpc) {
+            toAdd.push({
+              id: SCRIPT_IDS.GPC,
+              js: ['scripts/gpc.js'],
+              matches: ['<all_urls>'],
+              allFrames: true,
+              runAt: 'document_start',
+              world: 'MAIN'
+            });
+          }
+          if (wantNoAutoplay && !hasNoAutoplay) {
+            toAdd.push({
+              id: SCRIPT_IDS.NO_AUTOPLAY,
+              js: ['scripts/no-autoplay-gate.js'],
+              matches: ['<all_urls>'],
+              allFrames: true,
+              runAt: 'document_start',
+              world: 'MAIN'
+            });
+          }
+          if (toAdd.length > 0) {
+            await api.scripting.registerContentScripts(toAdd).catch(() => {});
+          }
+        } catch (_) {}
+      }
+    }).catch(() => {});
+    return syncQueue;
+  };
+
+  const setupContextMenu = () => {
+    const menus = api.contextMenus || api.menus;
+    if (!menus) return;
+    try {
+      Promise.resolve(menus.removeAll())
+        .then(() => menus.create({
+          id: ZAP_MENU_ID,
+          title: 'Zap Element (wBlock Suite)',
+          contexts: ['page', 'selection', 'link', 'image', 'video', 'audio', 'frame'],
+          documentUrlPatterns: ['http://*/*', 'https://*/*']
+        }))
+        .catch(() => {});
+    } catch (_) {}
+  };
+
+  const menus = api.contextMenus || api.menus;
+  if (menus && menus.onClicked) {
+    menus.onClicked.addListener((info, tab) => {
+      if (info.menuItemId !== ZAP_MENU_ID || !tab || typeof tab.id !== 'number') return;
+      const frameId = typeof info.frameId === 'number' ? info.frameId : 0;
+      api.tabs.sendMessage(tab.id, { type: 'wblock:zapper:activate' }, { frameId }).catch(() => {});
+    });
+  }
+
+  const injectNoAutoplayGate = async (tabId, frameId, token) => {
+    if (typeof tabId !== 'number' || !api.scripting || typeof token !== 'string') {
+      return { ok: false };
+    }
+    const target = { tabId, frameIds: [typeof frameId === 'number' ? frameId : 0] };
+    try {
+      const res = await api.scripting.executeScript({
+        target,
+        world: 'MAIN',
+        injectImmediately: true,
+        func: (t) => {
+          if (typeof globalThis.__wblockNoAutoplayGate === 'function') {
+            globalThis.__wblockNoAutoplayGate(t);
+            return true;
+          }
+          return false;
+        },
+        args: [token]
+      });
+      if (res && res[0] && res[0].result === true) {
+        return { ok: true };
+      }
+      await api.scripting.executeScript({
+        target,
+        world: 'MAIN',
+        injectImmediately: true,
+        files: ['scripts/no-autoplay-gate.js']
+      });
+      await api.scripting.executeScript({
+        target,
+        world: 'MAIN',
+        injectImmediately: true,
+        func: (t) => {
+          if (typeof globalThis.__wblockNoAutoplayGate === 'function') {
+            globalThis.__wblockNoAutoplayGate(t);
+          }
+        },
+        args: [token]
+      });
+      return { ok: true };
+    } catch (_) {
+      return { ok: false };
+    }
+  };
+
+  if (api.runtime.onInstalled) {
+    api.runtime.onInstalled.addListener(async () => {
+      const existing = await api.storage.local.get(STORAGE_KEY).catch(() => ({}));
+      if (!existing || !existing[STORAGE_KEY]) {
+        await saveSettings(mergeSettings(null));
+      }
+      setupContextMenu();
+      syncBrowserRules();
+    });
+  }
+
+  if (api.runtime.onStartup) {
+    api.runtime.onStartup.addListener(() => {
+      setupContextMenu();
+      syncBrowserRules();
+    });
+  }
+
+  if (api.storage && api.storage.onChanged) {
+    api.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === 'local' && changes[STORAGE_KEY]) {
+        syncBrowserRules();
+      }
+    });
+  }
+
+  const handleMessage = async (request, sender) => {
+    if (!request || typeof request !== 'object') return { ok: false };
+
+    switch (request.action) {
+      case 'wblock:noAutoplay:injectGate': {
+        const tabId = sender && sender.tab ? sender.tab.id : undefined;
+        const frameId = sender && typeof sender.frameId === 'number' ? sender.frameId : 0;
+        return injectNoAutoplayGate(tabId, frameId, request.token);
+      }
+      case 'wblock:sponsorblock:get': {
+        const segments = await fetchSponsorBlockSegments(request.videoId, request.categories);
+        return { ok: true, segments };
+      }
+      case 'wblock:dearrow:getBatch': {
+        const branding = await fetchDeArrowBatch(request.videoIds);
+        return { ok: true, branding };
+      }
+      case 'wblock:stat': {
+        queueStatIncrement(request.key, request.delta || 1);
+        return { ok: true };
+      }
+      case 'wblock:syncRules': {
+        await syncBrowserRules();
+        return { ok: true };
+      }
+      default:
+        return { ok: false };
+    }
+  };
+
+  api.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    Promise.resolve()
+      .then(() => handleMessage(request, sender))
+      .then(sendResponse, (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) }));
+    return true;
+  });
+
+  // Initial sync on worker/script start
+  setupContextMenu();
+  syncBrowserRules();
+})();

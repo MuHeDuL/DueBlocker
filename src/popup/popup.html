@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>wBlock Suite</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="wBlock" class="logo" />
+        <div>
+          <h1>wBlock Suite</h1>
+          <span class="subtitle">Standalone Privacy &amp; YouTube</span>
+        </div>
+      </div>
+      <label class="switch master-switch" title="Enable / Pause wBlock Suite">
+        <input type="checkbox" id="masterToggle" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="site-bar" id="siteBar">
+      <div class="site-info">
+        <span class="site-label">Current site</span>
+        <strong class="site-host" id="siteHost">—</strong>
+      </div>
+      <div class="site-actions">
+        <button id="toggleSiteBtn" class="btn btn-sm btn-outline">Pause Site</button>
+        <button id="toggleAutoplaySiteBtn" class="btn btn-sm btn-outline" title="Allow media autoplay on this site">Allow Play</button>
+      </div>
+    </section>
+
+    <section class="tools-row">
+      <button id="zapBtn" class="btn btn-primary">Zap Element</button>
+      <button id="clearZapBtn" class="btn btn-outline" hidden>Clear Zapped (<span id="zapCount">0</span>)</button>
+    </section>
+
+    <main class="sections" id="togglesContainer">
+      <div class="group-title">YouTube Suite</div>
+      <label class="row">
+        <span>YouTube Ad Blocker</span>
+        <span class="switch"><input type="checkbox" data-feature="youtubeAdBlocker" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Shorts Blocker</span>
+        <span class="switch"><input type="checkbox" data-feature="shortsBlocker" /><span class="slider"></span></span>
+      </label>
+      <label class="row sub-row">
+        <span>Redirect /shorts/ to Watch</span>
+        <span class="switch"><input type="checkbox" data-feature="redirectShorts" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Tube Cleaner (Promos &amp; Clutter)</span>
+        <span class="switch"><input type="checkbox" data-feature="tubeCleaner" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Player Cleaner (Cards &amp; Endscreen)</span>
+        <span class="switch"><input type="checkbox" data-feature="playerCleaner" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>SponsorBlock (Auto-Skip)</span>
+        <span class="switch"><input type="checkbox" data-feature="sponsorBlock" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>DeArrow (Clean Titles &amp; Thumbs)</span>
+        <span class="switch"><input type="checkbox" data-feature="deArrow" /><span class="slider"></span></span>
+      </label>
+
+      <div class="group-title">Web &amp; Privacy</div>
+      <label class="row">
+        <span>No-Autoplay Gate</span>
+        <span class="switch"><input type="checkbox" data-feature="noAutoplay" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Paywall &amp; Nag Cleaner</span>
+        <span class="switch"><input type="checkbox" data-feature="paywallCleaner" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Tracking URL Cleaner</span>
+        <span class="switch"><input type="checkbox" data-feature="trackingCleaner" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Global Privacy Control (GPC)</span>
+        <span class="switch"><input type="checkbox" data-feature="gpc" /><span class="slider"></span></span>
+      </label>
+    </main>
+
+    <footer class="footer">
+      <div class="stats" id="statsLine">Shorts: 0 · Sponsors: 0 · Trackers: 0</div>
+      <button id="openOptionsBtn" class="link-btn">Advanced</button>
+    </footer>
+  </div>
+
+  <script src="../shared/config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

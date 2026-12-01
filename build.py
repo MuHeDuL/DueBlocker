@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+import json
+import shutil
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SRC = ROOT / "src"
+FIREFOX_DIR = ROOT / "firefox"
+CHROMIUM_DIR = ROOT / "chromium"
+PACKAGES_DIR = ROOT / "packages"
+
+
+def copy_src_tree(target_dir: Path) -> None:
+    if target_dir.exists():
+        shutil.rmtree(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for item in SRC.iterdir():
+        if item.name == "manifest.base.json":
+            continue
+        dest = target_dir / item.name
+        if item.is_dir():
+            shutil.copytree(item, dest)
+        else:
+            shutil.copy2(item, dest)
+
+
+def zip_directory(source_dir: Path, archive_path: Path) -> None:
+    if archive_path.exists():
+        archive_path.unlink()
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for file_path in sorted(source_dir.rglob("*")):
+            if file_path.is_file():
+                rel = file_path.relative_to(source_dir).as_posix()
+                zf.write(file_path, rel)
+
+
+def build() -> None:
+    PACKAGES_DIR.mkdir(parents=True, exist_ok=True)
+    base_manifest = json.loads((SRC / "manifest.base.json").read_text(encoding="utf-8"))
+
+    # 1. Firefox / Gecko build (firefox/ + packages/wblock-suite.xpi)
+    copy_src_tree(FIREFOX_DIR)
+    ff_manifest = dict(base_manifest)
+    ff_manifest["background"] = {
+        "scripts": ["shared/config.js", "background.js"]
+    }
+    ff_manifest["browser_specific_settings"] = {
+        "gecko": {
+            "id": "wblock-suite@local",
+            "strict_min_version": "128.0"
+        }
+    }
+    (FIREFOX_DIR / "manifest.json").write_text(
+        json.dumps(ff_manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    xpi_path = PACKAGES_DIR / "wblock-suite.xpi"
+    zip_directory(FIREFOX_DIR, xpi_path)
+
+    # 2. Chromium build (chromium/ + packages/wblock-suite-chromium.zip)
+    copy_src_tree(CHROMIUM_DIR)
+    cr_manifest = dict(base_manifest)
+    cr_manifest["background"] = {
+        "service_worker": "background.js"
+    }
+    (CHROMIUM_DIR / "manifest.json").write_text(
+        json.dumps(cr_manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    cr_zip_path = PACKAGES_DIR / "wblock-suite-chromium.zip"
+    zip_directory(CHROMIUM_DIR, cr_zip_path)
+
+    # Clean legacy dist/ folder if present
+    legacy_dist = ROOT / "dist"
+    if legacy_dist.exists():
+        shutil.rmtree(legacy_dist)
+
+    print(f"Built Firefox unpacked:  {FIREFOX_DIR}")
+    print(f"Built Firefox XPI:       {xpi_path}")
+    print(f"Built Chromium unpacked: {CHROMIUM_DIR}")
+    print(f"Built Chromium ZIP:      {cr_zip_path}")
+
+
+if __name__ == "__main__":
+    build()

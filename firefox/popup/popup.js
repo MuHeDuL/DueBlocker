@@ -1,0 +1,128 @@
+(function () {
+  'use strict';
+
+  const { api, getSettings, saveSettings, normalizeHost, isHostInList } = globalThis.WBlockConfig;
+
+  const masterToggle = document.getElementById('masterToggle');
+  const togglesContainer = document.getElementById('togglesContainer');
+  const siteHostEl = document.getElementById('siteHost');
+  const toggleSiteBtn = document.getElementById('toggleSiteBtn');
+  const toggleAutoplaySiteBtn = document.getElementById('toggleAutoplaySiteBtn');
+  const zapBtn = document.getElementById('zapBtn');
+  const clearZapBtn = document.getElementById('clearZapBtn');
+  const zapCountEl = document.getElementById('zapCount');
+  const statsLineEl = document.getElementById('statsLine');
+  const openOptionsBtn = document.getElementById('openOptionsBtn');
+
+  let activeTab = null;
+  let activeHost = '';
+  let settings = null;
+
+  const render = () => {
+    if (!settings) return;
+
+    masterToggle.checked = Boolean(settings.enabled);
+    const sitePaused = activeHost && isHostInList(activeHost, settings.disabledSites);
+    togglesContainer.classList.toggle('disabled', !settings.enabled || sitePaused);
+
+    for (const input of togglesContainer.querySelectorAll('input[data-feature]')) {
+      const key = input.dataset.feature;
+      input.checked = Boolean(settings.features[key]);
+    }
+
+    if (activeHost) {
+      siteHostEl.textContent = activeHost;
+      toggleSiteBtn.disabled = false;
+      toggleSiteBtn.textContent = sitePaused ? 'Resume Site' : 'Pause Site';
+      toggleSiteBtn.classList.toggle('active', sitePaused);
+
+      const autoplayAllowed = isHostInList(activeHost, settings.noAutoplayAllowedSites);
+      toggleAutoplaySiteBtn.disabled = false;
+      toggleAutoplaySiteBtn.textContent = autoplayAllowed ? 'Block Play' : 'Allow Play';
+      toggleAutoplaySiteBtn.classList.toggle('active', autoplayAllowed);
+
+      const zapList = Array.isArray(settings.zapperRules[activeHost]) ? settings.zapperRules[activeHost] : [];
+      if (zapList.length > 0) {
+        clearZapBtn.hidden = false;
+        zapCountEl.textContent = String(zapList.length);
+      } else {
+        clearZapBtn.hidden = true;
+      }
+    } else {
+      siteHostEl.textContent = 'System / Internal Page';
+      toggleSiteBtn.disabled = true;
+      toggleAutoplaySiteBtn.disabled = true;
+      zapBtn.disabled = true;
+      clearZapBtn.hidden = true;
+    }
+
+    const s = settings.stats || {};
+    statsLineEl.textContent = `Ads: ${s.adsBlocked || 0} · Shorts: ${s.shortsHidden || 0} · Sponsors: ${s.sponsorsSkipped || 0}`;
+  };
+
+  const toggleDomainInList = (list, domain) => {
+    const clean = normalizeHost(domain);
+    const next = list.filter((item) => normalizeHost(item) !== clean);
+    if (next.length === list.length) {
+      next.push(clean);
+    }
+    return next;
+  };
+
+  const init = async () => {
+    settings = await getSettings();
+    const tabs = await api.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+    activeTab = tabs && tabs[0] ? tabs[0] : null;
+    if (activeTab && activeTab.url && /^https?:/i.test(activeTab.url)) {
+      activeHost = normalizeHost(activeTab.url);
+    }
+    render();
+  };
+
+  masterToggle.addEventListener('change', async () => {
+    settings.enabled = masterToggle.checked;
+    settings = await saveSettings(settings);
+    render();
+  });
+
+  togglesContainer.addEventListener('change', async (e) => {
+    const input = e.target;
+    if (!input || !input.dataset || !input.dataset.feature) return;
+    settings.features[input.dataset.feature] = input.checked;
+    settings = await saveSettings(settings);
+    render();
+  });
+
+  toggleSiteBtn.addEventListener('click', async () => {
+    if (!activeHost) return;
+    settings.disabledSites = toggleDomainInList(settings.disabledSites, activeHost);
+    settings = await saveSettings(settings);
+    render();
+  });
+
+  toggleAutoplaySiteBtn.addEventListener('click', async () => {
+    if (!activeHost) return;
+    settings.noAutoplayAllowedSites = toggleDomainInList(settings.noAutoplayAllowedSites, activeHost);
+    settings = await saveSettings(settings);
+    render();
+  });
+
+  zapBtn.addEventListener('click', async () => {
+    if (!activeTab || typeof activeTab.id !== 'number') return;
+    await api.tabs.sendMessage(activeTab.id, { type: 'wblock:zapper:activate' }).catch(() => {});
+    window.close();
+  });
+
+  clearZapBtn.addEventListener('click', async () => {
+    if (!activeHost) return;
+    delete settings.zapperRules[activeHost];
+    settings = await saveSettings(settings);
+    render();
+  });
+
+  openOptionsBtn.addEventListener('click', () => {
+    api.runtime.openOptionsPage();
+  });
+
+  init();
+})();
