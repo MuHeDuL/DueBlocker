@@ -73,6 +73,7 @@
   const isDdgHost = isHostInList(host, ['duckduckgo.com']);
   const isYahooSearchHost = host === 'search.yahoo.com';
   const isNytOrAthleticHost = isHostInList(host, ['nytimes.com', 'theathletic.com']);
+  const isProthomAloHost = isHostInList(host, ['prothomalo.com']);
 
   const UNIVERSAL_WEB_AD_CSS = `
     ins.adsbygoogle,
@@ -83,11 +84,21 @@
     [id^="div-gpt-ad"],
     [id^="google_ads_iframe"],
     iframe[id^="google_ads_"],
+    iframe[name^="google_ads"],
+    iframe[title="3rd party ad content"],
+    iframe[title*="3rd party ad" i],
+    iframe[aria-label="Advertisement"],
+    iframe[src*="safeframe"],
     iframe[src*="doubleclick.net"],
     iframe[src*="googlesyndication.com"],
+    iframe[src*="googleadservices.com"],
     iframe[src*="amazon-adsystem.com"],
     iframe[src*="adnxs.com"],
     iframe[src*="criteo."],
+    iframe[src*="/adserver/"],
+    iframe[src*="pubmatic"],
+    iframe[src*="rubiconproject"],
+    iframe[src*="openx"],
     [id^="taboola-"],
     .trc_rbox_outer,
     .trc_related_container,
@@ -102,20 +113,43 @@
     [id^="vdo_ai_"],
     .vdo-container,
     .primis-ad,
+    [id^="primis_"],
     [data-ad-slot],
     [data-ad-client],
     [data-ad-unit],
     [data-adunit],
     [data-ad-region],
+    [data-ad-name],
+    [data-ad-id],
+    [data-ad-pod],
     [data-dfp],
     [data-gpt-ad],
     [data-google-query-id],
+    [data-lang="বিজ্ঞাপন"],
+    [data-lang="Advertisement"],
+    [data-lang="Sponsored"],
     [aria-label="Advertisement"],
     [aria-label="advertisement"],
     [aria-label="Sponsored"],
     [aria-label="Sponsored Content"],
+    [aria-label="Ads"],
+    #top-ad,
+    [id^="top-ad-"],
+    [id^="anchor-ad"],
+    [id^="bottom-ad"],
+    [id^="mid-ad"],
+    [id^="sidebar-ad"],
+    [id^="right-ad"],
+    [id^="left-ad"],
+    .adsBox,
+    .adBox,
     .adsbox,
     .adbox,
+    .ad-box,
+    .ad_box,
+    .adunitContainer,
+    .adUnitContainer,
+    .ad-unit-container,
     .ad-banner,
     .ad_banner,
     .banner-ad,
@@ -134,6 +168,7 @@
     .ad-container,
     .ad_container,
     .dfp-ad,
+    .dfp-ad-unit,
     [id^="dfp-ad-"],
     [class*="dfp-ad"],
     [class*="pmc-ad"],
@@ -159,6 +194,17 @@
       margin: 0 !important;
       padding: 0 !important;
       border: 0 !important;
+    }
+  `;
+
+  const PROTHOMALO_AD_CSS = `
+    .z0DEq:has(> iframe.row-widget[src*="/static-"]),
+    iframe.row-widget[src*="/static-"] {
+      display: none !important;
+      height: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
     }
   `;
 
@@ -254,6 +300,7 @@
     if (isGoogleSearchHost) css += '\n' + GOOGLE_SEARCH_AD_CSS;
     if (isBingHost || isDdgHost || isYahooSearchHost) css += '\n' + SEARCH_ENGINE_AD_CSS;
     if (isNytOrAthleticHost) css += '\n' + NYT_ATHLETIC_AD_CSS;
+    if (isProthomAloHost) css += '\n' + PROTHOMALO_AD_CSS;
     ensureStyleEl('wblock-web-ad-style', css);
   };
 
@@ -398,9 +445,9 @@
   const collapseEmptyAdAncestors = (node) => {
     let delta = 0;
     let cur = node.parentElement;
-    for (let depth = 0; depth < 3 && cur && cur !== document.body && cur !== document.documentElement; depth++) {
+    for (let depth = 0; depth < 6 && cur && cur !== document.body && cur !== document.documentElement; depth++) {
       if (cur.classList.contains('wblock-hidden-ad')) break;
-      if (cur.querySelector('article, main, nav, header, footer, h1, h2, form, input')) break;
+      if (cur.querySelector('article, main, nav, header, footer, h1, h2, h3, form, input')) break;
       const hasRealParagraph = Array.from(cur.querySelectorAll('p')).some(
         (p) => (p.textContent || '').trim().length > 40
       );
@@ -419,7 +466,7 @@
   const cleanUniversalAdWrappers = () => {
     let delta = 0;
     const adNodes = document.querySelectorAll(
-      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], .adsbox, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, .admz, [id^="dfp-ad-"], [class*="AdSlot"], [class*="AdUnit"]'
+      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
     );
     for (const node of adNodes) {
       if (node.closest('.wblock-hidden-ad') && !node.classList.contains('wblock-hidden-ad')) continue;
@@ -660,6 +707,7 @@
 
   // --- Initialization & Listeners ---
   const runAllCleaners = () => {
+    applyStyles();
     runPaywallCleanup();
     runWebAdCleanup();
   };
@@ -673,6 +721,7 @@
     } else {
       runAllCleaners();
     }
+    window.addEventListener('load', runAllCleaners, { once: true });
   };
 
   init();

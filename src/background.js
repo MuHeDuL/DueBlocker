@@ -320,11 +320,7 @@
             action: { type: 'allow' },
             condition: {
               initiatorDomains: excluded,
-              resourceTypes: [
-                'sub_frame', 'stylesheet', 'script', 'image', 'font',
-                'object', 'xmlhttprequest', 'ping', 'csp_report', 'media',
-                'websocket', 'other'
-              ]
+              excludedResourceTypes: ['main_frame']
             }
           });
           addRules.push({
