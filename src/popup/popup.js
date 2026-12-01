@@ -13,6 +13,12 @@
   const zapCountEl = document.getElementById('zapCount');
   const statsLineEl = document.getElementById('statsLine');
   const openOptionsBtn = document.getElementById('openOptionsBtn');
+  const extVersionEl = document.getElementById('extVersion');
+
+  if (extVersionEl && api.runtime && typeof api.runtime.getManifest === 'function') {
+    const ver = api.runtime.getManifest().version;
+    if (ver) extVersionEl.textContent = `v${ver}`;
+  }
 
   let activeTab = null;
   let activeHost = '';

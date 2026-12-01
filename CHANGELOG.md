@@ -2,6 +2,11 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.3] — 2026-12-02
+
+### Changed
+- **Popup Header Version Display (`src/popup/popup.html`, `src/popup/popup.js`):** Replaced the `"Standalone Privacy & YouTube"` subtitle under `DueBlocker` with the dynamic extension version (`v<manifest.version>`).
+
 ## [1.3.2] — 2026-12-02
 
 ### Fixed
