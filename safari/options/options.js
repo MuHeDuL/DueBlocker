@@ -470,11 +470,19 @@
   });
 
   testMalwareBtn.addEventListener('click', () => {
-    api.tabs.create({ url: 'https://malware.testing.dueblocker.local/#dueblocker-test-malware' }).catch(() => {});
+    if (!settings.enabled || !settings.features.malwareProtection) {
+      showStatus('Enable Protection & Malware Protection first to test live blocking.');
+      return;
+    }
+    api.runtime.sendMessage({ action: 'wblock:security:testWarning', category: 'malware' }).catch(() => {});
   });
 
   testScamBtn.addEventListener('click', () => {
-    api.tabs.create({ url: 'https://scam.testing.dueblocker.local/#dueblocker-test-scam' }).catch(() => {});
+    if (!settings.enabled || !settings.features.scamProtection) {
+      showStatus('Enable Protection & Scam Protection first to test live blocking.');
+      return;
+    }
+    api.runtime.sendMessage({ action: 'wblock:security:testWarning', category: 'scam' }).catch(() => {});
   });
 
   toggleDisabledBulkBtn.addEventListener('click', () => {

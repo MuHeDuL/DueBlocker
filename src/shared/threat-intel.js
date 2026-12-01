@@ -11,23 +11,24 @@
     }
   };
 
-  // Legitimate verified domains that must never trigger brand-impersonation heuristics
+  // Legitimate verified domains that must never trigger brand-impersonation or download heuristics
   const SAFE_BRAND_DOMAINS = [
     'google.com', 'youtube.com', 'youtu.be', 'gmail.com', 'googleusercontent.com',
     'facebook.com', 'fb.com', 'instagram.com', 'whatsapp.com', 'messenger.com',
     'microsoft.com', 'live.com', 'office.com', 'outlook.com', 'azure.com', 'bing.com',
     'apple.com', 'icloud.com', 'amazon.com', 'aws.amazon.com', 'paypal.com', 'stripe.com',
-    'netflix.com', 'github.com', 'gitlab.com', 'bitbucket.org', 'stackoverflow.com',
-    'cloudflare.com', 'binance.com', 'coinbase.com', 'kraken.com', 'metamask.io',
-    'trustwallet.com', 'wikipedia.org', 'mozilla.org', 'firefox.com', 'reddit.com',
-    'x.com', 'twitter.com', 'linkedin.com', 'discord.com', 'telegram.org', 't.me',
-    'wordpress.org', 'shopify.com', 'myshopify.com', 'bkash.com', 'nagad.com.bd',
+    'netflix.com', 'github.com', 'githubusercontent.com', 'gitlab.com', 'bitbucket.org',
+    'stackoverflow.com', 'cloudflare.com', 'binance.com', 'coinbase.com', 'kraken.com',
+    'metamask.io', 'trustwallet.com', 'wikipedia.org', 'mozilla.org', 'firefox.com',
+    'reddit.com', 'x.com', 'twitter.com', 'linkedin.com', 'discord.com', 'telegram.org',
+    't.me', 'wordpress.org', 'shopify.com', 'myshopify.com', 'bkash.com', 'nagad.com.bd',
     'dutchbanglabank.com', 'steam.com', 'steampowered.com', 'steamcommunity.com',
     'adobe.com', 'dropbox.com', 'zoom.us', 'yahoo.com', 'nytimes.com', 'variety.com',
-    'news.com.au', 'theaustralian.com.au', 'prothomalo.com'
+    'news.com.au', 'theaustralian.com.au', 'prothomalo.com', 'python.org', 'nodejs.org',
+    'videolan.org', 'obsproject.com', '7-zip.org', 'notepad-plus-plus.org', 'gimp.org'
   ];
 
-  // Curated offline Malware / Cryptojacking / Dropper / Malware-Test domains
+  // Curated offline Malware / Cryptojacking / Dropper / Scareware / Malware-Test domains
   const MALWARE_DOMAIN_REASONS = {
     'coinhive.com': 'Known browser cryptojacking miner (CoinHive)',
     'coin-hive.com': 'Known browser cryptojacking miner (CoinHive)',
@@ -47,15 +48,28 @@
     'papoto.com': 'Known browser cryptojacking miner',
     'webmine.cz': 'Known browser cryptojacking script host',
     'bmst.pw': 'Known browser cryptojacking host',
+    'deepminer.net': 'Known browser cryptojacking script host',
+    'coinblind.com': 'Known browser cryptojacking miner',
+    'monerise.com': 'Known browser cryptojacking host',
+    'hashforcash.us': 'Known browser cryptojacking script host',
+    'mineralt.io': 'Known browser cryptojacking miner',
+    'crypto-webminer.com': 'Known browser cryptojacking miner',
     'browser-update.org': 'Deceptive fake browser-update malware domain',
     'update-browser.net': 'Deceptive fake browser-update malware domain',
     'flash-player-update.com': 'Deceptive fake Flash update malware trap',
-    'mackeeper.com': 'Known unwanted software / scareware bundle',
+    'mackeeper.com': 'Known unwanted scareware / PUP distribution domain',
     'installmac.com': 'Known adware / PUP installer distribution domain',
     'downloadadmin.com': 'Known PUP / bundleware installer host',
+    'opencandy.com': 'Known adware / bundleware injection domain',
+    'installiq.com': 'Known PUP / bundleware downloader host',
+    'crossrider.com': 'Known browser adware / malware extension platform',
+    'superfish.com': 'Known MITM adware injection domain',
+    'wajam.com': 'Known browser hijacker / adware domain',
+    'reimageplus.com': 'Known scareware / fake PC repair PUP domain',
+    'restoro.com': 'Known scareware / fake PC repair PUP domain',
+    'systweak.com': 'Known scareware / unwanted optimizer distribution domain',
     'malware.wicar.org': 'Known malware exploit testing domain (WICAR)',
     'iptest.malwarebytes.com': 'Malwarebytes protection verification test host',
-    'testsafebrowsing.appspot.com': 'Browser malware & phishing safety test host',
     'malware.testing.dueblocker.local': 'DueBlocker Malware Warning simulation test'
   };
 
@@ -64,10 +78,18 @@
     'grabify.link': 'Known IP-grabber / phishing tracking link',
     'iplogger.org': 'Known IP-logger / suspicious redirect trap',
     'iplogger.com': 'Known IP-logger / suspicious redirect trap',
+    '2no.co': 'Known IP-logger / disguised tracking link',
     'yip.su': 'Known IP-logger / disguised tracking link',
     'ezstat.ru': 'Known IP-logger / suspicious redirect link',
     'ps3cfw.com': 'Known IP-logger / scam redirect domain',
     'blasze.tk': 'Known IP-logger / credential phishing domain',
+    'bmwforum.co': 'Known IP-logger disguised redirect domain',
+    'leancoding.co': 'Known IP-logger disguised redirect domain',
+    'spottyfly.com': 'Known IP-logger disguised redirect domain',
+    'stopify.co': 'Known IP-logger disguised redirect domain',
+    'nitro-drop.com': 'Fake Discord Nitro phishing scam domain',
+    'steamcommunity-login.com': 'Fake Steam credential phishing domain',
+    'free-robux-generator.com': 'Known Roblox scam & credential phishing domain',
     'micros0ft-support.com': 'Fake Microsoft tech support scam domain',
     'windows-defender-alert.com': 'Fake Windows Defender scareware scam domain',
     'apple-support-verify.com': 'Fake Apple support phishing domain',
@@ -104,14 +126,17 @@
   };
 
   // Explicit brand typosquatting & phishing domain impersonation patterns
-  const TYPOSQUAT_RE = /(?:^|[.-])(?:paypa1|p[a@]ypa[l1]-(?:login|verify|secure|support)|micros0ft|micr0soft|g00gle|faceb00k|amaz0n|netf1ix|app1e-?id|instagrarn|rnicrosoft|b1nance|c0inbase|metamaks|trustwa1let)(?:[.-]|$)/i;
+  const TYPOSQUAT_RE = /(?:^|[.-])(?:paypa1|p[a@]ypa[l1]-(?:login|verify|secure|support)|micros0ft|micr0soft|g00gle|faceb00k|amaz0n|netf1ix|app1e-?id|instagrarn|rnicrosoft|b1nance|c0inbase|metamaks|trustwa1let|disc0rd|stearncornrnunity)(?:[.-]|$)/i;
   const PROTECTED_BRAND_WORDS = [
     'paypal', 'microsoft', 'appleid', 'icloud', 'amazon', 'facebook', 'instagram',
     'netflix', 'binance', 'coinbase', 'metamask', 'trustwallet', 'bkash', 'nagad',
-    'dutchbangla', 'chasebank', 'wellsfargo', 'bankofamerica', 'steamcommunit'
+    'dutchbangla', 'chasebank', 'wellsfargo', 'bankofamerica', 'steamcommunit', 'discord'
   ];
-  const PHISH_INTENT_RE = /(?:login|signin|verify|secure|security|support|account|suspended|unlock|restore|wallet|airdrop|giveaway|bonus|reward|claim|update-?billing|confirm-?pin)/i;
-  const SUSPICIOUS_TLD_RE = /\.(?:tk|ml|ga|cf|gq|xyz|top|click|work|zip|mov|bid|loan|rest|cam)$/i;
+  const PHISH_INTENT_RE = /(?:login|signin|verify|secure|security|support|account|suspended|unlock|restore|wallet|airdrop|giveaway|bonus|reward|claim|update-?billing|confirm-?pin|nitro)/i;
+  const SUSPICIOUS_TLD_RE = /\.(?:tk|ml|ga|cf|gq|xyz|top|click|work|zip|mov|bid|loan|rest|cam|cfd|sbs)$/i;
+  const HIGH_RISK_SCRIPT_EXT_RE = /\.(?:hta|vbs|vbe|ps1|bat|cmd|scr|pif)(?:$|[?#])/i;
+  const BINARY_EXEC_EXT_RE = /\.(?:exe|msi|apk|dmg|pkg|hta|vbs|vbe|ps1|bat|cmd|scr|pif)(?:$|[?#])/i;
+  const MALWARE_BAIT_RE = /(?:keygen|activator|crack|patcher|loader|browser-?update|flash-?update|codec-?update|player-?update|free-?nitro|eicar)/i;
   const PRIVATE_OR_LOCAL_IP_RE = /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|0\.0\.0\.0)/;
   const PUBLIC_IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
@@ -127,6 +152,7 @@
 
     const host = normalizeHost(parsed.hostname);
     if (!host) return null;
+    const pathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
 
     // 1. Explicit simulation markers (local safe testing)
     if (parsed.hash === '#dueblocker-test-malware' || host === 'malware.testing.dueblocker.local') {
@@ -144,7 +170,51 @@
       };
     }
 
-    // 2. Explicit offline threat databases
+    // 2. Standard AV & Safe-Browsing verification test URLs (EICAR, AMTSO, Google Safe Browsing test)
+    if (
+      /(?:^|\/)(?:eicar\.com(?:\.txt)?|eicar_com\.zip|eicarcom2\.zip)(?:$|\?)/i.test(pathAndQuery) ||
+      host === 'eicar.org' && /download/i.test(pathAndQuery)
+    ) {
+      return {
+        category: 'malware',
+        source: 'Standard Malware Test Shield',
+        reason: 'Blocked standard EICAR anti-malware verification test file/URL.'
+      };
+    }
+    if (host === 'testsafebrowsing.appspot.com') {
+      if (/\/s\/(?:malware|unwanted|harmful|apk)/i.test(pathAndQuery)) {
+        return {
+          category: 'malware',
+          source: 'Safe Browsing Test Shield',
+          reason: 'Google Safe Browsing Malware / Unwanted Software test URL blocked.'
+        };
+      }
+      if (/\/s\/(?:phishing|billing)/i.test(pathAndQuery)) {
+        return {
+          category: 'scam',
+          source: 'Safe Browsing Test Shield',
+          reason: 'Google Safe Browsing Phishing / Social Engineering test URL blocked.'
+        };
+      }
+    }
+    if (host === 'amtso.org') {
+      if (/check-(?:desktop-)?(?:malware|drive-by-download|potentially-unwanted|pua|cloudcar)/i.test(pathAndQuery)) {
+        return {
+          category: 'malware',
+          source: 'AMTSO Security Test Shield',
+          reason: 'AMTSO Malware / Drive-by / PUA feature test URL blocked.'
+        };
+      }
+      if (/check-(?:desktop-)?phishing-page/i.test(pathAndQuery)) {
+        return {
+          category: 'scam',
+          source: 'AMTSO Security Test Shield',
+          reason: 'AMTSO Phishing protection test URL blocked.'
+        };
+      }
+    }
+
+    // 3. Explicit offline threat databases
     const malHit = matchDomainMap(host, MALWARE_DOMAIN_REASONS);
     if (malHit) {
       return {
@@ -162,18 +232,25 @@
       };
     }
 
-    // Standard phishing test page URL (AMTSO)
-    if (host === 'amtso.org' && /check-desktop-phishing-page/i.test(parsed.pathname)) {
+    if (isSafeBrandHost(host)) return null;
+
+    // 4. High-risk executable script or suspicious binary download on untrusted domains
+    if (HIGH_RISK_SCRIPT_EXT_RE.test(pathAndQuery)) {
       return {
-        category: 'scam',
-        source: 'Offline Threat Database',
-        reason: 'AMTSO phishing protection test page.'
+        category: 'malware',
+        source: 'Real-Time Heuristic Shield',
+        reason: `Blocked direct navigation/download of high-risk OS script file (${host}).`
+      };
+    }
+    if (BINARY_EXEC_EXT_RE.test(pathAndQuery) && (SUSPICIOUS_TLD_RE.test(host) || MALWARE_BAIT_RE.test(`${host}${pathAndQuery}`))) {
+      return {
+        category: 'malware',
+        source: 'Real-Time Heuristic Shield',
+        reason: `Suspicious executable installer download blocked on untrusted domain (${host}).`
       };
     }
 
-    if (isSafeBrandHost(host)) return null;
-
-    // 3. Punycode IDN homograph impersonation (xn-- domains mimicking known brands)
+    // 5. Punycode IDN homograph impersonation (xn-- domains mimicking known brands)
     if (host.includes('xn--')) {
       for (const brand of PROTECTED_BRAND_WORDS) {
         if (host.includes(brand)) {
@@ -186,7 +263,7 @@
       }
     }
 
-    // 4. Direct brand typosquatting
+    // 6. Direct brand typosquatting
     if (TYPOSQUAT_RE.test(host)) {
       return {
         category: 'scam',
@@ -195,7 +272,7 @@
       };
     }
 
-    // 5. Brand name + phishing action keyword or high-abuse TLD
+    // 7. Brand name + phishing action keyword or high-abuse TLD
     const hasProtectedBrand = PROTECTED_BRAND_WORDS.some((b) => host.includes(b));
     if (hasProtectedBrand && (PHISH_INTENT_RE.test(host) || SUSPICIOUS_TLD_RE.test(host))) {
       return {
@@ -205,9 +282,8 @@
       };
     }
 
-    // 6. Public raw-IP phishing or payload trap (private/LAN IPs are untouched)
+    // 8. Public raw-IP phishing or payload trap (private/LAN IPs are untouched)
     if (PUBLIC_IPV4_RE.test(host) && !PRIVATE_OR_LOCAL_IP_RE.test(host)) {
-      const pathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
       if (/\/(?:login|signin|verify|wallet|claim|update|paypal|bank|bkash|nagad|microsoft|apple)\b/i.test(pathAndQuery)) {
         return {
           category: 'scam',
@@ -215,11 +291,11 @@
           reason: 'Direct public IP address serving a suspicious credential or verification path.'
         };
       }
-      if (/\.(?:hta|vbs|vbe|ps1|bat|cmd|scr|pif)(?:$|\?)/i.test(pathAndQuery)) {
+      if (BINARY_EXEC_EXT_RE.test(pathAndQuery)) {
         return {
           category: 'malware',
           source: 'Real-Time Heuristic Shield',
-          reason: 'Direct public IP address linking to a high-risk executable script.'
+          reason: 'Direct public IP address linking to an unverified executable payload.'
         };
       }
     }

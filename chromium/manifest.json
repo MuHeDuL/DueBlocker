@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Standalone privacy, security, YouTube & Facebook enhancement suite: Malware & Scam Shield, Ad Blocker, Shorts Blocker, SponsorBlock, DeArrow, Paywall & Tracker Cleaner, and Element Zapper.",
   "icons": {
     "16": "icons/icon16.png",

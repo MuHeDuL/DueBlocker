@@ -1,122 +1,30 @@
 [
-  {
-    "id": 20001,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||grabify.link^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20002,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||iplogger.org^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20003,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||iplogger.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20004,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||yip.su^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20005,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||ezstat.ru^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20006,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||ps3cfw.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20007,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||blasze.tk^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20008,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||micros0ft-support.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20009,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||windows-defender-alert.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20010,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||apple-support-verify.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20011,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||paypal-security-verify.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20012,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||metamask-restore.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20013,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||trustwallet-verify.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20014,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||airdrop-claim-eth.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20015,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||musk-giveaway.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20016,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||tesla-crypto-drop.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20017,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||bkash-bonus-bd.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20018,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||nagad-offer-bd.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20019,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||secure-login-verify.com^", "excludedResourceTypes": ["main_frame"] }
-  },
-  {
-    "id": 20020,
-    "priority": 1,
-    "action": { "type": "block" },
-    "condition": { "urlFilter": "||account-suspended-verify.com^", "excludedResourceTypes": ["main_frame"] }
-  }
+  { "id": 20001, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||grabify.link^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20002, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||iplogger.org^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20003, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||iplogger.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20004, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||yip.su^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20005, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||ezstat.ru^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20006, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||ps3cfw.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20007, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||blasze.tk^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20008, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||micros0ft-support.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20009, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||windows-defender-alert.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20010, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||apple-support-verify.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20011, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||paypal-security-verify.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20012, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||metamask-restore.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20013, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||trustwallet-verify.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20014, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||airdrop-claim-eth.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20015, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||musk-giveaway.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20016, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||tesla-crypto-drop.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20017, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||bkash-bonus-bd.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20018, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||nagad-offer-bd.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20019, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||secure-login-verify.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20020, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||account-suspended-verify.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20021, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||2no.co^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20022, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||bmwforum.co^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20023, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||leancoding.co^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20024, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||spottyfly.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20025, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||stopify.co^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20026, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||nitro-drop.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20027, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||steamcommunity-login.com^", "excludedResourceTypes": ["main_frame"] } },
+  { "id": 20028, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||free-robux-generator.com^", "excludedResourceTypes": ["main_frame"] } }
 ]

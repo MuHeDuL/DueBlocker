@@ -176,7 +176,91 @@
       }
     }
 
+    // 6. Hidden meta-refresh drive-by malware / executable redirect
+    if (malEnabled) {
+      for (const meta of document.querySelectorAll('meta[http-equiv="refresh" i][content]')) {
+        const content = meta.getAttribute('content') || '';
+        const urlMatch = /url\s*=\s*['"]?([^'";\s]+)/i.exec(content);
+        if (!urlMatch || !urlMatch[1]) continue;
+        try {
+          const target = new URL(urlMatch[1], location.href).href;
+          const hit = inspectUrlThreat(target);
+          if (hit && hit.category === 'malware') {
+            return {
+              category: 'malware',
+              source: 'Real-Time Heuristic Shield',
+              reason: `Blocked automatic meta-refresh redirect to dangerous target (${hit.reason}).`
+            };
+          }
+        } catch (_) {}
+      }
+    }
+
+    // 7. Invisible full-viewport clickjacking overlay targeting suspicious domains
+    for (const el of document.querySelectorAll('a[href], div[onclick], div[style*="opacity"]')) {
+      try {
+        const r = el.getBoundingClientRect();
+        if (r.width < window.innerWidth * 0.78 || r.height < window.innerHeight * 0.78) continue;
+        const st = getComputedStyle(el);
+        const op = parseFloat(st.opacity || '1');
+        if ((st.position === 'fixed' || st.position === 'absolute') && (op <= 0.05 || st.color === 'transparent')) {
+          const href = el.getAttribute('href');
+          if (href) {
+            const abs = new URL(href, location.href).href;
+            const hit = inspectUrlThreat(abs);
+            if (hit) {
+              el.remove();
+              return hit;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
     return null;
+  };
+
+  // Capture-phase click guard for dangerous downloads & malicious outbound links (EICAR, AMTSO, .ps1/.bat/.exe baits)
+  const attachClickGuard = (settings) => {
+    document.addEventListener('click', (e) => {
+      if (blockTriggered) return;
+      const anchor = e.target && typeof e.target.closest === 'function' ? e.target.closest('a[href], area[href]') : null;
+      if (!anchor) return;
+      const rawHref = anchor.getAttribute('href') || '';
+      if (!rawHref || rawHref.startsWith('#') || /^javascript:/i.test(rawHref)) return;
+      let absUrl = '';
+      try {
+        absUrl = new URL(rawHref, location.href).href;
+      } catch (_) {
+        return;
+      }
+      const hit = inspectUrlThreat(absUrl);
+      if (!hit) return;
+      const catEnabled = hit.category === 'scam'
+        ? Boolean(settings.features.scamProtection) && !isHostInList(normalizeHost(absUrl), settings.scamAllowedSites)
+        : Boolean(settings.features.malwareProtection) && !isHostInList(normalizeHost(absUrl), settings.malwareAllowedSites);
+      if (!catEnabled) return;
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      api.runtime.sendMessage({
+        action: 'wblock:security:isSessionAllowed',
+        host: normalizeHost(absUrl),
+        category: hit.category
+      }).then((sess) => {
+        if (sess && sess.allowed) {
+          location.assign(absUrl);
+        } else {
+          api.runtime.sendMessage({
+            action: 'wblock:security:blockTab',
+            url: absUrl,
+            category: hit.category,
+            source: hit.source,
+            reason: hit.reason
+          }).catch(() => {});
+        }
+      }).catch(() => {});
+    }, true);
   };
 
   (async () => {
@@ -207,6 +291,8 @@
     revealDocument();
 
     if (!settings.features.malwareProtection && !settings.features.scamProtection) return;
+
+    attachClickGuard(settings);
 
     const runHeuristicPass = async () => {
       if (blockTriggered) return;

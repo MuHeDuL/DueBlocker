@@ -68,8 +68,28 @@
   const SESSION_ALLOW_KEY = 'dueblockerSessionSecurityAllow';
   const sessionAllowCache = { malware: new Set(), scam: new Set() };
   let sessionAllowLoaded = false;
+  let cachedSettings = null;
   const tabSafeHistory = new Map();
   const recentBlockedNavs = new Map();
+
+  const refreshCachedSettings = async () => {
+    try {
+      cachedSettings = await getSettings();
+    } catch (_) {}
+    return cachedSettings;
+  };
+  refreshCachedSettings();
+  loadSessionAllows().catch(() => {});
+
+  const isSessionHostAllowedSync = (host, category) => {
+    const h = normalizeHost(host);
+    if (!h) return false;
+    const set = category === 'scam' ? sessionAllowCache.scam : sessionAllowCache.malware;
+    for (const allowed of set) {
+      if (h === allowed || h.endsWith('.' + allowed)) return true;
+    }
+    return false;
+  };
 
   const loadSessionAllows = async () => {
     if (sessionAllowLoaded) return;
@@ -750,6 +770,9 @@
     api.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === 'local' && changes[STORAGE_KEY]) {
         const ch = changes[STORAGE_KEY];
+        if (ch.newValue) {
+          cachedSettings = mergeSettings(ch.newValue);
+        }
         if (buildRulesConfigSig(ch.newValue) !== buildRulesConfigSig(ch.oldValue)) {
           syncBrowserRules();
         }
@@ -790,32 +813,54 @@
     return true;
   };
 
-  if (api.tabs && api.tabs.onUpdated) {
-    api.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-      const nextUrl = changeInfo.url || (changeInfo.status === 'loading' && tab && tab.url);
-      if (!nextUrl || !/^https?:\/\//i.test(nextUrl)) return;
-      if (typeof inspectUrlThreat !== 'function') return;
+  const evaluateAndMaybeBlockTab = (tabId, nextUrl) => {
+    if (typeof tabId !== 'number' || !nextUrl || !/^https?:\/\//i.test(nextUrl)) return;
+    if (typeof inspectUrlThreat !== 'function') return;
 
-      const threat = inspectUrlThreat(nextUrl);
-      if (!threat) {
-        // Record safe non-warning HTTP(S) URL for Go Back to Safety fallback
-        tabSafeHistory.set(tabId, nextUrl);
-        if (tabSafeHistory.size > 200) {
-          tabSafeHistory.delete(tabSafeHistory.keys().next().value);
-        }
-        return;
+    const threat = inspectUrlThreat(nextUrl);
+    if (!threat) {
+      tabSafeHistory.set(tabId, nextUrl);
+      if (tabSafeHistory.size > 200) {
+        tabSafeHistory.delete(tabSafeHistory.keys().next().value);
       }
+      return;
+    }
 
-      const settings = await getSettings();
+    const applyDecision = (settings) => {
+      if (!settings) return;
       const host = normalizeHost(nextUrl);
       if (!settings.enabled || isHostInList(host, settings.disabledSites)) return;
       const enabledForCat = threat.category === 'scam'
         ? Boolean(settings.features.scamProtection) && !isHostInList(host, settings.scamAllowedSites)
         : Boolean(settings.features.malwareProtection) && !isHostInList(host, settings.malwareAllowedSites);
       if (!enabledForCat) return;
-      if (await isSessionHostAllowed(host, threat.category)) return;
+      if (isSessionHostAllowedSync(host, threat.category)) return;
+      blockTabWithWarning(tabId, nextUrl, threat);
+    };
 
-      await blockTabWithWarning(tabId, nextUrl, threat);
+    // Fast synchronous path prevents DNS NXDOMAIN / page paint race
+    if (cachedSettings && sessionAllowLoaded) {
+      applyDecision(cachedSettings);
+      return;
+    }
+
+    Promise.all([refreshCachedSettings(), loadSessionAllows()]).then(([settings]) => {
+      applyDecision(settings);
+    }).catch(() => {});
+  };
+
+  if (api.tabs && api.tabs.onCreated) {
+    api.tabs.onCreated.addListener((tab) => {
+      if (!tab || typeof tab.id !== 'number') return;
+      const nextUrl = tab.pendingUrl || tab.url;
+      if (nextUrl) evaluateAndMaybeBlockTab(tab.id, nextUrl);
+    });
+  }
+
+  if (api.tabs && api.tabs.onUpdated) {
+    api.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+      const nextUrl = changeInfo.url || (tab && (tab.pendingUrl || (changeInfo.status === 'loading' && tab.url)));
+      if (nextUrl) evaluateAndMaybeBlockTab(tabId, nextUrl);
     });
   }
 
@@ -845,6 +890,17 @@
           reason: request.reason
         });
         return { ok: true, blocked };
+      }
+      case 'wblock:security:testWarning': {
+        const cat = request.category === 'scam' ? 'scam' : 'malware';
+        const testUrl = cat === 'scam'
+          ? 'https://scam.testing.dueblocker.local/#dueblocker-test-scam'
+          : 'https://malware.testing.dueblocker.local/#dueblocker-test-malware';
+        const threat = typeof inspectUrlThreat === 'function' ? inspectUrlThreat(testUrl) : null;
+        if (!threat) return { ok: false };
+        const warnUrl = buildWarningPageUrl(testUrl, threat.category, threat.source, threat.reason);
+        await api.tabs.create({ url: warnUrl }).catch(() => {});
+        return { ok: true };
       }
       case 'wblock:security:allowSession': {
         await loadSessionAllows();

@@ -2,7 +2,7 @@
 
 **Official Repository:** [https://github.com/MuHeDuL/DueBlocker](https://github.com/MuHeDuL/DueBlocker)
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.5.0`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining **Malwarebytes-style Malware & Scam Protection** (100% offline threat databases, real-time heuristics, and full-screen warning pages with session/permanent allowlists), a **790-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, News Corp Australia, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
+A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.5.1`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining **Malwarebytes-style Malware & Scam Protection** (100% offline threat databases, real-time heuristics, and full-screen warning pages with session/permanent allowlists), a **790-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, News Corp Australia, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
 
 ---
 
@@ -12,12 +12,12 @@ Pick the folder or package that matches your browser:
 
 | Browser | Folder (Unpacked) | Package File | Notes |
 | --- | --- | --- | --- |
-| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.0` — Load `chromium/` via Developer Mode |
-| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.0` — Disable Brave Shields on YouTube to avoid double-blocking |
-| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.0` — Load `chromium/` via Developer Mode |
-| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.0` — Load `chromium/` via Developer Mode |
-| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.5.0`) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.4.11` Mozilla-signed) / [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.5.0`) | 1-click permanent install via `dueblocker-signed.xpi` (`v1.4.11`), or load `firefox/manifest.json` in `about:debugging` for `v1.5.0` |
-| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.5.0` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
+| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.1` — Load `chromium/` via Developer Mode |
+| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.1` — Disable Brave Shields on YouTube to avoid double-blocking |
+| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.1` — Load `chromium/` via Developer Mode |
+| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.5.1` — Load `chromium/` via Developer Mode |
+| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.5.1`) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.4.11` Mozilla-signed) / [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.5.1`) | 1-click permanent install via `dueblocker-signed.xpi` (`v1.4.11`), or load `firefox/manifest.json` in `about:debugging` for `v1.5.1` |
+| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.5.1` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
 
 ---
 
@@ -51,7 +51,7 @@ cd DueBlocker
   1. Open `about:addons` → click the Gear icon (⚙) → **Install Add-on From File...**
   2. Select **`packages/dueblocker-signed.xpi`** (Mozilla-signed `v1.4.11` — no `about:config` changes needed!).
   3. Make sure **"Access your data for all websites"** is enabled under `about:addons` → **DueBlocker** → **Permissions**.
-- **Latest `v1.5.0` (Temporary Add-on — Security Shield + Control Center UI + Security Hardening):**
+- **Latest `v1.5.1` (Temporary Add-on — Security Shield + Control Center UI + Security Hardening):**
   1. Open `about:debugging#/runtime/this-firefox`.
   2. Click **Load Temporary Add-on...** and select **`firefox/manifest.json`**.
 
@@ -102,9 +102,9 @@ DueBlocker/
 ├── safari/                         # Safari WebExtension build ready for Xcode converter
 ├── packages/
 │   ├── dueblocker-signed.xpi       # Official Mozilla-signed Firefox add-on (v1.4.11, 1-click install)
-│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.5.0)
-│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.5.0)
-│   └── dueblocker-safari.zip       # Latest Safari zip (v1.5.0)
+│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.5.1)
+│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.5.1)
+│   └── dueblocker-safari.zip       # Latest Safari zip (v1.5.1)
 ├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
@@ -135,7 +135,7 @@ DueBlocker/
 │   ├── options/
 │   └── icons/
 ├── build.py                        # Rebuilds chromium/, firefox/, safari/, and packages/ from src/
-├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.5.0)
+├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.5.1)
 ├── SAFARI_SETUP.md                 # macOS / iOS Xcode conversion & Safari install guide
 ├── PRIVACY.md
 └── README.md
@@ -157,7 +157,8 @@ python3 build.py
 
 See **[CHANGELOG.md](./CHANGELOG.md)** for full release notes.
 
-- **`v1.5.0` (Latest):** Added **Malwarebytes-style Security Shield** with separate **Malware Protection** & **Scam & Phishing Protection** toggles, 100% offline DNR rulesets (`malware_rules.json`, `scam_rules.json`) + real-time heuristic detection (tech-support lock screens, ClickFix clipboard malware, cryptojacking, fake updates, `xn--` punycode & typosquats), full-screen Warning Page (`Go Back to Safety`, session allow & permanent allowlist), plus safe 1-click test buttons in Control Center.
+- **`v1.5.1` (Latest):** Upgraded Security Shield speed & coverage — synchronous `cachedSettings` + `tabs.onCreated` / `tabs.onUpdated` pre-DNS interception, capture-phase outbound/download click guard, `<meta refresh>` & clickjacking guards, standard EICAR / AMTSO / Safe Browsing test support, and expanded DNR lists (`malware_rules.json` 40 rules, `scam_rules.json` 28 rules).
+- **`v1.5.0`:** Added **Malwarebytes-style Security Shield** with separate **Malware Protection** & **Scam & Phishing Protection** toggles, 100% offline DNR rulesets + real-time heuristic detection, full-screen Warning Page (`Go Back to Safety`, session allow & permanent allowlist), plus safe 1-click test buttons in Control Center.
 - **`v1.4.13`:** Security hardening — locked background `fetchBpcUrl` strictly to `HTTPS` + `GET` + `credentials: 'omit'` + allowlisted Archive/Wayback hosts with sender verification, and hardened inline HTML sanitization (`IFRAME`, `EMBED`, `STYLE`, `FORM`, `formaction`, `srcset`, `poster` stripped).
 - **`v1.4.12`:** Upgraded Advanced Settings into a modern sidebar Control Center with live search (`/`), 8 KPI stat cards (including `Web & Search Ads`), Quick Profiles (**Recommended**, **Strict Focus Mode**, **Minimal Ads-Only**), all feature switches with auto-save, color-coded SponsorBlock pills, domain chip managers, searchable Zapper rules, and factory reset.
 - **`v1.4.11`:** Eliminated false `Read full article` archive banners on directory/non-paywalled websites (e.g., `allnewspaperbd.net`) by removing generic `[id*="paywall"]` matches, skipping hidden/0×0 elements, and restricting `tryArchiveOrWayback()` exclusively to verified hard-paywall publisher handlers.

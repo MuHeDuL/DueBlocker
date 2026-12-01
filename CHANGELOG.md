@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.5.1] — 2026-12-02
+
+### Improved
+- **Faster Malware & Scam Interception + Expanded Coverage (`src/background.js`, `src/shared/threat-intel.js`, `src/scripts/security-shield.js`, `src/rules/`):**
+  - Added synchronous in-memory `cachedSettings` + `tabs.onCreated` (`pendingUrl` / `url`) + `tabs.onUpdated` fast path so threat URLs are redirected before DNS lookup or remote page paint.
+  - Added capture-phase outbound/download click interception (`attachClickGuard`), hidden `<meta http-equiv="refresh">` drive-by redirect blocking, and invisible clickjacking overlay removal in `security-shield.js`.
+  - Added standard AV & Browser Guard test coverage (`iptest.malwarebytes.com`, `eicar.org` / `eicar.com*`, AMTSO malware/drive-by/PUA/phishing feature checks, `testsafebrowsing.appspot.com/s/*`), expanded offline DNR rulesets (`malware_rules.json` 40 rules, `scam_rules.json` 28 rules), high-risk script download blocking (`.hta`, `.vbs`, `.ps1`, `.bat`, `.cmd`, `.scr`), and DNS-free `wblock:security:testWarning` handler for Control Center test buttons.
+
 ## [1.5.0] — 2026-12-02
 
 ### Added
