@@ -24,6 +24,8 @@
 
   const countPostsInside = (el) => {
     if (!el) return 0;
+    const units = el.querySelectorAll('div[aria-posinset], div[data-pagelet^="FeedUnit"]').length;
+    if (units > 1) return units;
     const actions = el.querySelectorAll('[aria-label^="Actions for this post"]').length;
     if (actions > 0) return actions;
     const profiles = el.querySelectorAll('[data-ad-rendering-role="profile_name"]').length;
@@ -75,6 +77,8 @@
         section:has([aria-label*="sponsored content" i]):not(:has([role="feed"])),
         div[aria-posinset]:has(a[href*="/ads/about"]),
         div[data-pagelet^="FeedUnit"]:has(a[href*="/ads/about"]),
+        div[aria-posinset]:has(img[src*="/t45.1600-4/"]),
+        div[data-pagelet^="FeedUnit"]:has(img[src*="/t45.1600-4/"]),
         a[href*="/ads/about"],
         a[href*="ads/library"],
         [aria-label="Sponsored"],
@@ -257,15 +261,9 @@
     if (!unit) return false;
 
     if (unit.querySelector(
-      'a[href*="/ads/about"], a[href*="ads/library"], [aria-label="Sponsored"], [aria-label="Ad"], [aria-label="প্রায়োজিত"], [aria-label="প্রায়োজিত"]'
+      'a[href*="/ads/about"], a[href*="ads/library"], img[src*="/t45.1600-4/"], [data-ad-rendering-role="cta-"] a[href*="l.facebook.com/l.php"], [aria-label="Sponsored"], [aria-label="Ad"], [aria-label="প্রায়োজিত"], [aria-label="প্রায়োজিত"]'
     )) {
       return true;
-    }
-
-    // Fast 0-reflow check for Facebook's SVG <use> obfuscated "Sponsored" / "Ad" header link
-    for (const a of unit.querySelectorAll('a[href^="?"], a[href*="#?"]')) {
-      if (a.closest(HEADER_IGNORE_SELECTOR)) continue;
-      if (a.querySelector('svg use')) return true;
     }
 
     // Scan only compact header metadata nodes (avoids post body, media & reaction buttons)
@@ -326,9 +324,14 @@
 
   const collectFeedUnits = () => {
     const set = new Set();
-    for (const el of document.querySelectorAll('div[aria-posinset], div[data-pagelet^="FeedUnit"], div[role="feed"] > div')) {
+    for (const el of document.querySelectorAll('div[aria-posinset], div[data-pagelet^="FeedUnit"]')) {
       if (el.dataset.dueblockerHidden) continue;
       if (countPostsInside(el) <= 1) set.add(el);
+    }
+    for (const el of document.querySelectorAll('div[role="feed"] > div')) {
+      if (el.dataset.dueblockerHidden) continue;
+      if (el.querySelector('div[aria-posinset], div[data-pagelet^="FeedUnit"]')) continue;
+      if (countPostsInside(el) === 1) set.add(el);
     }
     if (set.size === 0) {
       for (const marker of document.querySelectorAll('[aria-label^="Actions for this post"], [data-ad-rendering-role="profile_name"]')) {
@@ -408,12 +411,12 @@
     if (!settings.features.fbAdBlocker) return 0;
     let hiddenCount = 0;
 
-    // 1. In-feed Reels cards containing Sponsored/Ad markers (query links directly, never div:has)
+    // 1. In-feed Reels cards containing explicit Sponsored/Ad markers (never generic <svg><use>)
     for (const link of document.querySelectorAll('a[href*="/reel/"]')) {
       const card = link.parentElement;
       if (!card || card.dataset.dueblockerHidden || card.closest('[data-dueblocker-hidden]')) continue;
       if (card.querySelectorAll('a[href*="/reel/"]').length > 2) continue;
-      const isAd = Boolean(card.querySelector('a[href*="/ads/about"], [aria-label*="sponsored content" i], a[href^="?"] svg use, a[href*="#?"] svg use')) ||
+      const isAd = Boolean(card.querySelector('a[href*="/ads/about"], img[src*="/t45.1600-4/"], [aria-label*="sponsored content" i]')) ||
         Array.from(card.querySelectorAll('span, [aria-label]')).slice(0, 20).some((el) => {
           const txt = cleanZw(el.textContent || '');
           const aria = cleanZw(el.getAttribute('aria-label') || '');
@@ -475,10 +478,10 @@
 
     let adsHiddenNow = 0;
 
-    // Fast path: catch any feed post containing explicit /ads/about or SVG <use> sponsor links
+    // Fast path: catch any feed post containing explicit ad markers (/ads/about, t45.1600-4 ad creatives, CTA l.php)
     if (settings.features.fbAdBlocker) {
-      for (const marker of document.querySelectorAll('a[href*="/ads/about"], a[href*="ads/library"], a[href^="?"] svg use, a[href*="#?"] svg use')) {
-        if (marker.closest('[data-dueblocker-hidden], ' + HEADER_IGNORE_SELECTOR)) continue;
+      for (const marker of document.querySelectorAll('a[href*="/ads/about"], a[href*="ads/library"], img[src*="/t45.1600-4/"], [data-ad-rendering-role="cta-"] a[href*="l.facebook.com/l.php"]')) {
+        if (marker.closest('[data-dueblocker-hidden]')) continue;
         const card = findFeedPostCard(marker);
         if (card && hideNode(card, 'feed-ad')) {
           adsHiddenNow += 1;
