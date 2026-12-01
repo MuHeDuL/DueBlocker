@@ -137,7 +137,7 @@ python3 build.py
 
 See **[CHANGELOG.md](./CHANGELOG.md)** for full release notes.
 
-- **`v1.3.0` (Latest):** Added **Universal Web & Search Ad Blocker** (556 cross-browser MV3 DNR network rules covering ads, S3 buckets, telemetry, attribution & miners + Google/Bing/DDG/Yahoo Search sponsored removal + NYTimes/The Athletic/Variety/Prothom Alo SafeFrame/GPT/`dfp-ad-unit`/`adsBox`/`data-lang="বিজ্ঞাপন"` deep wrapper collapse + per-site Pause DNR allow rules).
+- **`v1.3.0` (Latest):** Added **Universal Web & Search Ad Blocker** (686 cross-browser MV3 DNR network rules covering ads, S3 buckets, telemetry, attribution & miners + Google/Bing/DDG/Yahoo Search sponsored removal + NYTimes/The Athletic/Variety/Prothom Alo/Facebook SVG `<use>` fixes + per-site Pause DNR allow rules).
 - **`v1.2.1`:** Fixed Facebook Sponsored/`Ad` feed card detection (even without `[role="article"]`), Right-Rail `<section>` Sponsored blocking, and Reels ads without breaking organic feed loading.
 - **`v1.2.0`:** Added **Return YouTube Dislike** (`youtubeRyd`) and **Bypass Paywalls Clean** (`bpc-paywall.js`) toggles; kept News Feed pagination intact.
 - **`v1.1.0` – `v1.1.1`:** Added **Facebook Ad Blocker**, visual bounding-box "Sponsored" reconstruction, **Safari** WebExtension build, and set **Autoplay ON** by default.
