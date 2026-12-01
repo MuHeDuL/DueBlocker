@@ -29,19 +29,10 @@
     }
   };
 
-  // --- 2. Zapper Style Injection & Paywall CSS ---
-  const PAYWALL_CSS = `
+  // --- 2. Zapper Style Injection & Paywall / Anti-Adblock CSS ---
+  const ADBLOCK_NAG_CSS = `
     .fc-ab-root,
     .fc-dialog-overlay,
-    .tp-modal,
-    .tp-backdrop,
-    #gateway-content,
-    .paywall-overlay,
-    .metered-paywall,
-    .qi-paywall-container,
-    #paywallAnchor,
-    .login-popup-backdrop.paywall1,
-    #premiumPopup,
     [data-wblock-nag-hidden="1"],
     body > div:has(img[src*="getadmiral.com"]):not(:has(main, article, header, footer)),
     body > div:has(a[href*="getadmiral.com"]):not(:has(main, article, header, footer)),
@@ -51,9 +42,26 @@
     body > div:has(a[href*="6M6VTS3mmHXGbFjM8"]):not(:has(main, article, header, footer)),
     div:has(> div > a[href*="/pb/?utm_source="]):not(:has(main, article, header, footer)),
     [class^="fc-ab-"],
+    [class*="adblock-modal"]:not(:has(main, article, header, footer)) {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  `;
+
+  const PAYWALL_CSS = `
+    .tp-modal,
+    .tp-backdrop,
+    #gateway-content,
+    .paywall-overlay,
+    .metered-paywall,
+    .qi-paywall-container,
+    #paywallAnchor,
+    .login-popup-backdrop.paywall1,
+    #premiumPopup,
     [data-testid="paywall-modal"]:not(:has(main, article, header, footer)),
     [class*="paywall-overlay"]:not(:has(main, article, header, footer)),
-    [class*="adblock-modal"]:not(:has(main, article, header, footer)),
     [id*="paywall-modal"]:not(:has(main, article, header, footer)),
     #subscription-barrier:not(:has(main, article, header, footer)),
     [class*="subscription-wall" i]:not(:has(main, article, header, footer)),
@@ -84,7 +92,9 @@
   };
 
   const SKIP_PAYWALL_HOSTS = ['youtube.com', 'youtu.be', 'google.com', 'github.com', 'gitlab.com', 'gmail.com', 'accounts.google.com'];
-  const isAuthPath = () => /^\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|checkout|subscribe|pricing|payment|billing)\b/i.test(location.pathname);
+  const isAuthPath = () =>
+    /^\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|subscribe|pricing|payment|billing)(?:\/|$)/i.test(location.pathname) ||
+    /^\/checkout(?:\/(?:cart|bag|payment|shipping|review|confirm))?\/?$/i.test(location.pathname);
   const isYouTubeHost = isHostInList(host, ['youtube.com', 'youtu.be']);
   const isFacebookHost = isHostInList(host, ['facebook.com', 'fb.com']);
   const isGoogleSearchHost = host === 'google.com' || /^google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
@@ -370,9 +380,12 @@
     const zapCss = zapSelectors.map((sel) => `${sel} { display: none !important; }`).join('\n');
     ensureStyleEl('wblock-zapper-style', zapCss);
 
-    // Paywall / Nag rules (skip YouTube and standard webmail/auth apps)
-    const shouldPaywallClean = isTopFrame && active && currentSettings.features.paywallCleaner && !isHostInList(host, SKIP_PAYWALL_HOSTS) && !isAuthPath();
-    ensureStyleEl('wblock-paywall-style', shouldPaywallClean ? PAYWALL_CSS : '');
+    // Anti-adblock nag CSS runs on all non-excluded sites (including /checkout/ articles); paywall CSS skips auth pages
+    const shouldNagClean = isTopFrame && active && currentSettings.features.paywallCleaner && !isHostInList(host, SKIP_PAYWALL_HOSTS);
+    const paywallCssText = shouldNagClean
+      ? (isAuthPath() ? ADBLOCK_NAG_CSS : `${ADBLOCK_NAG_CSS}\n${PAYWALL_CSS}`)
+      : '';
+    ensureStyleEl('wblock-paywall-style', paywallCssText);
 
     // Universal Web & Search Ad Blocker CSS (YouTube and Facebook use dedicated suites)
     const shouldWebAdClean = active && currentSettings.features.webAdBlocker && !isYouTubeHost && !isFacebookHost;
@@ -428,7 +441,7 @@
     if (!isTopFrame || !currentSettings) return;
     if (!currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
     if (!currentSettings.features.paywallCleaner) return;
-    if (isHostInList(host, SKIP_PAYWALL_HOSTS) || isAuthPath()) return;
+    if (isHostInList(host, SKIP_PAYWALL_HOSTS)) return;
     if (cfg.isCloudflareChallenge()) return;
 
     const safeNagEl = (el) => {
@@ -438,8 +451,12 @@
       return !el.querySelector('main, article, header, nav, footer');
     };
 
+    const strictAuth = isAuthPath();
     let removedSomething = false;
-    for (const sel of PAYWALL_MODAL_SELECTORS) {
+    const modalSelectors = strictAuth
+      ? ['.fc-ab-root', '.fc-dialog-overlay', '[class^="fc-ab-"]']
+      : PAYWALL_MODAL_SELECTORS;
+    for (const sel of modalSelectors) {
       const nodes = document.querySelectorAll(sel);
       for (const node of nodes) {
         if (node && node.parentNode && safeNagEl(node)) {

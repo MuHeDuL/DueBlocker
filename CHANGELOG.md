@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.8] — 2026-12-02
+
+### Fixed
+- **Anti-Adblock Bypass on `/checkout/...` Editorial Paths (`src/scripts/site-cleaner.js`, `src/scripts/bpc-paywall.js`):**
+  - Fixed `isAuthPath()` / `UNIVERSAL_AUTH_PATH_RE` matching `/checkout` on shopping-editorial news sections (such as `www.news.com.au/checkout/...`), which caused `site-cleaner.js` to abort before injecting Admiral CSS or running `runPaywallCleanup()`.
+  - Split `ADBLOCK_NAG_CSS` (always runs on non-excluded hosts when `paywallCleaner` is enabled) from `PAYWALL_CSS`, and ensured Admiral (`decodeURIComponent` / `/pb/?utm_source=` / `ADBLOCK_NAG_TEXT_RE`) + FundingChoices cleanup runs even when a site serves an anti-adblock modal on `/checkout` or `/subscribe` paths, while strict payment/auth routes (`/checkout/cart`, `/checkout/payment`, `/login`, `/signin`) remain protected.
+
 ## [1.4.7] — 2026-12-02
 
 ### Fixed

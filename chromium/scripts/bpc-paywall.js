@@ -1472,7 +1472,7 @@
       leaky_paywall_unhide();
     };
 
-    const UNIVERSAL_AUTH_PATH_RE = /^\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|checkout|subscribe|pricing|payment|billing|myaccount)\b/i;
+    const UNIVERSAL_AUTH_PATH_RE = /^(?:\/(?:login|signin|sign-in|signup|register|auth|oauth|sso|account|subscribe|pricing|payment|billing|myaccount)(?:\/|$)|\/checkout(?:\/(?:cart|bag|payment|shipping|review|confirm))?\/?$)/i;
     const UNIVERSAL_VENDOR_WALL_SEL = [
       '.tp-modal', '.tp-backdrop', '.tp-iframe-wrapper', '.piano-paywall',
       '[class*="piano-offer" i]', '[id^="piano_"]', '[id^="tinypass"]',
