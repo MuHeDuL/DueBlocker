@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.10] — 2026-12-02
+
+### Fixed
+- **Prevented False `Read full article` Archive Banners on Homepages & Stores (`src/scripts/bpc-paywall.js`):**
+  - Added `isLikelyPaywalledArticlePage()` so universal JSON/Archive/Wayback article recovery only triggers on actual article pages (skipping homepages `/`, category/tag/shop/product pages, WooCommerce, and Shopify storefronts like `keyngadget.com`).
+  - Tightened `UNIVERSAL_VENDOR_WALL_SEL`, `UNIVERSAL_PAYWALL_TEXT_RE` (removed generic `"Already have an account?"` / `"creating a free account"` / `[class*="subscribe-modal"]`), and `safeEl()` (never removes modals containing `input[type="password"]`, login forms, or cart forms).
+
 ## [1.4.9] — 2026-12-02
 
 ### Security & Safety
