@@ -82,6 +82,22 @@
   const isYahooSearchHost = host === 'search.yahoo.com';
   const isNytOrAthleticHost = isHostInList(host, ['nytimes.com', 'theathletic.com']);
   const isProthomAloHost = isHostInList(host, ['prothomalo.com']);
+  const isPmcHost = isHostInList(host, [
+    'variety.com',
+    'deadline.com',
+    'hollywoodreporter.com',
+    'rollingstone.com',
+    'billboard.com',
+    'indiewire.com',
+    'tvline.com',
+    'sheknows.com',
+    'bgr.com',
+    'robbreport.com',
+    'spy.com',
+    'sportico.com',
+    'wwd.com',
+    'goldderby.com'
+  ]);
 
   const UNIVERSAL_WEB_AD_CSS = `
     ins.adsbygoogle,
@@ -189,6 +205,9 @@
     #sticky-ad,
     .ad-sticky,
     [data-testid="sticky-ad"],
+    [data-is-adhesion-ad],
+    [data-google-container-id],
+    [id^="pmc-adm-"],
     .advertisement,
     .advertisement-container,
     .ad-placeholder,
@@ -202,6 +221,35 @@
       margin: 0 !important;
       padding: 0 !important;
       border: 0 !important;
+    }
+  `;
+
+  const PMC_VARIETY_AD_CSS = `
+    /* Collapse PMC / Variety Larva & html-load reserved ad wrappers before first paint */
+    .lrv-u-min-height-800,
+    [class*="lrv-u-min-height-"]:has([data-is-adhesion-ad], [data-device][data-width], [id^="var-"], [id^="pmc-adm-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1),
+    div[data-device][data-width]:has([data-priority], [data-is-adhesion-ad], [id^="var-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, [class*="wblock-hidden-ad"]),
+    div[class*="u-margin-"]:has([data-is-adhesion-ad], [data-device][data-width], [id^="var-"], [id^="pmc-adm-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1),
+    [id^="var-dsk-"],
+    [id^="var-mob-"],
+    .adw-728,
+    .adw-300,
+    .adw-970,
+    .adw-1,
+    .adh-90,
+    .adh-250,
+    .adh-600,
+    .adh-1 {
+      display: none !important;
+      min-width: 0 !important;
+      width: 0 !important;
+      min-height: 0 !important;
+      max-height: 0 !important;
+      height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      overflow: hidden !important;
     }
   `;
 
@@ -309,6 +357,7 @@
     if (isBingHost || isDdgHost || isYahooSearchHost) css += '\n' + SEARCH_ENGINE_AD_CSS;
     if (isNytOrAthleticHost) css += '\n' + NYT_ATHLETIC_AD_CSS;
     if (isProthomAloHost) css += '\n' + PROTHOMALO_AD_CSS;
+    if (isPmcHost) css += '\n' + PMC_VARIETY_AD_CSS;
     ensureStyleEl('wblock-web-ad-style', css);
   };
 
@@ -531,7 +580,7 @@
   const cleanUniversalAdWrappers = () => {
     let delta = 0;
     const adNodes = document.querySelectorAll(
-      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
+      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], [data-google-container-id], [data-is-adhesion-ad], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, [id^="pmc-adm-"], [id^="var-dsk-"], [id^="var-mob-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, .lrv-u-min-height-800, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
     );
     for (const node of adNodes) {
       if (node.closest('.wblock-hidden-ad') && !node.classList.contains('wblock-hidden-ad')) continue;
@@ -801,12 +850,13 @@
 
     if (!isYouTubeHost && !isFacebookHost) {
       let observerTimer = null;
+      const observerDelay = isPmcHost ? 16 : 300;
       const observer = new MutationObserver(() => {
         if (observerTimer !== null) return;
         observerTimer = setTimeout(() => {
           observerTimer = null;
           runAllCleaners();
-        }, 300);
+        }, observerDelay);
       });
       const startObs = () => {
         if (document.documentElement) {

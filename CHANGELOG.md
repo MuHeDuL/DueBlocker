@@ -2,6 +2,18 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.4] — 2026-12-02
+
+### Fixed
+- **Variety & PMC Zero-Gap Ad Reservation Collapse (`src/scripts/site-cleaner.js`):**
+  - Added `isPmcHost` detection (`variety.com`, `deadline.com`, `hollywoodreporter.com`, `rollingstone.com`, `billboard.com`, `indiewire.com`, `tvline.com`, `sheknows.com`, `bgr.com`, `robbreport.com`, `spy.com`, `sportico.com`, `wwd.com`, `goldderby.com`) and injected `PMC_VARIETY_AD_CSS` inside `applyStyles()` before first paint to collapse reserved Larva/PMC containers (`.lrv-u-min-height-800`, `[class*="lrv-u-min-height-"]:has(...)`, `div[data-device][data-width]:has(...)`, `div[class*="u-margin-"]:has(...)`, `[data-is-adhesion-ad]`, `[data-google-container-id]`, `[id^="pmc-adm-"]`, `[id^="var-dsk-"]`, `[id^="var-mob-"]`, `.adw-728`/`.adw-300`/`.adw-970`/`.adw-1`, `.adh-90`/`.adh-250`/`.adh-600`/`.adh-1`) to `0×0` with `display: none !important`, stopping page layout jumps and blank empty gaps.
+  - Lowered `MutationObserver` debounce from `300ms` to `16ms` on `isPmcHost` so dynamically inserted ad slots collapse immediately without visible flicker.
+- **BlogHerAds Script Retry Suppression (`src/background.js`):**
+  - Added `AD_RECOVERY_BLOGHER_SCRIPT` (`5021`) redirecting `||ads.blogherads.com^` (`script`) to `/noop/empty.js` so failed `blogherads.js` / `header.js` requests resolve silently without retry errors.
+
+### Documentation
+- Synced `README.md` and `CHANGELOG.md` across all features (`v1.0.0`–`v1.4.4`), including the 789-rule DNR blocker, `/noop/empty.js` recovery redirects, dedicated **Paywall Bypass** suite, and current browser package statuses.
+
 ## [1.4.3] — 2026-12-02
 
 ### Fixed

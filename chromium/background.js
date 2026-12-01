@@ -48,7 +48,8 @@
     AD_RECOVERY_HTMLLOAD_SCRIPT: 5017,
     AD_RECOVERY_RFPX_SCRIPT: 5018,
     AD_RECOVERY_HTMLLOAD_BLOCK: 5019,
-    AD_RECOVERY_FOU_BLOCK: 5020
+    AD_RECOVERY_FOU_BLOCK: 5020,
+    AD_RECOVERY_BLOGHER_SCRIPT: 5021
   };
   const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
 
@@ -454,6 +455,12 @@
               priority: 20,
               action: { type: 'redirect', redirect: { extensionPath: '/noop/empty.js' } },
               condition: makeCond('||rfpx1.com^', { resourceTypes: ['script'] })
+            },
+            {
+              id: DNR_RULE_IDS.AD_RECOVERY_BLOGHER_SCRIPT,
+              priority: 20,
+              action: { type: 'redirect', redirect: { extensionPath: '/noop/empty.js' } },
+              condition: makeCond('||ads.blogherads.com^', { resourceTypes: ['script'] })
             },
             {
               id: DNR_RULE_IDS.AD_RECOVERY_HTMLLOAD_BLOCK,
