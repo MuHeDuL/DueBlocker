@@ -22,7 +22,10 @@
   const SUGGESTED_HEADER_RE = /^(?:suggested for you|reels and short videos|people you may know|আপনার জন্য সাজেস্ট করা|রিলস এবং শর্ট ভিডিও|আপনি হয়তো চিনতে পারেন)$/i;
   const RAIL_OTHER_SECTION_RE = /^(?:friend requests|birthdays|contacts|group chats|your pages|events|বন্ধুত্বের অনুরোধ|জন্মদিন|যোগাযোগ)$/i;
 
-  const countTopLevelArticles = (el) => {
+  const countPostsInside = (el) => {
+    if (!el) return 0;
+    const profiles = el.querySelectorAll('[data-ad-rendering-role="profile_name"], [aria-label^="Actions for this post"]');
+    if (profiles.length > 0) return profiles.length;
     let count = 0;
     for (const art of el.querySelectorAll('[role="article"]')) {
       if (!art.parentElement || !art.parentElement.closest('[role="article"]')) {
@@ -34,11 +37,11 @@
   };
 
   const hideNode = (el, kind) => {
-    if (!el || el.dataset.dueblockerHidden === kind) return false;
-    if (el.getAttribute('role') === 'feed' || el.getAttribute('role') === 'main' || el.getAttribute('role') === 'complementary') {
-      return false;
-    }
-    if (kind === 'feed-ad' && countTopLevelArticles(el) > 1) return false;
+    if (!el || el === document.body || el === document.documentElement) return false;
+    if (el.dataset.dueblockerHidden === kind) return false;
+    const role = el.getAttribute('role');
+    if (role === 'feed' || role === 'main' || role === 'complementary') return false;
+    if (kind === 'feed-ad' && countPostsInside(el) > 1) return false;
 
     el.dataset.dueblockerHidden = kind;
     el.style.setProperty('display', 'none', 'important');
@@ -67,13 +70,17 @@
     const parts = [];
     if (settings.features.fbAdBlocker) {
       parts.push(`
+        section:has([aria-label*="sponsored content" i]):not(:has([role="feed"])),
+        div[role="feed"] > div:has(a[href*="/ads/about"]),
+        div[data-pagelet^="FeedUnit"]:has(a[href*="/ads/about"]),
+        div[aria-posinset]:has(a[href*="/ads/about"]),
         a[href*="/ads/about"],
         a[href*="ads/library"],
         [aria-label="Sponsored"],
         [aria-label="Ad"],
         [aria-label="প্রায়োজিত"],
         [aria-label="প্রায়োজিত"] {
-          visibility: hidden !important;
+          display: none !important;
         }
       `);
     }
@@ -134,7 +141,7 @@
     if (labelledBy) {
       const refEl = document.getElementById(labelledBy.split(/\s+/)[0]);
       if (refEl && refEl.textContent) {
-        const refTxt = refEl.textContent.trim();
+        const refTxt = cleanZw(refEl.textContent);
         if (SPONSORED_RE.test(refTxt)) return refTxt;
       }
     }
@@ -144,7 +151,7 @@
       const ref = svgUse.getAttribute('xlink:href') || svgUse.getAttribute('href') || '';
       if (ref.startsWith('#')) {
         const target = document.getElementById(ref.slice(1));
-        if (target && target.textContent) return target.textContent.trim();
+        if (target && target.textContent) return cleanZw(target.textContent);
       }
     }
 
@@ -213,28 +220,52 @@
     return cleanZw(chunks.map((c) => c.text).join(''));
   };
 
+  // Walks up from an ad marker (e.g. a[href*="/ads/about"]) to the exact single feed post card
+  const findFeedPostCard = (marker) => {
+    let cur = marker;
+    let bestCard = null;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const parent = cur.parentElement;
+      if (!parent) break;
+      const pRole = parent.getAttribute('role');
+      if (pRole === 'feed') return cur;
+      if (cur.hasAttribute('aria-posinset') || (cur.dataset.pagelet && cur.dataset.pagelet.startsWith('FeedUnit'))) {
+        return cur;
+      }
+      if (countPostsInside(parent) > 1) {
+        return bestCard || cur;
+      }
+      if (
+        cur.querySelector('[data-ad-rendering-role="profile_name"], [aria-label^="Actions for this post"], [role="article"], h4') &&
+        cur.querySelector('[data-ad-rendering-role="like_button"], [aria-label*="Like"], [aria-label*="Comment"], [aria-label*="Actions for this post"]')
+      ) {
+        bestCard = cur;
+      }
+      cur = parent;
+    }
+    return bestCard;
+  };
+
   const isSponsoredFeedUnit = (unit) => {
     if (!unit) return false;
 
-    // 1. Explicit ad disclosure attributes & links
     if (unit.querySelector(
       'a[href*="/ads/about"], a[href*="ads/library"], [aria-label="Sponsored"], [aria-label="Ad"], [aria-label="প্রায়োজিত"], [aria-label="প্রায়োজিত"]'
     )) {
       return true;
     }
 
-    // 2. Scan post header subtitle area (top 220px of card) for "Ad", "Ad ·", "Sponsored", etc.
     const unitRect = unit.getBoundingClientRect();
     const candidates = unit.querySelectorAll('a, span, div[aria-label], svg[aria-label]');
     let checked = 0;
     for (const el of candidates) {
       if (checked >= 250) break;
-      if (el.closest('h1, h2, h3, h4, strong, [data-ad-comet-preview="message"], [data-ad-preview="message"]')) continue;
+      if (el.closest('h1, h2, h3, h4, strong, blockquote, [data-ad-comet-preview="message"], [data-ad-preview="message"]')) continue;
 
       try {
         const r = el.getBoundingClientRect();
         if (r.width < 2 || r.height < 2) continue;
-        if (unitRect.height > 0 && (r.top - unitRect.top > 220 || r.top - unitRect.top < -20)) continue;
+        if (unitRect.height > 0 && (r.top - unitRect.top > 240 || r.top - unitRect.top < -20)) continue;
       } catch (_) {}
 
       const aria = cleanZw(el.getAttribute('aria-label') || '');
@@ -250,12 +281,10 @@
       if (!rawText || rawText.length > 2000) continue;
       checked += 1;
 
-      // Fast plain-text check first (handles clean "Ad", "Ad ·", "Sponsored" immediately)
       if (rawText.length <= 32 && SPONSORED_RE.test(rawText)) {
         return true;
       }
 
-      // Full visual bounding-box reconstruction for obfuscated multi-span labels
       if (el.children.length > 0 && el.children.length <= 250) {
         const visual = readVisualLabel(el);
         if (visual && visual.length <= 32 && SPONSORED_RE.test(visual)) {
@@ -273,7 +302,7 @@
     let checked = 0;
     for (const el of headers) {
       if (checked >= 12) break;
-      const text = (el.textContent || '').trim();
+      const text = cleanZw(el.textContent || '');
       if (!text || text.length > 60) continue;
       checked += 1;
       if (SUGGESTED_HEADER_RE.test(text)) return true;
@@ -283,42 +312,56 @@
 
   const collectFeedUnits = () => {
     const set = new Set();
-    for (const article of document.querySelectorAll('[role="article"]')) {
-      if (article.parentElement && article.parentElement.closest('[role="article"]')) continue;
-      const wrapper = article.closest('div[data-pagelet^="FeedUnit"], div[aria-posinset], div[role="feed"] > div');
-      if (wrapper && countTopLevelArticles(wrapper) <= 1) {
-        set.add(wrapper);
-      } else {
-        set.add(article);
-      }
+    for (const marker of document.querySelectorAll('[data-ad-rendering-role="profile_name"], [aria-label^="Actions for this post"], [role="article"]')) {
+      if (marker.parentElement && marker.parentElement.closest('[role="article"]')) continue;
+      const card = findFeedPostCard(marker);
+      if (card && countPostsInside(card) <= 1) set.add(card);
     }
     for (const el of document.querySelectorAll('div[data-pagelet^="FeedUnit"], div[aria-posinset], div[role="feed"] > div')) {
-      if (countTopLevelArticles(el) <= 1 && el.querySelector('[role="article"], h2, h3, h4, a[role="link"]')) {
+      if (countPostsInside(el) <= 1 && el.querySelector('[data-ad-rendering-role="profile_name"], [role="article"], h2, h3, h4, a[role="link"]')) {
         set.add(el);
       }
     }
     return Array.from(set);
   };
 
-  // Right-Rail Sponsored section blocker: checks every right-rail/complementary container
-  // and walks up until its parent also contains another sidebar section (like "Friend requests").
+  // Right-Rail Sponsored section blocker: handles <section> blocks containing "Sponsored"
+  // headings or aria-label="*sponsored content*" anywhere in the right sidebar.
   const scanRightRail = () => {
     if (!settings.features.fbAdBlocker) return 0;
-    const rails = document.querySelectorAll('[role="complementary"], [data-pagelet="RightRail"]');
-    if (!rails || rails.length === 0) return 0;
-
     let hiddenCount = 0;
-    for (const rail of rails) {
-      const headings = rail.querySelectorAll('h2, h3, h4, span');
-      for (const h of headings) {
+
+    // 1. Direct <section> blocks (Facebook Comet wraps the right-rail Sponsored block in <section>)
+    for (const sec of document.querySelectorAll('section')) {
+      if (sec.dataset.dueblockerHidden) continue;
+      if (sec.querySelector('[role="feed"]')) continue;
+      const hasOtherSection = Array.from(sec.querySelectorAll('h2, h3, h4, span')).some((el) => {
+        const t = cleanZw(el.textContent || '');
+        return t && RAIL_OTHER_SECTION_RE.test(t);
+      });
+      if (hasOtherSection) continue;
+
+      let isSponsoredSec = Boolean(sec.querySelector('[aria-label*="sponsored content" i], a[href*="/ads/about"]'));
+      if (!isSponsoredSec) {
+        for (const h of sec.querySelectorAll('h2, h3, h4, span')) {
+          const t = cleanZw(h.textContent || '');
+          if (t && t.length <= 32 && SPONSORED_RE.test(t)) {
+            isSponsoredSec = true;
+            break;
+          }
+        }
+      }
+      if (isSponsoredSec) {
+        if (hideNode(sec, 'rail-ad')) hiddenCount += 1;
+      }
+    }
+
+    // 2. Fallback for complementary/RightRail containers without <section>
+    for (const rail of document.querySelectorAll('[role="complementary"], [data-pagelet="RightRail"]')) {
+      for (const h of rail.querySelectorAll('h2, h3, h4, span')) {
         if (h.closest('[data-dueblocker-hidden]')) continue;
         const txt = cleanZw(h.textContent || '');
-        let matched = txt.length > 0 && txt.length <= 32 && SPONSORED_RE.test(txt);
-        if (!matched && h.children.length > 0 && h.children.length <= 60) {
-          const vis = readVisualLabel(h);
-          matched = Boolean(vis && vis.length <= 32 && SPONSORED_RE.test(vis));
-        }
-        if (!matched) continue;
+        if (!txt || txt.length > 32 || !SPONSORED_RE.test(txt)) continue;
 
         let candidate = h;
         let targetToHide = null;
@@ -336,12 +379,12 @@
           }
           candidate = parent;
         }
-
         if (targetToHide && targetToHide !== rail) {
           if (hideNode(targetToHide, 'rail-ad')) hiddenCount += 1;
         }
       }
     }
+
     return hiddenCount;
   };
 
@@ -350,17 +393,18 @@
     if (!settings.features.fbAdBlocker) return 0;
     let hiddenCount = 0;
 
-    // 1. In-feed Reels cards containing Sponsored/Ad label
+    // 1. In-feed Reels cards containing Sponsored/Ad markers
     const reelCards = document.querySelectorAll('div:has(> a[href*="/reel/"])');
     for (const card of reelCards) {
       if (card.dataset.dueblockerHidden) continue;
       if (card.querySelectorAll('a[href*="/reel/"]').length > 2) continue;
-      const textMatch = Array.from(card.querySelectorAll('span, [aria-label]')).some((el) => {
-        const txt = cleanZw(el.textContent || '');
-        const aria = cleanZw(el.getAttribute('aria-label') || '');
-        return SPONSORED_RE.test(txt) || SPONSORED_RE.test(aria);
-      });
-      if (textMatch && countTopLevelArticles(card) <= 1) {
+      const isAd = Boolean(card.querySelector('a[href*="/ads/about"], [aria-label*="sponsored content" i]')) ||
+        Array.from(card.querySelectorAll('span, [aria-label]')).some((el) => {
+          const txt = cleanZw(el.textContent || '');
+          const aria = cleanZw(el.getAttribute('aria-label') || '');
+          return (txt.length > 0 && txt.length <= 32 && SPONSORED_RE.test(txt)) || SPONSORED_RE.test(aria);
+        });
+      if (isAd && countPostsInside(card) <= 1) {
         if (hideNode(card, 'reel-card-ad')) hiddenCount += 1;
       }
     }
@@ -369,13 +413,23 @@
     if (/^\/reels?\b/i.test(location.pathname)) {
       const main = document.querySelector('div[role="main"]') || document.body;
       if (main) {
-        let isReelAd = Boolean(main.querySelector('a[href*="/ads/about"], [aria-label="Sponsored"], [aria-label="Ad"], [aria-label="প্রায়োজিত"]'));
+        let isReelAd = false;
+        for (const el of main.querySelectorAll('a[href*="/ads/about"], [aria-label="Sponsored"], [aria-label="Ad"], [aria-label*="sponsored content" i], [aria-label="প্রায়োজিত"]')) {
+          const r = el.getBoundingClientRect();
+          if (r.top >= -100 && r.top <= window.innerHeight + 100) {
+            isReelAd = true;
+            break;
+          }
+        }
         if (!isReelAd) {
           for (const el of main.querySelectorAll('span, a[role="link"]')) {
-            const t = (el.textContent || '').trim();
+            const t = cleanZw(el.textContent || '');
             if (t && t.length <= 24 && SPONSORED_RE.test(t) && !isStyleHidden(el)) {
-              isReelAd = true;
-              break;
+              const r = el.getBoundingClientRect();
+              if (r.width >= 4 && r.top >= 0 && r.top <= window.innerHeight) {
+                isReelAd = true;
+                break;
+              }
             }
           }
         }
@@ -405,8 +459,19 @@
     if (!settings.features.fbAdBlocker && !settings.features.fbHideSuggested) return;
 
     let adsHiddenNow = 0;
-    const units = collectFeedUnits();
 
+    // Fast path: catch any feed post containing explicit a[href*="/ads/about"] directly
+    if (settings.features.fbAdBlocker) {
+      for (const marker of document.querySelectorAll('a[href*="/ads/about"], a[href*="ads/library"]')) {
+        if (marker.closest('[data-dueblocker-hidden]')) continue;
+        const card = findFeedPostCard(marker);
+        if (card && hideNode(card, 'feed-ad')) {
+          adsHiddenNow += 1;
+        }
+      }
+    }
+
+    const units = collectFeedUnits();
     for (const unit of units) {
       if (!unit || unit.dataset.dueblockerHidden) continue;
 
@@ -439,7 +504,7 @@
     scanTimer = setTimeout(() => {
       scanTimer = null;
       scanFacebookFeed();
-    }, 300);
+    }, 280);
   };
 
   const observer = new MutationObserver(() => {
