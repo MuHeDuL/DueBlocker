@@ -12,7 +12,11 @@
     enabled: true,
     disabledSites: [],
     noAutoplayAllowedSites: [],
+    malwareAllowedSites: [],
+    scamAllowedSites: [],
     features: {
+      malwareProtection: true,
+      scamProtection: true,
       youtubeAdBlocker: true,
       shortsBlocker: true,
       redirectShorts: true,
@@ -38,6 +42,8 @@
     sponsorCategories: ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro'],
     zapperRules: {},
     stats: {
+      malwareBlocked: 0,
+      scamsBlocked: 0,
       adsBlocked: 0,
       webAdsBlocked: 0,
       fbAdsBlocked: 0,
@@ -102,6 +108,8 @@
       enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_SETTINGS.enabled,
       disabledSites: Array.isArray(src.disabledSites) ? src.disabledSites : [],
       noAutoplayAllowedSites: Array.isArray(src.noAutoplayAllowedSites) ? src.noAutoplayAllowedSites : [],
+      malwareAllowedSites: Array.isArray(src.malwareAllowedSites) ? src.malwareAllowedSites : [],
+      scamAllowedSites: Array.isArray(src.scamAllowedSites) ? src.scamAllowedSites : [],
       features: mergedFeatures,
       sponsorCategories: Array.isArray(src.sponsorCategories) && src.sponsorCategories.length > 0
         ? src.sponsorCategories

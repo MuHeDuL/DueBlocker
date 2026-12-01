@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.5.0] — 2026-12-02
+
+### Added
+- **Malwarebytes-Style Security Shield (`Malware Protection` + `Scam & Phishing Protection`) & Warning System:**
+  - **100% Offline Threat Intelligence & DNR Rulesets (`src/shared/threat-intel.js`, `src/rules/malware_rules.json`, `src/rules/scam_rules.json`):** Added bundled MV3 DNR subresource blocking (`dueblocker_malware` 24 rules, `dueblocker_scam` 20 rules) and zero-lookup offline threat inspection covering cryptojacking miners, fake browser updates, PUP/dropper hosts, IP loggers, crypto giveaways, and brand-impersonation domains.
+  - **Real-Time Heuristic Engine (`src/scripts/security-shield.js`):** Detects brand-new zero-day threats locally at runtime: fake tech-support/virus lock screens (with automatic fullscreen exit), ClickFix / fake CAPTCHA clipboard shell-command traps, fake browser update `.exe`/`.ps1` baits, inline cryptojacker scripts, raw public-IP HTTP password forms, punycode `xn--` homographs, and typosquatted login impersonation pages.
+  - **Full-Screen Warning Page (`src/warning/blocked.html`, `blocked.css`, `blocked.js`):** Malwarebytes-style Malware (crimson) and Scam/Phishing (amber) shield interstitial displaying blocked website, category, detection source, reason, **`Go Back to Safety`** safe navigation, **`Allow once (this session)`**, and **`Do not block this site again`** permanent allowlist.
+  - **Popup, Control Center & Background Integration (`src/background.js`, `src/popup/popup.html`, `src/options/options.html`):** Added `Malware Protection` and `Scam & Phishing Protection` ON/OFF toggles, live `Malware Blocked` & `Scams Blocked` KPI cards, **Security Shield** panel with interactive allowlists and 1-click offline **Test Malware Warning** / **Test Scam Warning** buttons, plus DNR session/permanent allowlist overrides (`6001`–`6002`).
+
 ## [1.4.13] — 2026-12-02
 
 ### Security

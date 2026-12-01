@@ -1,8 +1,9 @@
 (function () {
   'use strict';
 
-  if (typeof importScripts === 'function' && !globalThis.WBlockConfig) {
-    importScripts('shared/config.js');
+  if (typeof importScripts === 'function') {
+    if (!globalThis.WBlockConfig) importScripts('shared/config.js');
+    if (!globalThis.WBlockThreatIntel) importScripts('shared/threat-intel.js');
   }
 
   const {
@@ -10,10 +11,13 @@
     STORAGE_KEY,
     GLOBAL_TRACKING_PARAMS,
     YOUTUBE_TRACKING_PARAMS,
+    normalizeHost,
+    isHostInList,
     getSettings,
     saveSettings,
     mergeSettings
   } = globalThis.WBlockConfig;
+  const { inspectUrlThreat } = globalThis.WBlockThreatIntel || {};
 
   const DNR_RULE_IDS = {
     GPC: 1001,
@@ -49,7 +53,9 @@
     AD_RECOVERY_RFPX_SCRIPT: 5018,
     AD_RECOVERY_HTMLLOAD_BLOCK: 5019,
     AD_RECOVERY_FOU_BLOCK: 5020,
-    AD_RECOVERY_BLOGHER_SCRIPT: 5021
+    AD_RECOVERY_BLOGHER_SCRIPT: 5021,
+    SECURITY_ALLOW_INITIATOR: 6001,
+    SECURITY_ALLOW_REQUEST: 6002
   };
   const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
 
@@ -59,6 +65,50 @@
   };
 
   const ZAP_MENU_ID = 'wblock-zap-element';
+  const SESSION_ALLOW_KEY = 'dueblockerSessionSecurityAllow';
+  const sessionAllowCache = { malware: new Set(), scam: new Set() };
+  let sessionAllowLoaded = false;
+  const tabSafeHistory = new Map();
+  const recentBlockedNavs = new Map();
+
+  const loadSessionAllows = async () => {
+    if (sessionAllowLoaded) return;
+    sessionAllowLoaded = true;
+    try {
+      if (api.storage && api.storage.session) {
+        const res = await api.storage.session.get(SESSION_ALLOW_KEY);
+        const raw = res && res[SESSION_ALLOW_KEY];
+        if (raw) {
+          for (const h of Array.isArray(raw.malware) ? raw.malware : []) sessionAllowCache.malware.add(h);
+          for (const h of Array.isArray(raw.scam) ? raw.scam : []) sessionAllowCache.scam.add(h);
+        }
+      }
+    } catch (_) {}
+  };
+
+  const persistSessionAllows = async () => {
+    try {
+      if (api.storage && api.storage.session) {
+        await api.storage.session.set({
+          [SESSION_ALLOW_KEY]: {
+            malware: Array.from(sessionAllowCache.malware),
+            scam: Array.from(sessionAllowCache.scam)
+          }
+        });
+      }
+    } catch (_) {}
+  };
+
+  const isSessionHostAllowed = async (host, category) => {
+    await loadSessionAllows();
+    const h = normalizeHost(host);
+    if (!h) return false;
+    const set = category === 'scam' ? sessionAllowCache.scam : sessionAllowCache.malware;
+    for (const allowed of set) {
+      if (h === allowed || h.endsWith('.' + allowed)) return true;
+    }
+    return false;
+  };
 
   // Bounded TTL caches for SponsorBlock, DeArrow & Return YouTube Dislike
   const sbCache = new Map();
@@ -251,16 +301,21 @@
   const buildRulesConfigSig = (s) => JSON.stringify({
     enabled: Boolean(s && s.enabled),
     disabledSites: s && Array.isArray(s.disabledSites) ? s.disabledSites : [],
+    malwareAllowedSites: s && Array.isArray(s.malwareAllowedSites) ? s.malwareAllowedSites : [],
+    scamAllowedSites: s && Array.isArray(s.scamAllowedSites) ? s.scamAllowedSites : [],
     gpc: Boolean(s && s.features && s.features.gpc),
     trackingCleaner: Boolean(s && s.features && s.features.trackingCleaner),
     noAutoplay: Boolean(s && s.features && s.features.noAutoplay),
     webAdBlocker: Boolean(s && s.features && s.features.webAdBlocker),
+    malwareProtection: Boolean(s && s.features && s.features.malwareProtection),
+    scamProtection: Boolean(s && s.features && s.features.scamProtection),
     bpcPaywallBypass: Boolean(s && s.features && s.features.bpcPaywallBypass),
     paywallCleaner: Boolean(s && s.features && s.features.paywallCleaner)
   });
 
   const syncBrowserRules = (force = false) => {
     syncQueue = syncQueue.then(async () => {
+      await loadSessionAllows();
       const settings = await getSettings();
       const sig = buildRulesConfigSig(settings);
       if (!force && sig === lastRulesConfigSig) return;
@@ -496,13 +551,45 @@
           );
         }
 
+        // High-priority DNR overrides for Security Shield allowlists (permanent + session allow)
+        const securityAllowed = Array.from(new Set([
+          ...excluded,
+          ...(settings.malwareAllowedSites || []),
+          ...(settings.scamAllowedSites || []),
+          ...Array.from(sessionAllowCache.malware),
+          ...Array.from(sessionAllowCache.scam)
+        ].map((s) => normalizeHost(s)).filter(Boolean)));
+        if (settings.enabled && securityAllowed.length > 0) {
+          addRules.push({
+            id: DNR_RULE_IDS.SECURITY_ALLOW_INITIATOR,
+            priority: 100,
+            action: { type: 'allow' },
+            condition: {
+              initiatorDomains: securityAllowed,
+              excludedResourceTypes: ['main_frame']
+            }
+          });
+          addRules.push({
+            id: DNR_RULE_IDS.SECURITY_ALLOW_REQUEST,
+            priority: 100,
+            action: { type: 'allow' },
+            condition: {
+              requestDomains: securityAllowed,
+              excludedResourceTypes: ['main_frame']
+            }
+          });
+        }
+
         if (typeof dnr.updateEnabledRulesets === 'function') {
           const wantWebAds = Boolean(settings.enabled && settings.features.webAdBlocker);
-          await dnr.updateEnabledRulesets(
-            wantWebAds
-              ? { enableRulesetIds: ['dueblocker_ads'] }
-              : { disableRulesetIds: ['dueblocker_ads'] }
-          ).catch(() => {});
+          const wantMalware = Boolean(settings.enabled && settings.features.malwareProtection);
+          const wantScam = Boolean(settings.enabled && settings.features.scamProtection);
+          const enableRulesetIds = [];
+          const disableRulesetIds = [];
+          (wantWebAds ? enableRulesetIds : disableRulesetIds).push('dueblocker_ads');
+          (wantMalware ? enableRulesetIds : disableRulesetIds).push('dueblocker_malware');
+          (wantScam ? enableRulesetIds : disableRulesetIds).push('dueblocker_scam');
+          await dnr.updateEnabledRulesets({ enableRulesetIds, disableRulesetIds }).catch(() => {});
         }
 
         try {
@@ -670,6 +757,74 @@
     });
   }
 
+  const buildWarningPageUrl = (targetUrl, category, source, reason) => {
+    const base = api.runtime.getURL('warning/blocked.html');
+    const qs = new URLSearchParams({
+      type: category === 'scam' ? 'scam' : 'malware',
+      url: String(targetUrl || ''),
+      source: String(source || 'Offline Threat Database'),
+      reason: String(reason || 'Suspicious or malicious activity detected.')
+    });
+    return `${base}?${qs.toString()}`;
+  };
+
+  const blockTabWithWarning = async (tabId, targetUrl, threat) => {
+    if (typeof tabId !== 'number' || !targetUrl || !threat) return false;
+    const now = Date.now();
+    const dedupeKey = `${tabId}:${targetUrl}`;
+    const lastTs = recentBlockedNavs.get(dedupeKey) || 0;
+    if (now - lastTs < 2500) {
+      await api.tabs.update(tabId, { url: buildWarningPageUrl(targetUrl, threat.category, threat.source, threat.reason) }).catch(() => {});
+      return true;
+    }
+    recentBlockedNavs.set(dedupeKey, now);
+    if (recentBlockedNavs.size > 100) {
+      recentBlockedNavs.delete(recentBlockedNavs.keys().next().value);
+    }
+
+    const statKey = threat.category === 'scam' ? 'scamsBlocked' : 'malwareBlocked';
+    queueStatIncrement(statKey, 1);
+    await api.tabs.update(tabId, {
+      url: buildWarningPageUrl(targetUrl, threat.category, threat.source, threat.reason)
+    }).catch(() => {});
+    return true;
+  };
+
+  if (api.tabs && api.tabs.onUpdated) {
+    api.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+      const nextUrl = changeInfo.url || (changeInfo.status === 'loading' && tab && tab.url);
+      if (!nextUrl || !/^https?:\/\//i.test(nextUrl)) return;
+      if (typeof inspectUrlThreat !== 'function') return;
+
+      const threat = inspectUrlThreat(nextUrl);
+      if (!threat) {
+        // Record safe non-warning HTTP(S) URL for Go Back to Safety fallback
+        tabSafeHistory.set(tabId, nextUrl);
+        if (tabSafeHistory.size > 200) {
+          tabSafeHistory.delete(tabSafeHistory.keys().next().value);
+        }
+        return;
+      }
+
+      const settings = await getSettings();
+      const host = normalizeHost(nextUrl);
+      if (!settings.enabled || isHostInList(host, settings.disabledSites)) return;
+      const enabledForCat = threat.category === 'scam'
+        ? Boolean(settings.features.scamProtection) && !isHostInList(host, settings.scamAllowedSites)
+        : Boolean(settings.features.malwareProtection) && !isHostInList(host, settings.malwareAllowedSites);
+      if (!enabledForCat) return;
+      if (await isSessionHostAllowed(host, threat.category)) return;
+
+      await blockTabWithWarning(tabId, nextUrl, threat);
+    });
+  }
+
+  if (api.tabs && api.tabs.onRemoved) {
+    api.tabs.onRemoved.addListener((tabId) => {
+      tabSafeHistory.delete(tabId);
+    });
+  }
+
   const handleMessage = async (request, sender) => {
     if (!sender || (sender.id && api.runtime.id && sender.id !== api.runtime.id)) {
       return { ok: false };
@@ -677,6 +832,43 @@
     if (!request || typeof request !== 'object') return { ok: false };
 
     switch (request.action) {
+      case 'wblock:security:isSessionAllowed': {
+        const allowed = await isSessionHostAllowed(request.host, request.category);
+        return { ok: true, allowed };
+      }
+      case 'wblock:security:blockTab': {
+        const tabId = sender && sender.tab ? sender.tab.id : undefined;
+        if (typeof tabId !== 'number') return { ok: false, blocked: false };
+        const blocked = await blockTabWithWarning(tabId, request.url, {
+          category: request.category,
+          source: request.source,
+          reason: request.reason
+        });
+        return { ok: true, blocked };
+      }
+      case 'wblock:security:allowSession': {
+        await loadSessionAllows();
+        const host = normalizeHost(request.host);
+        if (host) {
+          const set = request.category === 'scam' ? sessionAllowCache.scam : sessionAllowCache.malware;
+          set.add(host);
+          await persistSessionAllows();
+          await syncBrowserRules(true);
+        }
+        return { ok: true };
+      }
+      case 'wblock:security:goBack': {
+        const tabId = sender && sender.tab ? sender.tab.id : undefined;
+        if (typeof tabId === 'number') {
+          const prevSafe = tabSafeHistory.get(tabId);
+          if (prevSafe && /^https?:\/\//i.test(prevSafe)) {
+            await api.tabs.update(tabId, { url: prevSafe }).catch(() => {});
+          } else {
+            await api.tabs.update(tabId, { url: 'about:blank' }).catch(() => {});
+          }
+        }
+        return { ok: true };
+      }
       case 'wblock:noAutoplay:injectGate': {
         const tabId = sender && sender.tab ? sender.tab.id : undefined;
         const frameId = sender && typeof sender.frameId === 'number' ? sender.frameId : 0;

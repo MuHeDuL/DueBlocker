@@ -39,6 +39,16 @@
   const presetRecommended = document.getElementById('presetRecommended');
   const presetFocus = document.getElementById('presetFocus');
   const presetMinimal = document.getElementById('presetMinimal');
+  const malwareAllowedInput = document.getElementById('malwareAllowedInput');
+  const addMalwareAllowedBtn = document.getElementById('addMalwareAllowedBtn');
+  const malwareAllowedChips = document.getElementById('malwareAllowedChips');
+  const malwareAllowedCount = document.getElementById('malwareAllowedCount');
+  const scamAllowedInput = document.getElementById('scamAllowedInput');
+  const addScamAllowedBtn = document.getElementById('addScamAllowedBtn');
+  const scamAllowedChips = document.getElementById('scamAllowedChips');
+  const scamAllowedCount = document.getElementById('scamAllowedCount');
+  const testMalwareBtn = document.getElementById('testMalwareBtn');
+  const testScamBtn = document.getElementById('testScamBtn');
 
   let settings = null;
   let activeTab = 'all';
@@ -156,6 +166,8 @@
   const renderStats = () => {
     const s = settings.stats || {};
     const items = [
+      ['Malware Blocked', s.malwareBlocked],
+      ['Scams Blocked', s.scamsBlocked],
       ['YouTube Ads Blocked', s.adsBlocked],
       ['Web & Search Ads', s.webAdsBlocked],
       ['Facebook Ads', s.fbAdsBlocked],
@@ -213,6 +225,11 @@
           .some(([d, sels]) => d.toLowerCase().includes(q) || sels.some((s) => s.toLowerCase().includes(q)));
         if (hasDomainHit || hasZapHit) anyMatch = true;
       }
+      if (sec === 'security') {
+        const hasSecDomainHit = [...(settings.malwareAllowedSites || []), ...(settings.scamAllowedSites || [])]
+          .some((d) => d.toLowerCase().includes(q));
+        if (hasSecDomainHit) anyMatch = true;
+      }
       group.hidden = !anyMatch;
     }
     renderZapper();
@@ -268,6 +285,32 @@
         settings = await saveSettings(settings);
         render();
         showStatus(`Removed ${domain} from Autoplay Allowlist`);
+      }
+    );
+
+    renderDomainChips(
+      settings.malwareAllowedSites,
+      malwareAllowedChips,
+      malwareAllowedCount,
+      'No malware allowlist exceptions.',
+      async (domain) => {
+        settings.malwareAllowedSites = (settings.malwareAllowedSites || []).filter((d) => d !== domain);
+        settings = await saveSettings(settings);
+        render();
+        showStatus(`Removed ${domain} from Malware Allowlist`);
+      }
+    );
+
+    renderDomainChips(
+      settings.scamAllowedSites,
+      scamAllowedChips,
+      scamAllowedCount,
+      'No scam allowlist exceptions.',
+      async (domain) => {
+        settings.scamAllowedSites = (settings.scamAllowedSites || []).filter((d) => d !== domain);
+        settings = await saveSettings(settings);
+        render();
+        showStatus(`Removed ${domain} from Scam Allowlist`);
       }
     );
 
@@ -410,6 +453,30 @@
     }
   });
 
+  addMalwareAllowedBtn.addEventListener('click', () => addDomainToList(malwareAllowedInput, 'malwareAllowedSites', 'Malware Allowlist'));
+  malwareAllowedInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addDomainToList(malwareAllowedInput, 'malwareAllowedSites', 'Malware Allowlist');
+    }
+  });
+
+  addScamAllowedBtn.addEventListener('click', () => addDomainToList(scamAllowedInput, 'scamAllowedSites', 'Scam Allowlist'));
+  scamAllowedInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addDomainToList(scamAllowedInput, 'scamAllowedSites', 'Scam Allowlist');
+    }
+  });
+
+  testMalwareBtn.addEventListener('click', () => {
+    api.tabs.create({ url: 'https://malware.testing.dueblocker.local/#dueblocker-test-malware' }).catch(() => {});
+  });
+
+  testScamBtn.addEventListener('click', () => {
+    api.tabs.create({ url: 'https://scam.testing.dueblocker.local/#dueblocker-test-scam' }).catch(() => {});
+  });
+
   toggleDisabledBulkBtn.addEventListener('click', () => {
     disabledSites.hidden = !disabledSites.hidden;
     toggleDisabledBulkBtn.textContent = disabledSites.hidden ? 'Bulk Edit' : 'Hide Bulk';
@@ -479,6 +546,8 @@
       ...DEFAULT_SETTINGS,
       disabledSites: [],
       noAutoplayAllowedSites: [],
+      malwareAllowedSites: [],
+      scamAllowedSites: [],
       sponsorCategories: [...DEFAULT_SETTINGS.sponsorCategories],
       zapperRules: {}
     }));

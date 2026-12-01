@@ -14,7 +14,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>DueBlocker</h1>
-            <span class="version-badge" id="extVersion">v1.4.13</span>
+            <span class="version-badge" id="extVersion">v1.5.0</span>
           </div>
           <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
@@ -32,6 +32,10 @@
         <button class="nav-item" data-tab="overview">
           <span class="nav-dot dot-indigo"></span>
           <span>Overview &amp; Stats</span>
+        </button>
+        <button class="nav-item" data-tab="security">
+          <span class="nav-dot dot-rose"></span>
+          <span>Security Shield</span>
         </button>
         <button class="nav-item" data-tab="youtube">
           <span class="nav-dot dot-red"></span>
@@ -111,6 +115,75 @@
               <button class="btn btn-sm btn-outline" id="presetRecommended">Recommended</button>
               <button class="btn btn-sm btn-outline" id="presetFocus">Strict Focus Mode</button>
               <button class="btn btn-sm btn-outline" id="presetMinimal">Minimal Ads-Only</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECURITY SHIELD -->
+        <section class="panel-group" data-section="security">
+          <div class="section-head">
+            <div>
+              <h2>Security Shield (Malware &amp; Scam Protection)</h2>
+              <p>Malwarebytes-style offline blocklists, real-time heuristic detection, and full-screen threat warnings — zero browsing data leaves your device.</p>
+            </div>
+            <span class="section-badge badge-rose">Real-Time Shield</span>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <h3>Threat Shields</h3>
+              <div class="toggle-list">
+                <label class="toggle-row" data-search="malware protection virus trojan cryptojacking clickfix download">
+                  <div class="t-meta">
+                    <span class="t-title">Malware Protection <span class="inline-chip">Offline + Heuristics</span></span>
+                    <span class="t-desc">Blocks cryptojacking miners, fake browser updates, ClickFix clipboard traps &amp; malware hosts</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="malwareProtection" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="scam phishing tech support lookalike typosquat">
+                  <div class="t-meta">
+                    <span class="t-title">Scam &amp; Phishing Protection</span>
+                    <span class="t-desc">Detects fake tech-support lock screens, credential phishing, IP loggers &amp; brand lookalikes</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="scamProtection" /><span class="slider"></span></span>
+                </label>
+              </div>
+              <div class="test-shield-row">
+                <span class="t-desc">Test the full-screen Warning System safely offline:</span>
+                <div class="preset-buttons">
+                  <button class="btn btn-xs btn-danger-outline" id="testMalwareBtn">Test Malware Warning</button>
+                  <button class="btn btn-xs btn-warn-outline" id="testScamBtn">Test Scam Warning</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Security Allowlists</h3>
+              <p class="desc">Domains you explicitly chose to trust via "Do not block this site again".</p>
+
+              <div class="allow-sub">
+                <div class="card-head-row">
+                  <span class="t-title">Malware Allowlist <span class="count-pill" id="malwareAllowedCount">0</span></span>
+                </div>
+                <div class="domain-adder">
+                  <input type="text" id="malwareAllowedInput" placeholder="trusted-site.com" autocomplete="off" />
+                  <button class="btn btn-xs btn-outline" id="addMalwareAllowedBtn">+ Add</button>
+                </div>
+                <div class="chip-list" id="malwareAllowedChips"></div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="allow-sub">
+                <div class="card-head-row">
+                  <span class="t-title">Scam Allowlist <span class="count-pill" id="scamAllowedCount">0</span></span>
+                </div>
+                <div class="domain-adder">
+                  <input type="text" id="scamAllowedInput" placeholder="trusted-site.com" autocomplete="off" />
+                  <button class="btn btn-xs btn-outline" id="addScamAllowedBtn">+ Add</button>
+                </div>
+                <div class="chip-list" id="scamAllowedChips"></div>
+              </div>
             </div>
           </div>
         </section>

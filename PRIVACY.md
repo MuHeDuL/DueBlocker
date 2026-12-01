@@ -2,8 +2,8 @@
 
 **DueBlocker** does not collect, sell, log, or transmit personal browsing history, user accounts, or analytics.
 
-## Local Storage
-All settings, paused sites, No-Autoplay allowlists, Element Zapper CSS selectors, and local block counters are stored exclusively on your device via `browser.storage.local` / `chrome.storage.local`.
+## Local Storage & Offline Security Shield
+All settings, paused sites, No-Autoplay / Security allowlists, Element Zapper CSS selectors, and local block counters are stored exclusively on your device via `browser.storage.local` / `chrome.storage.local`. Malware Protection and Scam & Phishing Protection run 100% locally inside your browser using bundled rulesets and heuristics — visited URLs are never sent to external threat-lookup servers.
 
 ## Network Requests
 When enabled by the user, DueBlocker makes optional requests only to:
