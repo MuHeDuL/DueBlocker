@@ -1,0 +1,930 @@
+(function () {
+  'use strict';
+
+  const cfg = globalThis.WBlockConfig;
+  if (!cfg || cfg.isCloudflareChallenge()) return;
+  if (!/^https?:$/i.test(location.protocol)) return;
+
+  const { api, getSettings, normalizeHost, isHostInList } = cfg;
+  const host = normalizeHost(location.hostname);
+
+  const BPC_EXCLUDED_HOSTS = [
+    'google.com', 'youtube.com', 'youtu.be', 'facebook.com', 'fb.com',
+    'twitter.com', 'x.com', 'instagram.com', 'reddit.com', 'wikipedia.org',
+    'github.com'
+  ];
+  if (isHostInList(host, BPC_EXCLUDED_HOSTS) || /(^|\.)google\./i.test(host) || /(^|\.)amazon\./i.test(host)) {
+    return;
+  }
+
+  // Safe DOMParser-based HTML sanitizer (compatible with BPC dompurify_options)
+  const DANGEROUS_TAGS = new Set(['SCRIPT', 'OBJECT', 'BASE', 'META', 'LINK', 'NOSCRIPT', 'APPLET']);
+  const ALLOWED_CUSTOM_TAGS = new Set(['AMP-IMG', 'EMBED', 'IFRAME', 'LIST', 'STORY']);
+  const ALLOWED_CUSTOM_ATTRS = new Set(['allow', 'allowfullscreen', 'frameborder', 'itemprop', 'layout', 'target']);
+
+  const sanitizeHtml = (html, opts = {}) => {
+    if (!html || typeof html !== 'string') return '';
+    const extraTags = new Set(ALLOWED_CUSTOM_TAGS);
+    if (Array.isArray(opts.ADD_TAGS)) {
+      for (const t of opts.ADD_TAGS) extraTags.add(String(t).toUpperCase());
+    }
+    const extraAttrs = new Set(ALLOWED_CUSTOM_ATTRS);
+    if (Array.isArray(opts.ADD_ATTR)) {
+      for (const a of opts.ADD_ATTR) extraAttrs.add(String(a).toLowerCase());
+    }
+
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const cleanNode = (root) => {
+      const nodes = Array.from(root.querySelectorAll('*'));
+      for (const el of nodes) {
+        const tag = el.tagName;
+        if (DANGEROUS_TAGS.has(tag)) {
+          el.remove();
+          continue;
+        }
+        if ((tag === 'IFRAME' || tag === 'EMBED') && !extraTags.has(tag)) {
+          el.remove();
+          continue;
+        }
+        for (const attr of Array.from(el.attributes)) {
+          const name = attr.name.toLowerCase();
+          const val = (attr.value || '').trim();
+          if (name.startsWith('on')) {
+            el.removeAttribute(attr.name);
+            continue;
+          }
+          if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(?:javascript|vbscript|data:text\/html)/i.test(val.replace(/[\s\u0000-\u001F]+/g, ''))) {
+            el.removeAttribute(attr.name);
+            continue;
+          }
+          if (name === 'srcdoc') {
+            el.removeAttribute(attr.name);
+          }
+        }
+      }
+    };
+    if (doc.body) cleanNode(doc.body);
+    return doc.body ? doc.body.innerHTML : '';
+  };
+
+  const DOMPurify = { sanitize: sanitizeHtml };
+  const dompurify_loaded = true;
+
+  const startBpc = () => {
+    const ext_chromium = navigator.userAgent.toLowerCase().includes('chrome');
+    const mobile = navigator.userAgent.toLowerCase().includes('mobile');
+    let domain;
+    let func_post;
+    let fetch_headers;
+    let bg2csData_fetch;
+    const data_ext_fetch = [];
+    let data_ext_fetch_id = 0;
+    let csDone;
+    let csDoneOnce;
+    let runOnce;
+    let cs_param = {};
+    const dompurify_options = {
+      ADD_TAGS: ['amp-img', 'embed', 'iframe', 'list', 'story'],
+      ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'itemprop', 'layout', 'target']
+    };
+
+    const gmFetch = async (url, options = {}) => {
+      const res = await api.runtime.sendMessage({
+        action: 'wblock:bpc:fetch',
+        url,
+        options
+      }).catch(() => ({ ok: false, status: 0, text: '' }));
+      const txt = res && typeof res.text === 'string' ? res.text : '';
+      return {
+        ok: Boolean(res && res.ok),
+        status: (res && res.status) || 0,
+        text: () => Promise.resolve(txt)
+      };
+    };
+
+    const clearCookiesForDomain = (dom) => {
+      try {
+        document.cookie.split(';').forEach((c) => {
+          const name = c.split('=')[0].trim();
+          document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=${dom}`;
+          document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+        });
+      } catch (_) {}
+    };
+
+    const matchDomain = (domains, hostname = window.location.hostname) => {
+      if (typeof domains === 'string') domains = [domains];
+      return domains.find((d) => hostname === d || hostname.endsWith('.' + d)) || false;
+    };
+
+    const removeDOMElement = (...elements) => {
+      for (const el of elements) {
+        if (el) el.remove();
+      }
+    };
+
+    const hideDOMElement = (...elements) => {
+      for (const el of elements) {
+        if (el) el.style = 'display:none !important;';
+      }
+    };
+
+    const hideDOMStyle = (selector, id = 1) => {
+      const style = document.querySelector('head > style#bpc_ext' + id);
+      if (!style && document.head) {
+        const sheet = document.createElement('style');
+        sheet.id = 'bpc_ext' + id;
+        sheet.innerText = selector + ' {display: none !important;}';
+        document.head.appendChild(sheet);
+      }
+    };
+
+    const addStyle = (css, id = 1) => {
+      const style = document.querySelector('head > style#bpc_add' + id);
+      if (!style && document.head) {
+        const sheet = document.createElement('style');
+        sheet.id = 'bpc_add' + id;
+        sheet.innerText = css;
+        document.head.appendChild(sheet);
+      }
+    };
+
+    const waitDOMElement = (selector, tagName = '', callback, multiple = false) => {
+      new window.MutationObserver(function (mutations) {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (!tagName || node.tagName === tagName) {
+              if (node.matches && node.matches(selector)) {
+                callback(node);
+                if (!multiple) this.disconnect();
+              }
+            }
+          }
+        }
+      }).observe(document, { subtree: true, childList: true });
+    };
+
+    const waitDOMAttribute = (selector, tagName = '', attributeName = '', callback, multiple = false) => {
+      const targetNode = document.querySelector(selector);
+      if (!targetNode) return;
+      new window.MutationObserver(function (mutations) {
+        for (const mutation of mutations) {
+          if (mutation.target.attributes[attributeName]) {
+            callback(mutation.target);
+            if (!multiple) this.disconnect();
+          }
+        }
+      }).observe(targetNode, { attributes: true, attributeFilter: [attributeName] });
+    };
+
+    const urlHost = (url) => {
+      if (/^http/.test(url)) {
+        try { return new URL(url).hostname; } catch (_) {}
+      }
+      return url;
+    };
+
+    const matchUrlDomain = (domains, url) => matchDomain(domains, urlHost(url));
+
+    const makeFigure = (url, caption_text, img_attrib = {}, caption_attrib = {}) => {
+      const elem = document.createElement('figure');
+      const img = document.createElement('img');
+      img.src = url;
+      for (const attrib in img_attrib) {
+        if (img_attrib[attrib]) img.setAttribute(attrib, img_attrib[attrib]);
+      }
+      elem.appendChild(img);
+      if (caption_text) {
+        const caption = document.createElement('figcaption');
+        for (const attrib in caption_attrib) {
+          if (caption_attrib[attrib]) caption.setAttribute(attrib, caption_attrib[attrib]);
+        }
+        const cap_par = document.createElement('p');
+        cap_par.innerText = caption_text;
+        caption.appendChild(cap_par);
+        elem.appendChild(caption);
+      }
+      return elem;
+    };
+
+    const makeLink = (url, title, style = '') => {
+      const a_link = document.createElement('a');
+      a_link.href = url;
+      a_link.innerText = title;
+      if (style) a_link.style = style;
+      return a_link;
+    };
+
+    const header_nofix = (header, cond_sel = '', msg = 'DueBlocker BPC > no fix', url = '') => {
+      if (header && typeof header === 'string') header = document.querySelector(header);
+      if (header && !document.querySelector('div#bpc_nofix')) {
+        if (cond_sel) {
+          const elem = document.querySelectorAll(cond_sel);
+          if (elem.length) removeDOMElement(...elem);
+          else return false;
+        }
+        const nofix_div = document.createElement('div');
+        nofix_div.id = 'bpc_nofix';
+        nofix_div.style = 'margin: 20px; font-size: 20px; font-weight: bold; color: red;';
+        if (url) {
+          const url_link = document.createElement('a');
+          url_link.href = url;
+          url_link.innerText = msg;
+          if (!matchUrlDomain(window.location.hostname, url)) url_link.target = '_blank';
+          nofix_div.appendChild(url_link);
+        } else {
+          nofix_div.innerText = msg;
+        }
+        header.before(nofix_div);
+      }
+    };
+
+    const blockJsReferrer = () => {
+      if (document.head && !document.querySelector('head > meta[name="referrer"][content="no-referrer"]')) {
+        const meta = document.createElement('meta');
+        meta.name = 'referrer';
+        meta.content = 'no-referrer';
+        document.head.appendChild(meta);
+      }
+    };
+
+    const clearPaywall = (paywall, paywall_action) => {
+      if (!paywall) return;
+      if (!paywall_action) {
+        removeDOMElement(...paywall);
+      } else {
+        for (const elem of paywall) {
+          if (paywall_action.rm_class) elem.classList.remove(paywall_action.rm_class);
+          else if (paywall_action.rm_attrib) elem.removeAttribute(paywall_action.rm_attrib);
+        }
+      }
+    };
+
+    const randomInt = (max) => Math.floor(Math.random() * Math.floor(max));
+    const archiveRandomDomain = () => {
+      const tld_array = ['fo', 'is', 'li', 'md', 'ph', 'vn'];
+      return 'archive.' + tld_array[randomInt(6)];
+    };
+
+    const externalLink = (domains, ext_url_templ, url, text_fail = 'DueBlocker BPC > Full article text:\r\n') => {
+      const text_fail_div = document.createElement('div');
+      text_fail_div.id = 'bpc_archive';
+      text_fail_div.setAttribute('style', 'margin: 20px; font-size: 20px; font-weight: bold; color: red; line-height: normal;');
+      const span = document.createElement('span');
+      span.textContent = text_fail;
+      text_fail_div.appendChild(span);
+      for (const dom of domains) {
+        const ext_url = ext_url_templ.replace('{domain}', dom).replace('{url}', url.split('?')[0]);
+        const a_link = document.createElement('a');
+        a_link.innerText = dom;
+        a_link.href = ext_url;
+        a_link.target = '_blank';
+        text_fail_div.appendChild(document.createTextNode(' | '));
+        text_fail_div.appendChild(a_link);
+      }
+      return text_fail_div;
+    };
+
+    const archiveLink = (url, text_fail = 'BPC > Try for full article text:\r\n') => {
+      url = url.includes('/#/') ? encodeURIComponent(url.split('?')[0]) : url.split(/[#?]/)[0];
+      return externalLink(['archive.today', archiveRandomDomain()], 'https://{domain}?run=1&url={url}', url, text_fail);
+    };
+
+    const archiveLink_renew = (url, text_fail = 'BPC > Renew if text is incomplete:\r\n') => {
+      return externalLink([new URL(url).hostname], '{url}/again?url=' + window.location.href.split(/[#?]/)[0], url, text_fail);
+    };
+
+    const googleSearchToolLink = (url, text_fail = 'BPC > Try Rich Results test:\r\n') => {
+      return externalLink(['search.google.com'], 'https://search.google.com/test/rich-results?url={url}', encodeURIComponent(url), text_fail);
+    };
+
+    const check_loop = (interval = 2000) => {
+      let loop = true;
+      const loop_date = Number(sessionStorage.getItem('###_loop'));
+      if (!(loop_date && (Date.now() - loop_date < interval))) {
+        sessionStorage.setItem('###_loop', String(Date.now()));
+        loop = false;
+      }
+      return loop;
+    };
+
+    const refreshCurrentTab = (not_loop = true, not_loop_msg = true) => {
+      if (!not_loop || !check_loop(5000)) {
+        window.setTimeout(() => window.location.reload(), 500);
+      } else if (not_loop_msg) {
+        const header = (document.body && document.body.firstChild) || document.documentElement;
+        header_nofix(header, '', 'BPC > refresh loop stopped');
+      }
+    };
+
+    const refreshCurrentTab_bg = () => refreshCurrentTab(false);
+
+    const parseHtmlEntities = (encodedString) => {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString('<textarea>' + encodedString + '</textarea>', 'text/html');
+      return doc.querySelector('textarea').value;
+    };
+
+    const decode_utf8 = (str) => decodeURIComponent(escape(str));
+
+    const breakText = (str, headers = false) => {
+      str = str.replace(/(?:^|[A-Za-z\"\“\”\)])(\.+|\?|!)(?=[A-ZÖÜ\„\”\d][A-Za-zÀ-ÿ\„\d]{1,})/gm, '$&\n\n');
+      if (headers) str = str.replace(/(([a-z]{2,}|[\"\“]))(?=[A-Z](?=[A-Za-zÀ-ÿ]+))/gm, '$&\n\n');
+      return str;
+    };
+
+    const pageContains = (selector, text) => {
+      const elements = document.querySelectorAll(selector);
+      return Array.prototype.filter.call(elements, (el) => RegExp(text).test(el.textContent));
+    };
+
+    const getSourceJsonScript = (filter, attributes = ':not([src], [type])') => {
+      if (typeof filter === 'string') filter = new RegExp(filter);
+      for (const script of document.querySelectorAll('script' + attributes)) {
+        if (script.text.match(filter)) return script;
+      }
+      return false;
+    };
+
+    const getArticleJsonScript = () => {
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+        if (script.innerText.match(/"(articlebody|text)":/i)) return script;
+      }
+      return null;
+    };
+
+    const findKeyJson = (json, keys, min_val_len = 0) => {
+      let source = '';
+      const matchKey = (k) => typeof keys === 'string' ? k === keys : Array.isArray(keys) ? keys.includes(k) : keys instanceof RegExp ? keys.test(k) : false;
+      if (Array.isArray(json)) {
+        for (const elem of json) source = source || findKeyJson(elem, keys, min_val_len);
+      } else if (json && typeof json === 'object') {
+        for (const elem in json) {
+          const val = json[elem];
+          if (typeof val === 'string' && matchKey(elem)) {
+            if (val.length > min_val_len) return val;
+          } else if (Array.isArray(val) && val.length > 1 && matchKey(elem)) {
+            return val;
+          } else {
+            source = source || findKeyJson(val, keys, min_val_len);
+          }
+        }
+      }
+      return source;
+    };
+
+    const getNestedKeys = (obj, key) => {
+      if (obj && key in obj) return obj[key];
+      let value = obj;
+      for (const k of key.split('.')) {
+        value = value && value[k];
+        if (value == null) break;
+      }
+      return value;
+    };
+
+    const getSelectorLevel = (selector) => {
+      if (selector.replace(/,\s+/g, ',').match(/[>\s]+/) && !selector.includes(':has(>')) {
+        selector = selector.replace(/,\s+/g, ',').split(',').map((x) => x.match(/[>\s]+/) ? x + ', ' + x.split(/[>\s]+/).pop() : x).join(', ');
+      }
+      return selector;
+    };
+
+    const replaceTextFail = (url, article, proxy, text_fail) => {
+      if (!text_fail || !article) return;
+      let text_fail_div;
+      if (proxy && url.startsWith('https://archive.')) {
+        text_fail_div = archiveLink(url.replace(/^https:\/\/archive\.\w{2}\//, ''), text_fail);
+      } else {
+        text_fail_div = document.createElement('div');
+        text_fail_div.id = 'bpc_fail';
+        text_fail_div.setAttribute('style', 'margin: 0px 50px; font-weight: bold; color: red;');
+        text_fail_div.appendChild(document.createTextNode(text_fail));
+        if (proxy) {
+          const a_link = document.createElement('a');
+          a_link.innerText = url;
+          a_link.href = url;
+          a_link.target = '_blank';
+          text_fail_div.appendChild(a_link);
+        }
+      }
+      if (article.firstChild) article.firstChild.before(text_fail_div);
+      else article.appendChild(text_fail_div);
+    };
+
+    let selector_level;
+    const replaceDomElementExtSrc = (url, url_src, html, proxy, base64, selector, text_fail = '', selector_source = selector, selector_archive = selector) => {
+      const article = document.querySelector(selector);
+      const article_link = document.querySelector(selector_archive);
+      if (html) {
+        if (!proxy && base64) {
+          html = decode_utf8(atob(html));
+          selector_source = 'body';
+        }
+        const parser = new DOMParser();
+        window.setTimeout(() => {
+          if (url.startsWith('https://archive.') && url_src) {
+            const domain_archive = url.match(/^https:\/\/(archive\.\w{2})/)[1];
+            const pathname = new URL(url_src).pathname;
+            html = html
+              .replace(new RegExp('https:\\/\\/' + domain_archive.replace('.', '\\.') + '\\/o\\/\\w+\\/', 'g'), '')
+              .replace(new RegExp("(src=\"|background-image:url\\(')" + pathname.replace('/', '\\/'), 'g'), '$1https://' + domain_archive + pathname);
+          }
+          const doc = parser.parseFromString(DOMPurify.sanitize(html, dompurify_options), 'text/html');
+          if (selector_level) selector_source = getSelectorLevel(selector_source);
+          const article_new = doc.querySelector(selector_source);
+          if (article_new && article && article.parentNode) {
+            article_new.querySelectorAll('img[src][currentsourceurl^="http"]').forEach((e) => {
+              e.src = e.getAttribute('currentsourceurl');
+            });
+            if (url.startsWith('https://archive.')) {
+              let arch_dom = selector_archive !== selector ? (article_new.querySelector(selector_archive) || document.querySelector(selector_archive)) : article_new;
+              if (arch_dom) {
+                if (arch_dom.firstChild) arch_dom = arch_dom.firstChild;
+                const arch_div = document.createElement('div');
+                if (url_src) arch_div.appendChild(archiveLink_renew(url_src));
+                arch_div.appendChild(archiveLink(window.location.href.split(/[#?]/)[0], 'BPC > Full article text:\r\n'));
+                arch_div.style = 'margin: 0px 0px 30px;';
+                arch_dom.before(arch_div);
+              }
+            }
+            window.setTimeout(() => {
+              if (article.parentNode) {
+                article.parentNode.replaceChild(article_new, article);
+                if (func_post) func_post();
+              }
+            }, 200);
+          } else {
+            replaceTextFail(url, article_link, proxy, text_fail);
+          }
+        }, 800);
+      } else {
+        replaceTextFail(url, article_link, proxy, text_fail);
+      }
+    };
+
+    const replaceDomElementExt = (url, proxy, base64, selector, text_fail = '', selector_source = selector, selector_archive = selector) => {
+      const article = document.querySelector(selector);
+      const archive_match = url.match(/https:\/\/archive\.\w{2}\//);
+      if (!article) {
+        if (archive_match && document.body && document.body.firstChild) {
+          document.body.firstChild.before(archiveLink(window.location.href));
+        }
+        return;
+      }
+      if (proxy) {
+        selector_level = true;
+        if (!text_fail && archive_match) {
+          text_fail = 'BPC > Try for full article text:\r\n';
+        }
+        gmFetch(url, { headers: fetch_headers || {} })
+          .then((resp) => resp.text().then((html) => replaceDomElementExtSrc(url, '', html, true, base64, selector, text_fail, selector_source, selector_archive)))
+          .catch(() => replaceTextFail(url, document.querySelector(selector), true, text_fail));
+      } else {
+        fetch(url, { headers: fetch_headers })
+          .then((resp) => resp.ok ? resp.text().then((html) => replaceDomElementExtSrc(url, '', html, false, base64, selector, text_fail, selector_source)) : replaceTextFail(url, article, false, text_fail))
+          .catch(() => replaceTextFail(url, article, false, text_fail));
+      }
+    };
+
+    const getArchive = (url, paywall_sel, paywall_action = '', selector, text_fail = '', selector_source = selector, selector_archive = selector) => {
+      const url_archive = 'https://' + archiveRandomDomain() + '/' + (url.includes('/#/') ? encodeURIComponent(url.split('?')[0]) : url.split(/[#?]/)[0]);
+      const paywall = document.querySelectorAll(paywall_sel);
+      if (paywall.length && dompurify_loaded) {
+        clearPaywall(paywall, paywall_action);
+        csDoneOnce = true;
+        replaceDomElementExt(url_archive, true, false, selector, text_fail, selector_source, selector_archive);
+      }
+    };
+
+    const getJsonUrlText = (article, callback, article_id = '', key = '', url_rest = false, url_slash = false) => {
+      const json_url_dom = document.querySelector('head > link[rel="alternate"][type="application/json"][href]');
+      let json_url = json_url_dom ? json_url_dom.href : '';
+      if (!json_url && article_id) json_url = window.location.origin + '/wp-json/wp/v2/posts/' + article_id;
+      if (url_rest) json_url = json_url.replace('/wp-json/', '/?rest_route=/');
+      else if (url_slash) json_url = json_url.replace('/wp-json/', '//wp-json/');
+      if (!json_url) return;
+      fetch(json_url)
+        .then((r) => r.ok ? r.text() : '')
+        .then((html) => {
+          if (!html) return;
+          try {
+            const json = JSON.parse(html.replace(/<script>[\S\s]+<\/script>/g, ''));
+            const json_text = parseHtmlEntities(!key ? json.content.rendered : getNestedKeys(json, key));
+            if (json_text && json_text !== 'undefined') callback(json_text, article);
+          } catch (_) {}
+        })
+        .catch(() => {});
+    };
+
+    const getJsonUrlAdd = (json_text, article, art_options = {}) => {
+      const art_type = art_options.art_type || 'div';
+      let art_attrib = '';
+      if (art_options.art_class) art_attrib += ` class="${art_options.art_class}"`;
+      if (art_options.art_id) art_attrib += ` id="${art_options.art_id}"`;
+      if (art_options.art_style) art_attrib += ` style="${art_options.art_style}"`;
+      if (art_options.func_text) json_text = art_options.func_text(json_text);
+      const doc = new DOMParser().parseFromString(`<${art_type}${art_attrib}>${DOMPurify.sanitize(json_text, dompurify_options)}</${art_type}>`, 'text/html');
+      const article_new = doc.querySelector(art_type);
+      if (!article_new) return;
+      if (art_options.art_append || !article.parentNode) {
+        if (!art_options.art_hold) article.innerHTML = '';
+        article.appendChild(article_new);
+      } else {
+        article.parentNode.replaceChild(article_new, article);
+      }
+      if (func_post) func_post();
+    };
+
+    const getJsonUrl = (paywall_sel, paywall_action = '', article_sel, art_options = {}, article_id = '', key = '', url_rest = false, url_slash = false) => {
+      const paywall = document.querySelectorAll(paywall_sel);
+      const article = document.querySelector(article_sel);
+      if (paywall.length && article && dompurify_loaded) {
+        clearPaywall(paywall, paywall_action);
+        getJsonUrlText(article, (txt, art) => getJsonUrlAdd(txt, art, art_options), article_id, key, url_rest, url_slash);
+      }
+    };
+
+    const amp_iframes_replace = (weblink = false, source = '') => {
+      for (const amp_iframe of document.querySelectorAll('amp-iframe' + (source ? '[src*="' + source + '"]' : ''))) {
+        if (!weblink && amp_iframe.offsetHeight > 10) {
+          const elem = document.createElement('iframe');
+          elem.src = amp_iframe.getAttribute('src').replace(/^http:/, 'https:');
+          elem.style = `height: ${amp_iframe.offsetHeight}px; width: 100%; border: 0px;`;
+          amp_iframe.parentNode.replaceChild(elem, amp_iframe);
+        }
+      }
+    };
+
+    const amp_redirect_not_loop = (amphtml) => {
+      if (!check_loop()) window.location.href = amphtml.href;
+    };
+
+    const amp_redirect = (paywall_sel, paywall_action = '', amp_url = '') => {
+      const paywall = document.querySelectorAll(paywall_sel);
+      let amphtml = document.querySelector('head > link[rel="amphtml"]');
+      if (!amphtml && amp_url) amphtml = { href: amp_url };
+      if (paywall.length && amphtml) {
+        clearPaywall(paywall, paywall_action);
+        amp_redirect_not_loop(amphtml);
+      }
+    };
+
+    const amp_unhide_subscr_section = (amp_ads_sel = '', replace_iframes = true, amp_iframe_link = false, source = '') => {
+      removeDOMElement(...document.querySelectorAll('[subscriptions-section="content-not-granted"]'));
+      document.querySelectorAll('[subscriptions-section="content"]').forEach((e) => e.removeAttribute('subscriptions-section'));
+      if (amp_ads_sel) hideDOMStyle(amp_ads_sel, 5);
+      if (replace_iframes) amp_iframes_replace(amp_iframe_link, source);
+    };
+
+    const amp_unhide_access_hide = (amp_access = '', amp_access_not = '', amp_ads_sel = '', replace_iframes = true, amp_iframe_link = false, source = '') => {
+      document.querySelectorAll('[amp-access' + amp_access + '][amp-access-hide]:not([amp-access="error"], [amp-access^="message"], .piano)').forEach((e) => e.removeAttribute('amp-access-hide'));
+      if (amp_access_not) removeDOMElement(...document.querySelectorAll('[amp-access' + amp_access_not + ']'));
+      if (amp_ads_sel) hideDOMStyle(amp_ads_sel, 6);
+      if (replace_iframes) amp_iframes_replace(amp_iframe_link, source);
+    };
+
+    const ampToHtml = () => {
+      window.setTimeout(() => {
+        const canonical = document.querySelector('head > link[rel="canonical"][href]');
+        if (canonical) window.location.href = canonical.href;
+      }, 1000);
+    };
+
+    const ads_hide = () => {
+      const overlay = document.querySelector('body.didomi-popup-open');
+      if (overlay) overlay.classList.remove('didomi-popup-open');
+      hideDOMStyle('div.OUTBRAIN, div[id^="taboola-" i], div.ad-container, div[class*="-ad-container"], div[class*="_ad-container"], div.arc_ad, div[id^="poool-"]:empty, amp-ad', 10);
+    };
+
+    const leaky_paywall_unhide = () => {
+      if (document.querySelector('head > link[href*="/leaky-paywall"], script[src*="/leaky-paywall"], div[id^="issuem-leaky-paywall-"]')) {
+        const js_cookie = document.querySelector('script#leaky_paywall_cookie_js-js-extra');
+        if (js_cookie && js_cookie.text.includes('"post_container":"')) {
+          const post_sel = js_cookie.text.split('"post_container":"')[1].split('"')[0];
+          const post = post_sel && document.querySelector(post_sel);
+          if (post) post.removeAttribute('class');
+        }
+      }
+    };
+
+    // Site-specific bypass rules (adapted from Bypass Paywalls Clean Userscript)
+    const usa_mcc_domains = ['bnd.com', 'charlotteobserver.com', 'elnuevoherald.com', 'fresnobee.com', 'kansas.com', 'kansascity.com', 'kentucky.com', 'mcclatchydc.com', 'miamiherald.com', 'newsobserver.com', 'sacbee.com', 'star-telegram.com', 'thestate.com', 'tri-cityherald.com'];
+    const usa_lee_ent_domains = ['buffalonews.com', 'journalnow.com', 'journalstar.com', 'madison.com', 'nwitimes.com', 'omaha.com', 'richmond.com', 'stltoday.com', 'tucson.com', 'tulsaworld.com'];
+    const ca_torstar_domains = ['niagarafallsreview.ca', 'stcatharinesstandard.ca', 'thepeterboroughexaminer.com', 'therecord.com', 'thespec.com', 'thestar.com', 'wellandtribune.ca'];
+    const uk_reach_domains = ['dailyrecord.co.uk', 'express.co.uk', 'irishmirror.ie', 'mirror.co.uk'];
+    const uk_dmg_media_domains = ['dailymail.com', 'thisismoney.co.uk'];
+    const uk_iconic_media_domains = ['scotsman.com', 'yorkshirepost.co.uk'];
+    const usa_adv_local_domains = ['al.com', 'cleveland.com', 'lehighvalleylive.com', 'masslive.com', 'mlive.com', 'nj.com', 'oregonlive.com', 'pennlive.com', 'silive.com', 'syracuse.com'];
+    const usa_arizent_domains = ['americanbanker.com', 'accountingtoday.com', 'benefitnews.com', 'bondbuyer.com', 'dig-in.com', 'financial-planning.com', 'nationalmortgagenews.com'];
+    const usa_gannett_domains = ['usatoday.com', 'azcentral.com', 'cincinnati.com', 'commercialappeal.com', 'courier-journal.com', 'democratandchronicle.com', 'desmoinesregister.com', 'detroitnews.com', 'dispatch.com', 'freep.com', 'indystar.com', 'jacksonville.com', 'jsonline.com', 'knoxnews.com', 'news-press.com', 'northjersey.com', 'oklahoman.com', 'palmbeachpost.com', 'tennessean.com'];
+    const usa_mng_domains = ['bostonherald.com', 'denverpost.com', 'eastbaytimes.com', 'mercurynews.com', 'ocregister.com', 'pressenterprise.com', 'sandiegouniontribune.com', 'twincities.com'];
+    const usa_tribune_domains = ['baltimoresun.com', 'capitalgazette.com', 'chicagotribune.com', 'courant.com', 'dailypress.com', 'mcall.com', 'nydailynews.com', 'orlandosentinel.com', 'pilotonline.com', 'sun-sentinel.com'];
+    const usa_conde_nast_domains = ['architecturaldigest.com', 'bonappetit.com', 'cntraveler.com', 'epicurious.com', 'gq.com', 'newyorker.com', 'vanityfair.com', 'vogue.co.uk', 'vogue.com', 'wired.com'];
+    const ke_nation_domains = ['businessdailyafrica.com', 'nation.africa', 'monitor.co.ug', 'mwananchi.co.tz', 'mwanaspoti.co.tz', 'thecitizen.co.tz', 'theeastafrican.co.ke'];
+    const medium_custom_domains = ['medium.com', 'betterprogramming.pub', 'towardsdatascience.com'];
+
+    const cs_default = () => {
+      if (csDone || csDoneOnce) return;
+
+      if (matchDomain(medium_custom_domains) || document.querySelector('head > link[href*=".medium.com/"]')) {
+        const url = window.location.href;
+        const paywall = document.querySelector('article.meteredContent');
+        if (paywall) {
+          paywall.removeAttribute('class');
+          const header = paywall.querySelector('h1');
+          if (header) {
+            header.before(externalLink(['freedium-mirror.cfd'], 'https://{domain}/{url}', url, 'DueBlocker BPC > Full article:'));
+          }
+        }
+      } else if (window.location.hostname.match(/^www\.thelocal\.(at|ch|com|de|dk|es|fr|it|no|se)$/)) {
+        const paywall = document.querySelector('p#articleBodyForbidden');
+        if (paywall) {
+          removeDOMElement(paywall);
+          const article = document.querySelector('div#articleBody');
+          if (article) article.removeAttribute('style');
+        }
+      } else if (matchDomain(['crikey.com.au', 'smartcompany.com.au', 'themandarin.com.au'])) {
+        const article = document.querySelector('div.entry-content');
+        if (document.querySelector('div#pmc-zephr-paywall') && article) {
+          getJsonUrl('div#pmc-zephr-paywall', '', 'div.entry-content > p');
+          article.style['max-height'] = 'none';
+        }
+      } else if (matchDomain('asia.nikkei.com')) {
+        const paywall = document.querySelector('div#paywall-offer');
+        if (paywall) {
+          removeDOMElement(paywall);
+          const article = document.querySelector('div#article-body-preview > div');
+          const json_script = document.querySelector('script#__NEXT_DATA__');
+          if (article && json_script) {
+            try {
+              const json = JSON.parse(json_script.text);
+              const body = json && json.props && json.props.pageProps && json.props.pageProps.data && json.props.pageProps.data.body;
+              if (body) {
+                const doc = new DOMParser().parseFromString(DOMPurify.sanitize(body.includes('<div>') ? body : `<div>${body}</div>`, dompurify_options), 'text/html');
+                const artNew = doc.querySelector('div');
+                if (artNew && article.parentNode) article.parentNode.replaceChild(artNew, article);
+              }
+            } catch (_) {}
+          }
+        }
+      } else if (matchDomain('ft.com')) {
+        const paywall_sel = 'div#barrier-page';
+        if (document.querySelector(paywall_sel)) {
+          const url = window.location.href.split(/[#?]/)[0];
+          header_nofix('body', '', 'DueBlocker BPC > open full article (app)', url.replace('/www.', '/app.'));
+          getArchive(url, paywall_sel, '', 'div.n-layout__row--content', '', 'div[style*="article-body"]', 'body');
+        }
+        const html = document.querySelector('html[style*="overflow"]');
+        if (html) html.style.overflow = 'visible';
+      } else if (matchDomain('wsj.com') && !window.location.pathname.startsWith('/livecoverage/')) {
+        const paywall_sel = '.snippet-promotion, div[id*="-snippet-overlay"]';
+        if (document.querySelector(paywall_sel)) {
+          getArchive(window.location.href, paywall_sel, '', 'article section');
+        }
+      } else if (matchDomain('bloomberg.com')) {
+        document.querySelectorAll('html[class], body[class]').forEach((e) => e.removeAttribute('class'));
+        hideDOMStyle('div#fortress-container-root, div.canopy-container');
+      } else if (matchDomain('foreignaffairs.com')) {
+        window.setTimeout(() => {
+          removeDOMElement(document.querySelector('.paywall'), document.querySelector('.loading-indicator'), document.querySelector('.messages--container--bottom'));
+          document.querySelectorAll('.article-dropcap').forEach((e) => e.classList.add('loaded'));
+        }, 800);
+      } else if (matchDomain('foreignpolicy.com')) {
+        const ungated = document.querySelector('div.content-ungated');
+        if (ungated) {
+          removeDOMElement(ungated);
+          const gated = document.querySelector('div.content-gated');
+          if (gated) {
+            if (document.body.classList.contains('is-fp-insider')) getJsonUrl('div.content-gated', { rm_class: 'content-gated' }, 'div.content-gated');
+            else gated.classList.remove('content-gated');
+          }
+        }
+      } else if (matchDomain('businessinsider.com')) {
+        document.querySelectorAll('section.post-story-body-content div.lazy-holder[style] > img[class]').forEach((elem) => {
+          elem.removeAttribute('class');
+          elem.parentNode.removeAttribute('class');
+          elem.parentNode.removeAttribute('style');
+        });
+      } else if (matchDomain('businessinsider.jp')) {
+        const pw = document.querySelector('div.piano-paywall-container[hidden]');
+        if (pw) pw.removeAttribute('hidden');
+      } else if (matchDomain('forbes.com')) {
+        removeDOMElement(...document.querySelectorAll('div.halfway-hardwall-insertion-point'));
+        document.querySelectorAll('html[class], body[class]').forEach((e) => e.removeAttribute('class'));
+      } else if (matchDomain('telegraph.co.uk')) {
+        hideDOMStyle('[class^="subwall"], .advert, .commercial-unit');
+      } else if (matchDomain(['independent.co.uk', 'the-independent.com'])) {
+        hideDOMStyle('div.indy-paywall-banner');
+      } else if (matchDomain('theatlantic.com')) {
+        hideDOMStyle('aside#paywall, div[class^="LostInventoryMessage_"]');
+      } else if (matchDomain('nytimes.com')) {
+        hideDOMStyle('div#top-wrapper, div#bottom-wrapper, div#dock-container, div[data-testid="StandardAd"]');
+      } else if (matchDomain('washingtonpost.com')) {
+        hideDOMStyle('wp-ad-wrapper, div[data-qa$="-ad"], div[data-component="Ad"]');
+      } else if (matchDomain('statnews.com')) {
+        getArchive(window.location.href, 'div.restricted-content-breaker', '', '.the-content', '', 'main section, div[style*="counter-reset:"]');
+      } else if (matchDomain('project-syndicate.org')) {
+        if (!window.location.pathname.startsWith('/onpoint/')) {
+          getArchive(window.location.href, 'div.paywall--base', '', 'main > article');
+        }
+      } else if (matchDomain('puck.news')) {
+        getArchive(window.location.href, 'div.puck-article-page__paywall-slot', '', 'article');
+      } else if (matchDomain('nature.com')) {
+        getArchive(window.location.href, 'div.app-access-wall, h2#access-options', '', 'article');
+      } else if (matchDomain(['belfasttelegraph.co.uk', 'independent.ie'])) {
+        getArchive(window.location.href, 'div#flip-pay:not(:empty)', '', 'article section');
+      } else if (matchDomain('thediplomat.com')) {
+        const pw = document.querySelector('aside#tda-gated-appendix');
+        if (pw) {
+          removeDOMElement(pw, document.querySelector('section#tda-gated-body'));
+          const hidden = document.querySelector('aside[hidden] > div#app_story_content');
+          if (hidden) {
+            hidden.removeAttribute('style');
+            hidden.className = 'td-prose';
+            hidden.parentNode.removeAttribute('hidden');
+          }
+        }
+      } else if (matchDomain('economictimes.indiatimes.com')) {
+        const pw = document.querySelector('section.prime_paywall');
+        if (pw) {
+          removeDOMElement(pw);
+          const content = document.querySelector('div.content1, div.artText');
+          const full_text = document.querySelector('div.paywall.p1');
+          if (content && full_text) content.innerText = breakText(full_text.innerText);
+          addStyle('div.pageContent {height: auto !important;}');
+        }
+      } else if (matchDomain('financialexpress.com')) {
+        const pw = document.querySelector('div.paywall');
+        if (pw) pw.classList.remove('paywall');
+        hideDOMStyle('div.pcl-wrap');
+      } else if (matchDomain('hindustantimes.com')) {
+        const pw = document.querySelector('.paywall');
+        if (pw) pw.classList.remove('paywall');
+        document.querySelectorAll('.hide').forEach((e) => e.classList.remove('hide'));
+        hideDOMStyle('div.paywall-container');
+      } else if (matchDomain('indianexpress.com')) {
+        if (window.location.pathname.endsWith('/lite/')) {
+          amp_unhide_access_hide('="(usertrace.ruleEngineResponseDto.actionName = \'allow_access\')"', '', 'div.ev-premium-paywall');
+        } else {
+          const pw = document.querySelector('div.paywall[style]');
+          if (pw) { pw.removeAttribute('class'); pw.removeAttribute('style'); }
+        }
+      } else if (matchDomain('livemint.com')) {
+        const pw = document.querySelector('div.paywall');
+        if (pw) pw.classList.remove('paywall');
+        removeDOMElement(...document.querySelectorAll('div[class^="storyPaywall_paywallStory_"]'));
+      } else if (matchDomain('deccanherald.com')) {
+        if (!window.location.pathname.startsWith('/amp/')) amp_redirect('div.paywall');
+      } else if (matchDomain(['thehindu.com', 'thehindubusinessline.com'])) {
+        if (!window.location.pathname.endsWith('/amp/')) {
+          if (matchDomain('www.thehindu.com')) amp_redirect('div#artmeterpv');
+          else {
+            const pw = document.querySelector('body.articlepaywall');
+            if (pw) pw.classList.remove('articlepaywall');
+          }
+        }
+      } else if (matchDomain('thequint.com')) {
+        if (!window.location.pathname.startsWith('/amp/')) amp_redirect('div#paywall-widget', '', '/amp/story' + window.location.pathname);
+        else {
+          removeDOMElement(document.querySelector('div.paywall-card'));
+          const div_hidden = document.querySelector('div.qt-amp-story-container-class');
+          if (div_hidden) div_hidden.classList.remove('qt-amp-story-container-class');
+        }
+      } else if (matchDomain('outlookindia.com')) {
+        const pw = document.querySelector('div.paywall');
+        if (pw) {
+          removeDOMElement(pw);
+          const json_script = getArticleJsonScript();
+          if (json_script) {
+            try {
+              const json = JSON.parse(json_script.text);
+              const content = document.querySelector('div#articleBody');
+              if (json && json.articleBody && content) {
+                content.innerHTML = '';
+                const p = document.createElement('p');
+                p.innerText = parseHtmlEntities(json.articleBody).replace(/\n/g, '$&\r\n');
+                content.appendChild(p);
+              }
+            } catch (_) {}
+          }
+        }
+      } else if (matchDomain('interestingengineering.com')) {
+        const pw = document.querySelector('div#paywall-div');
+        if (pw) {
+          removeDOMElement(pw);
+          const json_script = document.querySelector('script[type="application/ld+json"]');
+          if (json_script) {
+            try {
+              const json = JSON.parse(json_script.text);
+              const art = json['@graph'] && json['@graph'].find((x) => x['@type'] === 'NewsArticle' && x.hasPart && x.hasPart.value);
+              const body = document.querySelector('div.body-content') || document.querySelector('div#article-content');
+              if (art && body) body.innerText = breakText(art.hasPart.value);
+            } catch (_) {}
+          }
+        }
+      } else if (matchDomain('science.org')) {
+        removeDOMElement(document.querySelector('div.alert-read-limit'));
+        document.body && document.body.classList.remove('alert-read-limit__overlay');
+      } else if (matchDomain('quora.com')) {
+        removeDOMElement(...document.querySelectorAll('div[class*="_overlay"]'));
+        document.querySelectorAll('div.content-monetization-wall').forEach((w) => w.classList.remove('content-monetization-wall'));
+      } else if (matchDomain('slideshare.net')) {
+        document.querySelectorAll('.limit-overlay').forEach((e) => e.classList.remove('limit-overlay'));
+      } else if (matchDomain('unherd.com')) {
+        removeDOMElement(document.querySelector('div#premiumpreview'));
+        const pc = document.querySelector('div#premiumcontent');
+        if (pc) pc.removeAttribute('id');
+      } else if (matchDomain('worldeconomics.com')) {
+        removeDOMElement(document.querySelector('div#paywall'));
+        document.querySelectorAll('div.blurred, div.blurredImage').forEach((e) => e.classList.remove('blurred', 'blurredImage'));
+        document.body && document.body.classList.remove('noscroll');
+      } else if (matchDomain('timeshighereducation.com')) {
+        removeDOMElement(document.querySelector('div.paywall-active'));
+        document.querySelectorAll('div.paywall-fade').forEach((e) => e.classList.remove('paywall-fade'));
+      } else if (matchDomain(usa_arizent_domains)) {
+        const gate = document.querySelector('.inline-gate');
+        if (gate) gate.classList.remove('inline-gate');
+        document.querySelectorAll('.inline-gated').forEach((e) => e.classList.remove('inline-gated'));
+      } else if (matchDomain(usa_adv_local_domains)) {
+        document.querySelectorAll('.article__paragraph--blur').forEach((e) => e.classList.remove('article__paragraph--blur'));
+      } else if (matchDomain(usa_lee_ent_domains.concat(ca_torstar_domains)) || document.querySelector('head > meta[name="tncms-access-version"]')) {
+        removeDOMElement(document.querySelector('div.subscriber-offers'), ...document.querySelectorAll('div.subscription-required, div.redacted-overlay'));
+        document.querySelectorAll('div.subscriber-only').forEach((elem) => {
+          if (elem.classList.contains('encrypted-content')) {
+            let decoded = '';
+            const t = elem.innerText;
+            for (let i = 0; i < t.length; i++) {
+              const s = t.charCodeAt(i);
+              decoded += (s >= 33 && s <= 126) ? String.fromCharCode(33 + (s - 33 + 47) % 94) : t.charAt(i);
+            }
+            const doc = new DOMParser().parseFromString('<div>' + DOMPurify.sanitize(decoded) + '</div>', 'text/html');
+            const cNew = doc.querySelector('div');
+            if (cNew && elem.parentNode) elem.parentNode.replaceChild(cNew, elem);
+          }
+          elem.removeAttribute('style');
+          elem.removeAttribute('class');
+        });
+      } else if (matchDomain(usa_mcc_domains) || document.querySelector('head > link[href^="https://mcclatchy-d.openx.net"]')) {
+        window.setTimeout(() => {
+          const pw = document.querySelector('p#yzwall');
+          if (pw) {
+            removeDOMElement(pw);
+            document.querySelectorAll('.yzfade, .yzarret').forEach((e) => e.removeAttribute('class'));
+          }
+        }, 800);
+      } else if (matchDomain(usa_mng_domains)) {
+        if (window.location.pathname.endsWith('/amp/')) amp_unhide_subscr_section('div.ampWrapperInside, div#paywall');
+        else getJsonUrl('#server-paywall', '', 'div.body-copy', { art_append: 1, art_class: 'body-copy' });
+      } else if (matchDomain(usa_tribune_domains)) {
+        getJsonUrl('div.sspw-wrapper', '', 'div.body-copy', { art_class: 'body-copy' });
+      } else if (matchDomain(usa_gannett_domains)) {
+        getArchive(window.location.href, 'aside.gnt_rb', '', 'article');
+      } else if (matchDomain(usa_conde_nast_domains)) {
+        document.querySelectorAll('div.map_wrapper').forEach((e) => { e.style.visibility = 'visible'; });
+        hideDOMStyle('aside.paywall-bar, div[class^="MessageBannerWrapper-"]');
+      } else if (matchDomain(ke_nation_domains)) {
+        removeDOMElement(...document.querySelectorAll('div.modal, [id*="wall"], section.wall-guard'));
+        document.querySelectorAll('.nmgp').forEach((e) => e.classList.remove('nmgp'));
+        document.querySelectorAll('aside[hidden]').forEach((e) => e.removeAttribute('hidden'));
+      } else if (matchDomain(uk_dmg_media_domains)) {
+        document.body && document.body.classList.remove('is-paywalled-article');
+      } else if (matchDomain(uk_iconic_media_domains)) {
+        const prem = document.querySelector('div.premium.no-entitlement');
+        if (prem) prem.classList.remove('premium', 'no-entitlement');
+      } else if (matchDomain(uk_reach_domains)) {
+        hideDOMStyle('div#pp-prompt');
+      } else if (document.querySelector('head > script[src*=".axate.io/"]')) {
+        const prem = document.querySelector('.premium, div[class*="-premium"]');
+        if (prem) prem.removeAttribute('class');
+      } else if (document.querySelector('head > link[href$=".wallkit.net"]')) {
+        const pw = document.querySelector('div.wkwp-paywall');
+        if (pw) pw.removeAttribute('class');
+        hideDOMStyle('div.wkwp-paywall-block');
+      } else {
+        csDone = true;
+      }
+
+      ads_hide();
+      leaky_paywall_unhide();
+    };
+
+    const run = () => {
+      for (let n = 0; n < 4; n++) {
+        setTimeout(() => cs_default(), n * 300);
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', run, { once: true });
+    } else {
+      run();
+    }
+  };
+
+  getSettings().then((settings) => {
+    if (!settings.enabled || isHostInList(host, settings.disabledSites)) return;
+    if (!settings.features.bpcPaywallBypass) return;
+    startBpc();
+  });
+})();

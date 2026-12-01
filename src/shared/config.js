@@ -5,7 +5,10 @@
   const STORAGE_KEY = 'dueblockerSettingsV1';
   const LEGACY_STORAGE_KEY = 'wblockSuiteSettingsV1';
 
+  const CURRENT_SCHEMA_VERSION = 2;
+
   const DEFAULT_SETTINGS = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     enabled: true,
     disabledSites: [],
     noAutoplayAllowedSites: [],
@@ -20,11 +23,13 @@
       playerCleaner: true,
       sponsorBlock: true,
       deArrow: true,
+      youtubeRyd: true,
       fbAdBlocker: true,
       fbHideSuggested: false,
       fbHideReels: false,
       noAutoplay: false,
       paywallCleaner: true,
+      bpcPaywallBypass: true,
       trackingCleaner: true,
       gpc: true
     },
@@ -74,30 +79,50 @@
 
   const mergeSettings = (raw) => {
     const src = raw && typeof raw === 'object' ? raw : {};
+    const oldSchema = Number(src.schemaVersion || 0);
+    const mergedFeatures = {
+      ...DEFAULT_SETTINGS.features,
+      ...(src.features && typeof src.features === 'object' ? src.features : {})
+    };
+    const mergedStats = {
+      ...DEFAULT_SETTINGS.stats,
+      ...(src.stats && typeof src.stats === 'object' ? src.stats : {})
+    };
+    // Migrate older v1.0/v1.1 settings cleanly once: keep autoplay ON by default
+    // and clear inflated v1.1.1 fbAdsBlocked count from data-ad-preview bug.
+    if (raw && oldSchema < CURRENT_SCHEMA_VERSION) {
+      mergedFeatures.noAutoplay = false;
+      mergedStats.fbAdsBlocked = 0;
+    }
     return {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
       enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_SETTINGS.enabled,
       disabledSites: Array.isArray(src.disabledSites) ? src.disabledSites : [],
       noAutoplayAllowedSites: Array.isArray(src.noAutoplayAllowedSites) ? src.noAutoplayAllowedSites : [],
-      features: {
-        ...DEFAULT_SETTINGS.features,
-        ...(src.features && typeof src.features === 'object' ? src.features : {})
-      },
+      features: mergedFeatures,
       sponsorCategories: Array.isArray(src.sponsorCategories) && src.sponsorCategories.length > 0
         ? src.sponsorCategories
         : [...DEFAULT_SETTINGS.sponsorCategories],
       zapperRules: src.zapperRules && typeof src.zapperRules === 'object' ? src.zapperRules : {},
-      stats: {
-        ...DEFAULT_SETTINGS.stats,
-        ...(src.stats && typeof src.stats === 'object' ? src.stats : {})
-      }
+      stats: mergedStats
     };
   };
 
   const getSettings = async () => {
     try {
       const data = await api.storage.local.get([STORAGE_KEY, LEGACY_STORAGE_KEY]);
-      if (data && data[STORAGE_KEY]) return mergeSettings(data[STORAGE_KEY]);
-      if (data && data[LEGACY_STORAGE_KEY]) return mergeSettings(data[LEGACY_STORAGE_KEY]);
+      if (data && data[STORAGE_KEY]) {
+        const merged = mergeSettings(data[STORAGE_KEY]);
+        if (Number(data[STORAGE_KEY].schemaVersion || 0) < CURRENT_SCHEMA_VERSION) {
+          await api.storage.local.set({ [STORAGE_KEY]: merged }).catch(() => {});
+        }
+        return merged;
+      }
+      if (data && data[LEGACY_STORAGE_KEY]) {
+        const migrated = mergeSettings(data[LEGACY_STORAGE_KEY]);
+        await api.storage.local.set({ [STORAGE_KEY]: migrated }).catch(() => {});
+        return migrated;
+      }
       return mergeSettings(null);
     } catch (_) {
       return mergeSettings(null);

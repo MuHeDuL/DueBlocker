@@ -17,8 +17,23 @@
   const SPONSORED_RE = /^(?:sponsored|প্রায়োজিত|প্রায়োজিত|publicidad|sponsorisé|anzeige|sponsorizzato|patrocinado|gesponsord|реклама)(?:\s*[·•].*)?$/i;
   const SUGGESTED_HEADER_RE = /^(?:suggested for you|reels and short videos|people you may know|আপনার জন্য সাজেস্ট করা|রিলস এবং শর্ট ভিডিও|আপনি হয়তো চিনতে পারেন)$/i;
 
+  const countTopLevelArticles = (el) => {
+    let count = 0;
+    for (const art of el.querySelectorAll('[role="article"]')) {
+      if (!art.parentElement || !art.parentElement.closest('[role="article"]')) {
+        count += 1;
+        if (count > 1) return count;
+      }
+    }
+    return count;
+  };
+
   const hideNode = (el, kind) => {
     if (!el || el.dataset.dueblockerHidden === kind) return false;
+    // Safety guard: never hide a container wrapping multiple posts or the whole feed
+    if (el.getAttribute('role') === 'feed' || el.getAttribute('role') === 'main') return false;
+    if (kind === 'feed-ad' && countTopLevelArticles(el) > 1) return false;
+
     el.dataset.dueblockerHidden = kind;
     el.style.setProperty('display', 'none', 'important');
     return true;
@@ -36,15 +51,6 @@
   };
 
   const applyFacebookCSS = () => {
-    try {
-      if (document.documentElement) {
-        document.documentElement.setAttribute(
-          'data-dueblocker-fb-adblock',
-          isSuiteActive() && settings.features.fbAdBlocker ? '1' : '0'
-        );
-      }
-    } catch (_) {}
-
     const styleId = 'dueblocker-fb-style';
     let el = document.getElementById(styleId);
     if (!isSuiteActive()) {
@@ -55,9 +61,8 @@
     const parts = [];
     if (settings.features.fbAdBlocker) {
       parts.push(`
-        [data-ad-preview],
-        [data-ad-comet-preview],
         a[href*="/ads/about"],
+        a[href*="ads/library"],
         [aria-label="Sponsored"],
         [aria-label="প্রায়োজিত"],
         [aria-label="প্রায়োজিত"] {
@@ -115,8 +120,6 @@
     return '';
   };
 
-  // Reads the exact visual string rendered on screen by sorting visible text
-  // node bounding boxes left-to-right (defeats CSS flex order, decoys, and pseudo-text).
   const readVisualLabel = (container) => {
     if (!container) return '';
 
@@ -206,27 +209,26 @@
   const isSponsoredFeedUnit = (unit) => {
     if (!unit) return false;
 
-    // 1. Direct ad links, tracking attributes & aria labels
+    // 1. Unambiguous ad disclosure links / aria labels (NOT data-ad-preview!)
     if (unit.querySelector(
-      'a[href*="/ads/about"], a[href*="ads/library"], a[href*="ad_id="], a[attributionsrc*="/ads/"], [data-ad-preview], [data-ad-comet-preview], [aria-label="Sponsored"], [aria-label="প্রায়োজিত"], [aria-label="প্রায়োজিত"]'
+      'a[href*="/ads/about"], a[href*="ads/library"], [aria-label="Sponsored"], [aria-label="প্রায়োজিত"], [aria-label="প্রায়োজিত"]'
     )) {
       return true;
     }
 
-    // 2. Check header subtitle links & spans (top area of post)
+    // 2. Visual bounding-box reconstruction on header subtitle elements
     const unitRect = unit.getBoundingClientRect();
     const candidates = unit.querySelectorAll('a[role="link"], a[attributionsrc], span[id], span[aria-labelledby]');
     let checked = 0;
     for (const el of candidates) {
       if (checked >= 20) break;
-      // Skip post body / comments far below header
       try {
         const r = el.getBoundingClientRect();
         if (unitRect.height > 0 && r.top - unitRect.top > 180) continue;
       } catch (_) {}
 
       const rawLen = (el.textContent || '').length;
-      if (rawLen > 180) continue;
+      if (rawLen > 160) continue;
       checked += 1;
 
       const aria = (el.getAttribute('aria-label') || '').trim();
@@ -246,9 +248,9 @@
     const headers = unit.querySelectorAll('span, h3, h4');
     let checked = 0;
     for (const el of headers) {
-      if (checked >= 12) break;
+      if (checked >= 10) break;
       const text = (el.textContent || '').trim();
-      if (!text || text.length > 60) continue;
+      if (!text || text.length > 50) continue;
       checked += 1;
       if (SUGGESTED_HEADER_RE.test(text)) return true;
     }
@@ -257,14 +259,19 @@
 
   const collectFeedUnits = () => {
     const set = new Set();
-    for (const el of document.querySelectorAll('div[data-pagelet^="FeedUnit"], div[aria-posinset]')) {
-      set.add(el);
-    }
     for (const article of document.querySelectorAll('[role="article"]')) {
-      // Avoid nested comment articles inside a post
       if (article.parentElement && article.parentElement.closest('[role="article"]')) continue;
-      const wrapper = article.closest('div[data-pagelet^="FeedUnit"], div[aria-posinset], div[role="feed"] > div');
-      set.add(wrapper || article);
+      const wrapper = article.closest('div[data-pagelet^="FeedUnit"], div[aria-posinset]');
+      if (wrapper && countTopLevelArticles(wrapper) === 1) {
+        set.add(wrapper);
+      } else {
+        set.add(article);
+      }
+    }
+    for (const el of document.querySelectorAll('div[data-pagelet^="FeedUnit"], div[aria-posinset]')) {
+      if (countTopLevelArticles(el) <= 1) {
+        set.add(el);
+      }
     }
     return Array.from(set);
   };
@@ -281,8 +288,9 @@
       const txt = (h.textContent || '').trim();
       if (!SPONSORED_RE.test(txt)) continue;
       let box = h.parentElement;
-      for (let i = 0; i < 6 && box && box !== rail; i++) {
-        if (box.querySelector('a[href*="l.facebook.com"], a[href*="/ads/"], img')) {
+      for (let i = 0; i < 5 && box && box !== rail; i++) {
+        const adLink = box.querySelector('a[href*="l.facebook.com"], a[href*="/ads/"], a[target="_blank"]');
+        if (adLink && box.querySelector('img')) {
           if (hideNode(box, 'rail-ad')) hiddenCount += 1;
           break;
         }
@@ -302,7 +310,6 @@
     for (const unit of units) {
       if (!unit || unit.dataset.dueblockerHidden) continue;
 
-      // Re-check if DOM hydrated more nodes since last pass (up to 8 passes)
       const sig = `${unit.children.length}:${(unit.textContent || '').length}`;
       const passes = Number(unit.dataset.dueblockerFbPasses || '0');
       if (unit.dataset.dueblockerFbSig === sig && passes >= 6) continue;
@@ -331,7 +338,7 @@
     scanTimer = setTimeout(() => {
       scanTimer = null;
       scanFacebookFeed();
-    }, 300);
+    }, 350);
   };
 
   const observer = new MutationObserver(() => {

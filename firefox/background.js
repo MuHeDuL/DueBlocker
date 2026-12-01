@@ -37,12 +37,14 @@
 
   const ZAP_MENU_ID = 'wblock-zap-element';
 
-  // Bounded TTL caches for SponsorBlock & DeArrow k-anonymity prefix queries
+  // Bounded TTL caches for SponsorBlock, DeArrow & Return YouTube Dislike
   const sbCache = new Map();
   const daCache = new Map();
+  const rydCache = new Map();
   const CACHE_MAX = 250;
   const SB_TTL_MS = 10 * 60 * 1000;
   const DA_TTL_MS = 15 * 60 * 1000;
+  const RYD_TTL_MS = 15 * 60 * 1000;
 
   const setBoundedCache = (map, key, value, ttlMs) => {
     if (map.size >= CACHE_MAX) {
@@ -144,6 +146,45 @@
     }));
 
     return result;
+  };
+
+  const fetchRydVotes = async (videoId) => {
+    if (!videoId || typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) return null;
+    const cached = getBoundedCache(rydCache, videoId);
+    if (cached !== undefined) return cached;
+    try {
+      const res = await fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${encodeURIComponent(videoId)}`, { method: 'GET' });
+      if (!res.ok) {
+        if (res.status === 404) setBoundedCache(rydCache, videoId, null, RYD_TTL_MS);
+        return null;
+      }
+      const data = await res.json();
+      if (data && typeof data.dislikes === 'number') {
+        setBoundedCache(rydCache, videoId, data, RYD_TTL_MS);
+        return data;
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const fetchBpcUrl = async (url, options = {}) => {
+    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+      return { ok: false, status: 0, text: '' };
+    }
+    try {
+      const fetchOpts = {
+        method: (options && options.method) || 'GET',
+        headers: (options && options.headers) || {}
+      };
+      if (options && options.body && fetchOpts.method !== 'GET' && fetchOpts.method !== 'HEAD') {
+        fetchOpts.body = options.body;
+      }
+      const res = await fetch(url, fetchOpts);
+      const text = await res.text();
+      return { ok: res.ok, status: res.status, text };
+    } catch (_) {
+      return { ok: false, status: 0, text: '' };
+    }
   };
 
   // Debounced stats accumulator
@@ -448,6 +489,13 @@
       case 'wblock:dearrow:getBatch': {
         const branding = await fetchDeArrowBatch(request.videoIds);
         return { ok: true, branding };
+      }
+      case 'wblock:ryd:get': {
+        const data = await fetchRydVotes(request.videoId);
+        return { ok: Boolean(data), data };
+      }
+      case 'wblock:bpc:fetch': {
+        return fetchBpcUrl(request.url, request.options);
       }
       case 'wblock:stat': {
         queueStatIncrement(request.key, request.delta || 1);
