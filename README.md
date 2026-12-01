@@ -1,6 +1,8 @@
 # DueBlocker
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension for **Chromium**, **Firefox / Gecko**, and **Safari** — combining YouTube Premium-style ad & Shorts removal, Facebook Sponsored ad blocking, SponsorBlock, DeArrow, optional No-Autoplay media gating, soft-paywall cleanup, tracking URL stripping, and an interactive Element Zapper.
+**Official Repository:** [https://github.com/MuHeDuL/DueBlocker](https://github.com/MuHeDuL/DueBlocker)
+
+A fast, lightweight, zero-dependency **Manifest V3** browser extension for **Chromium**, **Firefox / Gecko**, and **Safari** — combining a **787-rule native DNR Web & Search Ad Blocker**, YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, **Bypass Paywalls Clean**, optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
 
 ---
 
@@ -23,10 +25,10 @@ Pick the folder or package that matches your browser:
 
 ### Step 1: Download or Clone This Repository
 ```bash
-git clone https://github.com/MuHeDuL/custom_blocker.git
-cd custom_blocker
+git clone https://github.com/MuHeDuL/DueBlocker.git
+cd DueBlocker
 ```
-*(Or click **Code → Download ZIP** on GitHub and extract it.)*
+*(Or click **Code → Download ZIP** on [GitHub](https://github.com/MuHeDuL/DueBlocker) and extract it.)*
 
 ---
 
@@ -37,7 +39,7 @@ cd custom_blocker
    - Edge: `edge://extensions`
 2. Turn ON **Developer mode** (top-right toggle).
 3. Click **Load unpacked**.
-4. Select the **`chromium/`** folder inside `custom_blocker/`.
+4. Select the **`chromium/`** folder inside `DueBlocker/`.
 5. Pin **DueBlocker** to your toolbar and refresh any open tabs.
 
 > **Brave Users:** On YouTube, turn **off** Brave Shields (click the lion icon in the address bar) if you use DueBlocker's YouTube Ad Blocker, so two adblockers don't conflict and trigger YouTube's *"Experiencing interruptions?"* delay.
@@ -63,32 +65,32 @@ Follow the step-by-step Xcode conversion guide in **[SAFARI_SETUP.md](./SAFARI_S
 
 Click the **DueBlocker** icon in your browser toolbar at any time to control everything:
 
-- **Master Switch (top-right):** Instantly pause or resume the entire extension.
-- **Pause Site:** Disable all features on the current website only.
+- **Master Switch (top-right):** Instantly pause or resume the entire extension (including static DNR rulesets).
+- **Pause Site:** Disable all features and inject high-priority `allow` DNR overrides on the current website only.
 - **Allow Play:** Allow media autoplay on the current website when *Block Media Autoplay* is enabled.
 - **Zap Element:** Click this button (or right-click anywhere on a page → **Zap Element (DueBlocker)**), hover over any annoying banner/box/sidebar, press `↑` to expand to its parent container, and click to permanently hide it on that site.
 - **YouTube Suite:**
-  - **YouTube Ad Blocker:** Prunes player & feed ad data (`MAIN` world) before playback and prevents blank ad slots on the Home feed.
+  - **YouTube Ad Blocker:** Prunes player & feed ad data (`MAIN` world) before playback without triggering DNR `"Experiencing interruptions?"` delays, and removes blank ad slots on the Home feed.
   - **Shorts Blocker + Redirect `/shorts/` to Watch:** Hides all Shorts UI and converts `/shorts/<id>` links into the normal video player.
   - **Tube & Player Cleaners:** Hides promo banners, merch shelves, endscreen cards, watermarks, and paid-promo overlays.
   - **SponsorBlock, DeArrow & Return YouTube Dislike:** Auto-skips creator sponsor segments (with **Undo** toast), cleans clickbait titles/thumbnails, and restores dislike counts via `returnyoutubedislikeapi.com`.
 - **Facebook:**
-  - **Facebook Ad Blocker:** Detects and hides Sponsored feed posts (via `/ads/about` disclosure signals and visual bounding-box reconstruction for "Sponsored" / "প্রায়োজিত") plus Sponsored right-rail cards without blocking organic posts.
+  - **Facebook Ad Blocker:** Detects and hides Sponsored feed posts (via `/ads/about` disclosure signals, `/t45.1600-4/` ad creative CDN URLs, `[data-ad-rendering-role="cta-"]` external CTA links, and multi-locale "Sponsored" / "Ad" / "প্রায়োজিত" header labels), Right-Rail `<section>` Sponsored cards, and Reels ads without touching organic News Feed posts.
   - **Hide Suggested & Reels Cards:** Optional toggle to clean "Suggested for you" and Reels feed cards.
 - **Web & Privacy:**
-  - **Web & Search Ad Blocker:** Native MV3 `declarativeNetRequest` + cosmetic ad & tracker blocker across all websites, Google Search / Bing / DuckDuckGo sponsored results, NYTimes, The Athletic, analytics/telemetry beacons, and ad-test suites (with per-site Pause bypass).
+  - **Web & Search Ad Blocker:** Native MV3 `declarativeNetRequest` (787 cross-browser rules covering ad networks, Amazon S3 ad buckets, telemetry/RUM/OEM trackers, CMP cookie nags, and crypto miners) plus cosmetic cleanup for Google Search, Bing, DuckDuckGo, Yahoo Search, NYTimes, The Athletic, Variety, Prothom Alo, and empty `"Advertisement"` / `data-lang="বিজ্ঞাপন"` ad wrappers.
   - **Block Media Autoplay:** Off by default so videos play normally everywhere; toggle ON anytime to block unwanted media autoplay until you click or press Space/`k`.
   - **Paywall & Nag Cleaner:** Removes common soft-paywall overlays and scroll locks.
-  - **Bypass Paywalls Clean:** Site-specific article/paywall bypass module (`bpc-paywall.js`, adapted from Bypass Paywalls Clean Userscript) with its own ON/OFF toggle.
-  - **Tracking URL Cleaner & GPC:** Strips `utm_*`, `fbclid`, `gclid`, YouTube `si`/`pp`, and sends `Sec-GPC: 1`.
-- **Advanced:** Opens the full settings page to hide YouTube Comments / Related sidebar / Home feed, hide Facebook Reels links, pick SponsorBlock categories, edit paused domains, manage Element Zapper rules, and Export/Import JSON settings.
+  - **Bypass Paywalls Clean:** Site-specific article/paywall bypass module (`bpc-paywall.js`) with its own ON/OFF toggle.
+  - **Tracking URL Cleaner & GPC:** Strips `utm_*`, `fbclid`, `gclid`, YouTube `si`/`pp`, Spotify `si`, and sends `Sec-GPC: 1`.
+- **Live Counters & Advanced Settings:** Footer displays live `YT`, `Web`, `FB`, and `Shorts` blocked counts; **Advanced** opens the full settings page to hide YouTube Comments / Related sidebar / Home feed, hide Facebook Reels links, pick SponsorBlock categories, edit paused domains, manage Element Zapper rules, and Export/Import JSON settings.
 
 ---
 
 ## Folder Overview
 
 ```text
-custom_blocker/
+DueBlocker/
 ├── chromium/                       # Ready-to-load extension for Chrome, Brave, Edge, Vivaldi, Opera
 ├── firefox/                        # Ready-to-load extension for Firefox, Zen, Floorp, LibreWolf, Waterfox
 ├── safari/                         # Safari WebExtension build ready for Xcode converter
@@ -147,8 +149,9 @@ See **[CHANGELOG.md](./CHANGELOG.md)** for full release notes.
 
 ## Privacy & Credits
 
-- **Privacy:** Zero telemetry or tracking. All settings stay locally in browser storage; SponsorBlock/DeArrow queries use 4-character SHA-256 hash prefixes (`k`-anonymity). See [PRIVACY.md](./PRIVACY.md).
+- **Privacy:** Zero telemetry or tracking. All settings stay locally in browser storage; optional SponsorBlock/DeArrow queries use 4-character SHA-256 hash prefixes (`k`-anonymity), and Return YouTube Dislike queries only the current video ID when enabled. See [PRIVACY.md](./PRIVACY.md).
 - **Credits:**
   - `no-autoplay-gate.js` adapted from **wBlock** (`wBlock Scripts`).
+  - `bpc-paywall.js` adapted from **Bypass Paywalls Clean**.
   - Dislike counts powered by [Return YouTube Dislike](https://returnyoutubedislikeapi.com/).
   - Sponsor & branding data powered by [SponsorBlock](https://sponsor.ajay.app/) and [DeArrow](https://dearrow.ajay.app/).

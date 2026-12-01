@@ -9,8 +9,8 @@ Safari requires WebExtensions to be wrapped in an Xcode project using Apple's `s
 Clone this repository on your Mac and run:
 
 ```bash
-git clone https://github.com/MuHeDuL/custom_blocker.git
-cd custom_blocker
+git clone https://github.com/MuHeDuL/DueBlocker.git
+cd DueBlocker
 xcrun safari-web-extension-converter ./safari \
   --project-location ./safari-xcode \
   --app-name "DueBlocker" \
