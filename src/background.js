@@ -190,20 +190,34 @@
     return null;
   };
 
+  const BPC_ALLOWED_ARCHIVE_HOSTS = new Set([
+    'archive.today', 'archive.ph', 'archive.is', 'archive.md', 'archive.li', 'archive.vn',
+    'web.archive.org', 'archive.org'
+  ]);
+
+  const isDisallowedFetchHost = (hostname) => {
+    const h = String(hostname || '').toLowerCase();
+    if (!h) return true;
+    if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === '0.0.0.0') return true;
+    if (/^(127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+    if (h.includes(':') || h.startsWith('[')) return true;
+    return !BPC_ALLOWED_ARCHIVE_HOSTS.has(h);
+  };
+
   const fetchBpcUrl = async (url, options = {}) => {
-    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    if (!url || typeof url !== 'string') {
       return { ok: false, status: 0, text: '' };
     }
     try {
-      const fetchOpts = {
-        method: (options && options.method) || 'GET',
-        headers: (options && options.headers) || {},
-        credentials: (options && options.credentials) || 'omit'
-      };
-      if (options && options.body && fetchOpts.method !== 'GET' && fetchOpts.method !== 'HEAD') {
-        fetchOpts.body = options.body;
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || isDisallowedFetchHost(parsed.hostname)) {
+        return { ok: false, status: 0, text: '' };
       }
-      const res = await fetch(url, fetchOpts);
+      const res = await fetch(parsed.href, {
+        method: 'GET',
+        credentials: 'omit',
+        redirect: 'follow'
+      });
       const text = await res.text();
       return { ok: res.ok, status: res.status, text };
     } catch (_) {
@@ -657,6 +671,9 @@
   }
 
   const handleMessage = async (request, sender) => {
+    if (!sender || (sender.id && api.runtime.id && sender.id !== api.runtime.id)) {
+      return { ok: false };
+    }
     if (!request || typeof request !== 'object') return { ok: false };
 
     switch (request.action) {

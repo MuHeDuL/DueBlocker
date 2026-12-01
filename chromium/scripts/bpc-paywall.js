@@ -25,20 +25,15 @@
   }
 
   // Safe DOMParser-based HTML sanitizer (compatible with BPC dompurify_options)
-  const DANGEROUS_TAGS = new Set(['SCRIPT', 'OBJECT', 'BASE', 'META', 'LINK', 'NOSCRIPT', 'APPLET']);
-  const ALLOWED_CUSTOM_TAGS = new Set(['AMP-IMG', 'EMBED', 'IFRAME', 'LIST', 'STORY']);
-  const ALLOWED_CUSTOM_ATTRS = new Set(['allow', 'allowfullscreen', 'frameborder', 'itemprop', 'layout', 'target']);
+  const DANGEROUS_TAGS = new Set([
+    'SCRIPT', 'OBJECT', 'EMBED', 'IFRAME', 'FRAME', 'FRAMESET',
+    'BASE', 'META', 'LINK', 'NOSCRIPT', 'APPLET', 'STYLE', 'TEMPLATE', 'FORM'
+  ]);
+  const ALLOWED_CUSTOM_TAGS = new Set(['AMP-IMG', 'LIST', 'STORY']);
+  const ALLOWED_CUSTOM_ATTRS = new Set(['itemprop', 'layout', 'target']);
 
-  const sanitizeHtml = (html, opts = {}) => {
+  const sanitizeHtml = (html) => {
     if (!html || typeof html !== 'string') return '';
-    const extraTags = new Set(ALLOWED_CUSTOM_TAGS);
-    if (Array.isArray(opts.ADD_TAGS)) {
-      for (const t of opts.ADD_TAGS) extraTags.add(String(t).toUpperCase());
-    }
-    const extraAttrs = new Set(ALLOWED_CUSTOM_ATTRS);
-    if (Array.isArray(opts.ADD_ATTR)) {
-      for (const a of opts.ADD_ATTR) extraAttrs.add(String(a).toLowerCase());
-    }
 
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const cleanNode = (root) => {
@@ -49,22 +44,17 @@
           el.remove();
           continue;
         }
-        if ((tag === 'IFRAME' || tag === 'EMBED') && !extraTags.has(tag)) {
-          el.remove();
-          continue;
-        }
         for (const attr of Array.from(el.attributes)) {
           const name = attr.name.toLowerCase();
           const val = (attr.value || '').trim();
-          if (name.startsWith('on')) {
+          if (name.startsWith('on') || name === 'srcdoc') {
             el.removeAttribute(attr.name);
             continue;
           }
-          if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(?:javascript|vbscript|data:text\/html)/i.test(val.replace(/[\s\u0000-\u001F]+/g, ''))) {
-            el.removeAttribute(attr.name);
-            continue;
-          }
-          if (name === 'srcdoc') {
+          if (
+            (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction' || name === 'poster' || name === 'background' || name === 'srcset') &&
+            /^\s*(?:javascript|vbscript|data:text\/html)/i.test(val.replace(/[\s\u0000-\u001F]+/g, ''))
+          ) {
             el.removeAttribute(attr.name);
           }
         }
@@ -91,8 +81,8 @@
     let runOnce;
     let cs_param = {};
     const dompurify_options = {
-      ADD_TAGS: ['amp-img', 'embed', 'iframe', 'list', 'story'],
-      ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'itemprop', 'layout', 'target']
+      ADD_TAGS: ['amp-img', 'list', 'story'],
+      ADD_ATTR: ['itemprop', 'layout', 'target']
     };
 
     const gmFetch = async (url, options = {}) => {

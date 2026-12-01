@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.13] — 2026-12-02
+
+### Security
+- **Background Fetch Allowlist & Sender Check (`src/background.js`):**
+  - Added strict `sender.id === api.runtime.id` validation to `handleMessage`.
+  - Restricted `fetchBpcUrl` to `HTTPS`-only, `GET`-only, `credentials: 'omit'`, blocked private/localhost/loopback IP ranges, and allowlisted only known Archive/Wayback hosts (`archive.today`, `archive.ph`, `archive.is`, `archive.md`, `archive.li`, `archive.vn`, `web.archive.org`, `archive.org`).
+- **Hardened Inline HTML Sanitizer (`src/scripts/bpc-paywall.js`):**
+  - Added `IFRAME`, `EMBED`, `FRAME`, `FRAMESET`, `STYLE`, `TEMPLATE`, and `FORM` to `DANGEROUS_TAGS` and checked `action`, `formaction`, `poster`, `background`, and `srcset` attributes alongside `href`/`src`/`xlink:href` against `javascript:` / `vbscript:` / `data:text/html` payloads.
+
 ## [1.4.12] — 2026-12-02
 
 ### Changed
