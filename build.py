@@ -36,8 +36,6 @@ def zip_directory(source_dir: Path, archive_path: Path) -> None:
 
 
 def build() -> None:
-    if PACKAGES_DIR.exists():
-        shutil.rmtree(PACKAGES_DIR)
     PACKAGES_DIR.mkdir(parents=True, exist_ok=True)
 
     base_manifest = json.loads((SRC / "manifest.base.json").read_text(encoding="utf-8"))
