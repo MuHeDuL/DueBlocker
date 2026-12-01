@@ -25,13 +25,11 @@
 
   // --- 1. Dynamic YouTube CSS Rules ---
   const SHORTS_CSS = `
-    ytd-guide-entry-renderer:has(a[title="Shorts"]),
-    ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
     ytd-guide-entry-renderer:has(a[href*="/shorts"]),
     ytd-mini-guide-entry-renderer:has(a[href*="/shorts"]),
     yt-tab-shape[tab-title="Shorts"],
     ytd-rich-shelf-renderer[is-shorts],
-    ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+    ytd-rich-section-renderer:has(> #contents > ytd-rich-shelf-renderer[is-shorts], ytd-rich-shelf-renderer[is-shorts]),
     ytd-reel-shelf-renderer,
     ytd-shelf-renderer:has(a[href*="/shorts"]),
     ytd-video-renderer:has(a[href*="/shorts"]),
@@ -40,7 +38,6 @@
     ytd-rich-item-renderer:has(a[href*="/shorts"]),
     yt-lockup-view-model:has(a[href^="/shorts/"]),
     grid-shelf-view-model:has(a[href*="/shorts"]),
-    ytd-notification-renderer:has(a[href*="/shorts"]),
     ytm-reel-shelf-renderer,
     ytm-shorts-lockup-view-model,
     ytm-shorts-lockup-view-model-v2,
@@ -481,6 +478,7 @@
 
   const applyDeArrowToDom = () => {
     if (!isSuiteActive() || !settings.features.deArrow) return;
+    if (document.readyState === 'loading') return;
 
     const toFetch = [];
 
@@ -634,10 +632,6 @@
     ];
     for (const sel of selectors) {
       const el = document.querySelector(sel);
-      if (el && el.offsetParent !== null) return el;
-    }
-    for (const sel of selectors) {
-      const el = document.querySelector(sel);
       if (el) return el;
     }
     return null;
@@ -777,7 +771,14 @@
     api.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === 'local' && changes[STORAGE_KEY]) {
         const prev = settings;
-        settings = mergeSettings(changes[STORAGE_KEY].newValue);
+        const next = mergeSettings(changes[STORAGE_KEY].newValue);
+        settings = next;
+        const cfgChanged = !prev ||
+          prev.enabled !== next.enabled ||
+          JSON.stringify(prev.disabledSites) !== JSON.stringify(next.disabledSites) ||
+          JSON.stringify(prev.features) !== JSON.stringify(next.features) ||
+          JSON.stringify(prev.sponsorCategories) !== JSON.stringify(next.sponsorCategories);
+        if (!cfgChanged) return;
         applyYouTubeCSS();
         checkShortsRedirect();
         if (!isSuiteActive() || !settings.features.deArrow) {

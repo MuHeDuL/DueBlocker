@@ -210,10 +210,24 @@
     }, 1200);
   };
 
+  let lastRulesConfigSig = null;
   let syncQueue = Promise.resolve();
-  const syncBrowserRules = () => {
+  const buildRulesConfigSig = (s) => JSON.stringify({
+    enabled: Boolean(s && s.enabled),
+    disabledSites: s && Array.isArray(s.disabledSites) ? s.disabledSites : [],
+    gpc: Boolean(s && s.features && s.features.gpc),
+    trackingCleaner: Boolean(s && s.features && s.features.trackingCleaner),
+    noAutoplay: Boolean(s && s.features && s.features.noAutoplay),
+    webAdBlocker: Boolean(s && s.features && s.features.webAdBlocker)
+  });
+
+  const syncBrowserRules = (force = false) => {
     syncQueue = syncQueue.then(async () => {
       const settings = await getSettings();
+      const sig = buildRulesConfigSig(settings);
+      if (!force && sig === lastRulesConfigSig) return;
+      lastRulesConfigSig = sig;
+
       const excluded = (settings.disabledSites || [])
         .map((s) => String(s || '').trim().toLowerCase().replace(/^www\./, ''))
         .filter(Boolean);
@@ -500,7 +514,10 @@
   if (api.storage && api.storage.onChanged) {
     api.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === 'local' && changes[STORAGE_KEY]) {
-        syncBrowserRules();
+        const ch = changes[STORAGE_KEY];
+        if (buildRulesConfigSig(ch.newValue) !== buildRulesConfigSig(ch.oldValue)) {
+          syncBrowserRules();
+        }
       }
     });
   }

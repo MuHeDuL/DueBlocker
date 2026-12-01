@@ -763,7 +763,15 @@
   if (api.storage && api.storage.onChanged) {
     api.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === 'local' && changes[STORAGE_KEY]) {
-        currentSettings = cfg.mergeSettings(changes[STORAGE_KEY].newValue);
+        const prev = currentSettings;
+        const next = cfg.mergeSettings(changes[STORAGE_KEY].newValue);
+        currentSettings = next;
+        const cfgChanged = !prev ||
+          prev.enabled !== next.enabled ||
+          JSON.stringify(prev.disabledSites) !== JSON.stringify(next.disabledSites) ||
+          JSON.stringify(prev.features) !== JSON.stringify(next.features) ||
+          JSON.stringify(prev.zapperRules) !== JSON.stringify(next.zapperRules);
+        if (!cfgChanged) return;
         applyStyles();
         cleanCurrentUrl();
         runWebAdCleanup();

@@ -81,7 +81,16 @@
     'descriptionSnippet',
     'publishedTimeText',
     'lengthText',
-    'viewCountText'
+    'viewCountText',
+    'frameworkUpdates',
+    'entityBatchUpdate',
+    'engagementPanels',
+    'playerOverlays',
+    'commandMetadata',
+    'clickTrackingParams',
+    'loggingDirectives',
+    'accessibilityData',
+    'buttonRenderer'
   ]);
 
   const isAdContainerItem = (item) => {
@@ -108,7 +117,7 @@
   };
 
   const pruneYouTubeObject = (node, depth = 0) => {
-    if (!node || typeof node !== 'object' || depth > 22) return node;
+    if (!node || typeof node !== 'object' || depth > 14) return node;
 
     if (Array.isArray(node)) {
       let writeIdx = 0;
