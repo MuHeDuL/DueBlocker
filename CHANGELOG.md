@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.2] — 2026-12-02
+
+### Fixed
+- **NYTimes & The Athletic Archive Fallback Bug & Paywall Unlock (`src/scripts/bpc-paywall.js`, `src/background.js`):**
+  - Fixed a sequencing bug where removing `NYT_ATHLETIC_GATE_SEL` overlays prevented `getArchive()` from matching the paywall gate and triggering archive recovery.
+  - Added `vi-gateway-container` / `gateway-*` / `regiwall` selectors, CSS `mask-image` / `#app > div` height-truncation unlocks, and `meter-svc.nytimes.com` + `regilite.nytimes.com` DNR block rules.
+  - Added guaranteed clickable `#bpc_archive` fallback bar (`archive.today`, `archive.ph`, `Wayback Machine`) plus automatic background Wayback Machine (`archive.org/wayback/available`) snapshot fallback alongside `archive.*` fetch.
+  - Added SPA route-change re-check inside `handleNytAthletic()` so navigating between NYTimes / The Athletic articles re-applies cleanup cleanly.
+
 ## [1.3.1] — 2026-12-02
 
 ### Fixed

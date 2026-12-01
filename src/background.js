@@ -38,7 +38,9 @@
     BPC_AMP_SUBS_BLOCK: 5007,
     BPC_TINYPASS_BLOCK: 5008,
     BPC_PIANO_JS_BLOCK: 5009,
-    BPC_NEWS_REFERER_HEADERS: 5010
+    BPC_NEWS_REFERER_HEADERS: 5010,
+    BPC_NYT_METER_SVC_BLOCK: 5011,
+    BPC_NYT_REGILITE_BLOCK: 5012
   };
   const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
 
@@ -366,6 +368,8 @@
           const bpcBlockSpecs = [
             [DNR_RULE_IDS.BPC_NYT_METER_BLOCK, '||nytimes.com/meter.js', nytExcludedReq],
             [DNR_RULE_IDS.BPC_NYT_INT_METER_BLOCK, '||nytimes.com/svc/int/meter', nytExcludedReq],
+            [DNR_RULE_IDS.BPC_NYT_METER_SVC_BLOCK, '||meter-svc.nytimes.com/', nytExcludedReq],
+            [DNR_RULE_IDS.BPC_NYT_REGILITE_BLOCK, '||regilite.nytimes.com/', nytExcludedReq],
             [DNR_RULE_IDS.BPC_NYT_MWCM_BLOCK, '||mwcm.nyt.com/', nytExcludedReq],
             [DNR_RULE_IDS.BPC_NYT_COOKING_BLOCK, '||cooking.nytimes.com/api/*/access', excluded],
             [DNR_RULE_IDS.BPC_ATHLETIC_NEXT_BLOCK, '||theathletic.com/_next/static/chunks/pages/article/', excluded],

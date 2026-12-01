@@ -610,13 +610,23 @@
 
     const unlockOverflow = () => {
       addStyle(
-        'html, body, #app, #site-content, main, div.css-mcm29f { overflow: visible !important; height: auto !important; max-height: none !important; position: static !important; }',
+        'html, body, #app, #app > div, #app > div > div, #site-content, #story, section[name="articleBody"], main, div.css-mcm29f { overflow: visible !important; height: auto !important; max-height: none !important; position: static !important; mask-image: none !important; -webkit-mask-image: none !important; filter: none !important; }',
         9
       );
-      for (const root of [document.documentElement, document.body]) {
-        if (root && root.style && (root.style.overflow === 'hidden' || root.style.position === 'fixed')) {
-          root.style.overflow = 'visible';
-          root.style.position = 'static';
+      const targets = [
+        document.documentElement,
+        document.body,
+        document.querySelector('#app > div'),
+        document.querySelector('#site-content'),
+        document.querySelector('section[name="articleBody"]')
+      ];
+      for (const el of targets) {
+        if (!el || !el.style) continue;
+        if (el.style.overflow === 'hidden' || el.style.position === 'fixed' || el.style.maxHeight) {
+          el.style.overflow = 'visible';
+          el.style.position = 'static';
+          el.style.maxHeight = 'none';
+          el.style.height = 'auto';
         }
       }
     };
@@ -688,7 +698,7 @@
       return true;
     };
 
-    const NYT_ATHLETIC_GATE_SEL = 'div#gateway-content, div[data-testid="paywall"], div[data-testid="regiwall"], div[data-testid="inline-message"], div[id^="slideup-"], div#free-apron-cta, div.slideup-free-apron-container';
+    const NYT_ATHLETIC_GATE_SEL = 'div#gateway-content, div[data-testid="vi-gateway-container"], div.vi-gateway-container, div[id^="gateway-"], div[data-testid="paywall"], div[data-testid="regiwall"], div[data-testid="inline-message"], div[id^="slideup-"], div#free-apron-cta, div.slideup-free-apron-container, div[class*="regiwall" i], div[class*="paywall-gateway" i]';
     const NYT_ATHLETIC_ARTICLE_SEL = 'section[name="articleBody"], article#story, div#article-container-grid, main article, article, main';
     let bpcNytArchiveTried = false;
 
@@ -699,6 +709,85 @@
       removeDOMElement(...overlays);
       hideDOMStyle(`div#top-wrapper, div#bottom-wrapper, div#dock-container, div[data-testid="StandardAd"], ${NYT_ATHLETIC_GATE_SEL}`);
       unlockOverflow();
+    };
+
+    const insertNytFallbackBanner = (anchor, rawUrl) => {
+      if (!anchor || document.getElementById('bpc_archive')) return;
+      const cleanUrl = rawUrl.split(/[#?]/)[0];
+      const box = document.createElement('div');
+      box.id = 'bpc_archive';
+      box.setAttribute(
+        'style',
+        'margin: 14px 0; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fffbeb; font-family: system-ui, sans-serif; font-size: 14px; font-weight: 600; color: #991b1b; line-height: 1.5;'
+      );
+      box.appendChild(document.createTextNode('DueBlocker BPC > Read full article: '));
+      const links = [
+        ['archive.today', `https://archive.today?run=1&url=${cleanUrl}`],
+        ['archive.ph', `https://archive.ph?run=1&url=${cleanUrl}`],
+        ['Wayback Machine', `https://web.archive.org/web/*/${cleanUrl}`]
+      ];
+      links.forEach(([label, href], idx) => {
+        if (idx > 0) box.appendChild(document.createTextNode(' | '));
+        const a = document.createElement('a');
+        a.innerText = label;
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.style.cssText = 'color: #1d4ed8; text-decoration: underline;';
+        box.appendChild(a);
+      });
+      if (anchor.parentNode) anchor.before(box);
+      else anchor.prepend(box);
+    };
+
+    const extractAndSwapArticle = (html, targetEl, visibleLen) => {
+      if (!html || !targetEl || !targetEl.parentNode || !dompurify_loaded) return false;
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(DOMPurify.sanitize(html, dompurify_options), 'text/html');
+      const candidate = doc.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
+      if (!candidate || !candidate.textContent || candidate.textContent.trim().length <= visibleLen + 150) {
+        return false;
+      }
+      targetEl.setAttribute('data-wblock-bpc-unlocked', '1');
+      targetEl.parentNode.replaceChild(candidate, targetEl);
+      if (func_post) func_post();
+      return true;
+    };
+
+    const tryArchiveOrWayback = async (rawUrl, articleEl) => {
+      const targetEl = articleEl || document.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
+      const bannerAnchor = targetEl || document.querySelector('main') || document.body;
+      if (bannerAnchor) insertNytFallbackBanner(bannerAnchor, rawUrl);
+      if (!targetEl || targetEl.getAttribute('data-wblock-bpc-unlocked') === '1') return;
+      const visibleLen = Array.from(targetEl.querySelectorAll('p'))
+        .reduce((sum, p) => sum + ((p.textContent || '').trim().length), 0);
+      const cleanUrl = rawUrl.split(/[#?]/)[0];
+
+      // 1) Try archive.<tld> snapshot fetch
+      const archiveUrl = `https://${archiveRandomDomain()}/${cleanUrl}`;
+      const archResp = await gmFetch(archiveUrl, { headers: fetch_headers || {} });
+      const archHtml = await archResp.text();
+      if (archResp.ok && archHtml && extractAndSwapArticle(archHtml, targetEl, visibleLen)) {
+        return;
+      }
+
+      // 2) Fallback: Wayback Machine public availability API -> snapshot HTML
+      try {
+        const wbApi = `https://archive.org/wayback/available?url=${encodeURIComponent(cleanUrl)}`;
+        const wbMetaResp = await gmFetch(wbApi);
+        const wbMetaTxt = await wbMetaResp.text();
+        const wbMeta = wbMetaResp.ok && wbMetaTxt ? JSON.parse(wbMetaTxt) : null;
+        const snapUrl = wbMeta && wbMeta.archived_snapshots && wbMeta.archived_snapshots.closest
+          && wbMeta.archived_snapshots.closest.available
+          && wbMeta.archived_snapshots.closest.url;
+        if (snapUrl && /^https?:\/\//i.test(snapUrl)) {
+          const snapResp = await gmFetch(snapUrl.replace(/^http:\/\//i, 'https://'));
+          const snapHtml = await snapResp.text();
+          if (snapResp.ok && snapHtml) {
+            extractAndSwapArticle(snapHtml, targetEl, visibleLen);
+          }
+        }
+      } catch (_) {}
     };
 
     const handleNytAthletic = () => {
@@ -734,7 +823,14 @@
       cleanNytAthleticOverlays();
 
       if (!window.__wblockNytObserver && document.documentElement) {
+        let lastHref = window.location.href;
         const obs = new window.MutationObserver((mutations) => {
+          if (window.location.href !== lastHref) {
+            lastHref = window.location.href;
+            bpcNytArchiveTried = false;
+            csDoneOnce = false;
+            window.setTimeout(() => handleNytAthletic(), 400);
+          }
           for (const m of mutations) {
             for (const node of m.addedNodes) {
               if (!(node instanceof Element)) continue;
@@ -746,26 +842,20 @@
         });
         obs.observe(document.documentElement, { subtree: true, childList: true });
         window.__wblockNytObserver = obs;
-        window.setTimeout(() => obs.disconnect(), 6000);
+        window.setTimeout(() => obs.disconnect(), 8000);
       }
 
       const articleEl = document.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
       const paragraphCount = articleEl ? articleEl.querySelectorAll('p').length : 0;
       const bodyText = document.body ? document.body.innerText : '';
-      const loginPromptVisible = /Log in or subscribe|Create a free account|Subscribe to The Athletic|Already a subscriber\?\s*Log in/i.test(bodyText);
+      const loginPromptVisible = /Log in or subscribe|Create a free account|Create a free New York Times account|Subscribe to The Athletic|Already a subscriber\?\s*Log in|Thank you for your patience while we verify access/i.test(bodyText);
       const looksGated = gatePresent || (loginPromptVisible && paragraphCount < 5);
 
       if (looksGated) {
         const recovered = tryRecoverArticleJson(NYT_ATHLETIC_ARTICLE_SEL);
         if (!recovered && !bpcNytArchiveTried) {
           bpcNytArchiveTried = true;
-          if (gatePresent) {
-            getArchive(window.location.href, NYT_ATHLETIC_GATE_SEL, '', NYT_ATHLETIC_ARTICLE_SEL);
-          } else if (articleEl && !document.getElementById('bpc_archive') && dompurify_loaded) {
-            csDoneOnce = true;
-            const urlArchive = 'https://' + archiveRandomDomain() + '/' + window.location.href.split(/[#?]/)[0];
-            replaceDomElementExt(urlArchive, true, false, NYT_ATHLETIC_ARTICLE_SEL, 'DueBlocker BPC > Full article text:\r\n');
-          }
+          tryArchiveOrWayback(window.location.href, articleEl);
         }
       }
     };
