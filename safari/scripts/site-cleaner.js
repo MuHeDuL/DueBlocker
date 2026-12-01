@@ -42,9 +42,14 @@
     #paywallAnchor,
     .login-popup-backdrop.paywall1,
     #premiumPopup,
+    [data-wblock-nag-hidden="1"],
     body > div:has(img[src*="getadmiral.com"]):not(:has(main, article, header, footer)),
     body > div:has(a[href*="getadmiral.com"]):not(:has(main, article, header, footer)),
     body > div:has(a[href*="%67e%74%61%64%6d%69%72%61%6c" i]):not(:has(main, article, header, footer)),
+    body > div:has(a[href*="/pb/?utm_source="]):not(:has(main, article, header, footer)),
+    body > div:has(a[href*="utm_medium=pb"][href*="utm_campaign=e"]):not(:has(main, article, header, footer)),
+    body > div:has(a[href*="6M6VTS3mmHXGbFjM8"]):not(:has(main, article, header, footer)),
+    div:has(> div > a[href*="/pb/?utm_source="]):not(:has(main, article, header, footer)),
     [class^="fc-ab-"],
     [data-testid="paywall-modal"]:not(:has(main, article, header, footer)),
     [class*="paywall-overlay"]:not(:has(main, article, header, footer)),
@@ -57,6 +62,7 @@
     [class*="paywall-prompt" i]:not(:has(main, article, header, footer)) {
       display: none !important;
       visibility: hidden !important;
+      opacity: 0 !important;
       pointer-events: none !important;
     }
   `;
@@ -395,18 +401,27 @@
     '[class*="paywall-prompt" i]', '#regwall', '.regwall', '#newscorp-paywall', '.cdp-paywall'
   ];
 
-  const ADBLOCK_NAG_TEXT_RE = /Please consider allowing ads|Please disable your ad\s?blocker|Disable your ad\s?blocker|Turn off your ad\s?blocker|We noticed? you(?:'re| are) using an ad\s?blocker|Ad\s?blocker detected|It looks like you(?:'re| are) using an ad\s?blocker|Continue without supporting|By viewing ads, you help allow|VRM by Admiral/i;
+  const ADBLOCK_NAG_TEXT_RE = /Please consider allowing ads|Please disable your ad\s?blocker|Disabl(?:e|ing) your ad\s?blocker|Turn off your ad\s?blocker|We noticed? you(?:'re| are) using an ad\s?blocker|detected an ad\s?blocker|Ad\s?blocker detected|It looks like you(?:'re| are) using an ad\s?blocker|Continue without supporting|By viewing ads, you help allow|Support Our Journalism by Disabling|adding us to your ad\s?blocker|Allow ads on\b|VRM by Admiral/i;
+
+  const safeDecodeUrl = (raw) => {
+    if (!raw || typeof raw !== 'string') return '';
+    try {
+      return decodeURIComponent(raw);
+    } catch (_) {
+      return raw.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    }
+  };
 
   const hideNagOverlay = (el) => {
     if (!el || !el.style) return false;
-    if (el.getAttribute('data-wblock-nag-hidden') === '1') return false;
-    el.setAttribute('data-wblock-nag-hidden', '1');
+    const already = el.getAttribute('data-wblock-nag-hidden') === '1';
+    if (!already) el.setAttribute('data-wblock-nag-hidden', '1');
     el.style.setProperty('display', 'none', 'important');
     el.style.setProperty('visibility', 'hidden', 'important');
     el.style.setProperty('opacity', '0', 'important');
     el.style.setProperty('pointer-events', 'none', 'important');
     el.style.setProperty('z-index', '-9999', 'important');
-    return true;
+    return !already;
   };
 
   const runPaywallCleanup = () => {
@@ -434,10 +449,16 @@
       }
     }
 
-    // Hide Admiral (getadmiral.com / percent-encoded links) without removal so re-insert loops stay dead
-    for (const marker of document.querySelectorAll('img[src*="getadmiral.com"], a[href*="getadmiral.com"], a[href*="%67e%74%61%64%6d%69%72%61%6c" i]')) {
+    // Hide Admiral (handles arbitrary percent-encoded links like g%65%74admiral / getadmir%61%6c / /pb/?utm_source=)
+    for (const marker of document.querySelectorAll('a[href], img[src]')) {
+      const rawUrl = marker.getAttribute('href') || marker.getAttribute('src') || '';
+      if (!rawUrl) continue;
+      const decodedUrl = safeDecodeUrl(rawUrl);
+      if (!/(?:^|\/\/|\.)getadmiral\.com/i.test(decodedUrl) && !/forms\.gle\/6M6VTS3mmHXGbFjM8|\/pb\/\?utm_source=/i.test(rawUrl)) {
+        continue;
+      }
       let curr = marker;
-      while (curr && curr.parentElement && safeNagEl(curr.parentElement) && (curr.parentElement.textContent || '').length < 2500) {
+      while (curr && curr.parentElement && safeNagEl(curr.parentElement) && (curr.parentElement.textContent || '').length < 3000) {
         curr = curr.parentElement;
       }
       if (safeNagEl(curr) && hideNagOverlay(curr)) {
@@ -449,16 +470,20 @@
     for (const leaf of document.querySelectorAll('h1, h2, h3, h4, p, div, span, button')) {
       if (leaf.tagName === 'DIV' && leaf.querySelector('main, article, header, nav, footer')) continue;
       const txt = (leaf.textContent || '').trim();
-      if (!txt || txt.length > 400 || !ADBLOCK_NAG_TEXT_RE.test(txt)) continue;
+      if (!txt || txt.length > 500 || !ADBLOCK_NAG_TEXT_RE.test(txt)) continue;
 
       let curr = leaf;
-      while (curr && curr.parentElement && safeNagEl(curr.parentElement) && (curr.parentElement.textContent || '').length < 2500) {
+      while (curr && curr.parentElement && safeNagEl(curr.parentElement) && (curr.parentElement.textContent || '').length < 3000) {
         curr = curr.parentElement;
       }
       if (!safeNagEl(curr)) continue;
       let stPos = '';
       try { stPos = getComputedStyle(curr).position; } catch (_) {}
+      const hasFixedChild = Array.from(curr.children).some((c) => {
+        try { return getComputedStyle(c).position === 'fixed'; } catch (_) { return false; }
+      });
       const looksLikeNagModal = stPos === 'fixed' || stPos === 'sticky' ||
+        hasFixedChild ||
         curr.parentElement === document.body ||
         curr.matches('[role="dialog"], [aria-modal="true"]') ||
         /adblock|admiral|nag|modal|dialog|overlay|popup|fc-/i.test(`${curr.id || ''} ${curr.className || ''}`);

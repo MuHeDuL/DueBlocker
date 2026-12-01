@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.7] — 2026-12-02
+
+### Fixed
+- **Randomized Percent-Encoded Admiral Modal Bypass (`src/scripts/site-cleaner.js`):**
+  - Fixed `news.com.au` and `theaustralian.com.au` Admiral anti-adblock overlays (`g%65%74%61%64%6d%69%72%61%6c.com`, `getadmir%61%6c.com`) escaping fixed substring checks due to per-site random percent-encoding.
+  - Added `[data-wblock-nag-hidden="1"]` and Admiral structural/campaign CSS rules (`body > div:has(a[href*="/pb/?utm_source="])`, `body > div:has(a[href*="utm_medium=pb"][href*="utm_campaign=e"])`, `body > div:has(a[href*="6M6VTS3mmHXGbFjM8"])`, `div:has(> div > a[href*="/pb/?utm_source="])`) guarded with `:not(:has(main, article, header, footer))` so Admiral's inline `style="display: initial; visibility: initial;"` can never unhide the modal.
+  - Added `safeDecodeUrl()` (`decodeURIComponent`) link scanning, child fixed-position wrapper checks, and expanded `ADBLOCK_NAG_TEXT_RE` phrases (`detected an ad blocker`, `Disabling Your Ad Blocker`, `Allow ads on ...`, `adding us to your adblocker`).
+
 ## [1.4.6] — 2026-12-02
 
 ### Added
