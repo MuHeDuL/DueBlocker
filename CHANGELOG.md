@@ -10,6 +10,7 @@ All notable changes to **DueBlocker** are documented in this file.
   - **Per-Site Pause Overrides:** `Pause Site` dynamically injects high-priority `allow` DNR rules so paused sites bypass static adblock rules cleanly.
   - **Google Search & Search Engine Ad Cleaner:** Hides Google Search top/bottom/shopping Sponsored results (`#tads`, `#tadsb`, `#bottomads`, `.pla-unit`, `[data-text-ad]`, `/aclk` sponsored units) plus Bing, DuckDuckGo, and Yahoo search ads.
   - **NYTimes, The Athletic, Variety, Prothom Alo & Universal Cosmetic Cleaner:** Collapses `StandardAd`, `dfp-ad-unit`, `adsBox`, `adBox`, `adunitContainer`, `anchor-ad`, `top-ad`, SafeFrame / `google_ads_iframe`, `pmc-a-ad`, `admz`, `adsbygoogle`, `div-gpt-ad`, Prothom Alo `row-widget` promo frames, and `"Advertisement"` / `data-lang="বিজ্ঞাপন"` wrapper gaps up to 6 levels cleanly.
+  - **Facebook SVG `<use>` Sponsored Fix & Card Marker Count:** Updated `facebook-suite.js` so `countPostsInside()` counts a single canonical marker per post (fixing `findFeedPostCard` walking up to `aria-posinset`) and detects Facebook's `<a href="?__cft__..."><svg><use>` SVG-glyph obfuscated `"Sponsored"` / `"Ad"` headers.
   - **Popup Control & Stats:** Added **Web & Search Ad Blocker** toggle under *Web & Privacy* and updated footer stats to include `Web` blocked count.
 
 ---
