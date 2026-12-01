@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.11] — 2026-12-02
+
+### Fixed
+- **Zero False Archive Banners on Directory/General Sites (`src/scripts/bpc-paywall.js`):**
+  - Removed generic `[id*="paywall" i]` / `[data-testid="paywall"]` matches and skipped hidden/0×0 elements in `UNIVERSAL_VENDOR_WALL_SEL` so harmless sections on non-paywalled websites (like `allnewspaperbd.net`) are never removed.
+  - Restricted `tryArchiveOrWayback()` strictly to explicit hard-paywall publisher handlers (`nytimes.com`, `theathletic.com`, `au_newscorp_domains`, etc.), while `runUniversalPaywallEngine()` only performs silent inline JSON recovery — completely eliminating unwanted `DueBlocker BPC > Read full article: archive.today | Wayback Machine` banners on ordinary websites.
+
 ## [1.4.10] — 2026-12-02
 
 ### Fixed

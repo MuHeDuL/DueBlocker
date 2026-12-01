@@ -1486,8 +1486,7 @@
       '#subscription-barrier', '[class*="subscription-wall" i]',
       '[class*="paywall-prompt" i]',
       '#regwall', '.regwall', '#newscorp-paywall', '.cdp-paywall',
-      '[data-testid="paywall-modal"]', '[data-testid="paywall"]', '[data-testid="regiwall"]',
-      '[id*="paywall" i]:not(main):not(article):not(body):not(html)',
+      '[data-testid="paywall-modal"]', '[data-testid="regiwall"]',
       '[class*="paywall-modal" i]', '[class*="paywall-overlay" i]', '[class*="paywall-backdrop" i]'
     ].join(', ');
     const UNIVERSAL_PAYWALL_TEXT_RE = /Keep reading The Times|Log in or create a free account|Unlock this article|Unlock full digital access|free registration to continue|Subscribe to continue reading|Subscribe to read|Subscribe now to read|Subscribe to unlock|Subscribe for unlimited access|Become a subscriber|This content is for subscribers|This story is for subscribers only|To read the full story|Already a subscriber\?|You have reached your.*(?:free article|reading) limit|Free articles remaining|Sign in to continue reading|Log in to continue reading|Create a free account to read|Sign up for free to continue reading|For an uninterrupted Ad free experience subscribe|পত্রিকা ফ্রি পড়তে সাইন ইন করুন|বাকি অংশ পড়তে.*(?:সাইন ইন|লগইন|সাবস্ক্রাইব)|ফ্রি পড়তে নিবন্ধন|সাবস্ক্রিপশন করলে পাবেন/i;
@@ -1529,12 +1528,16 @@
           return true;
         };
 
-        // 1. Remove known A-Z vendor paywall gates cleanly
+        // 1. Remove known A-Z vendor paywall gates cleanly (skip invisible placeholders or inline content)
         for (const el of document.querySelectorAll(UNIVERSAL_VENDOR_WALL_SEL)) {
-          if (safeEl(el)) {
-            el.remove();
-            removedSomething = true;
-          }
+          if (!safeEl(el)) continue;
+          try {
+            const st = window.getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            if (st.display === 'none' || (rect.width === 0 && rect.height === 0)) continue;
+          } catch (_) {}
+          el.remove();
+          removedSomething = true;
         }
 
         // 2. Detect multi-language paywall/login modals & popups by text + modal structure
@@ -1596,7 +1599,7 @@
           amp_unhide_subscr_section();
           amp_unhide_access_hide();
 
-          // 4. Universal inline JSON / Archive recovery ONLY on truncated article pages (never on homepages/stores)
+          // 4. Silent inline JSON recovery ONLY on truncated article pages (never inject archive banners on generic sites)
           if (isLikelyPaywalledArticlePage() && !matchDomain(['epaper.prothomalo.com']) && !/^epaper\./i.test(host)) {
             const art = document.querySelector('article, main, div.entry-content, div.post-content, div.article-body');
             if (art && art.getAttribute('data-wblock-bpc-unlocked') !== '1') {
@@ -1606,9 +1609,8 @@
                 .join(' ')
                 .split(/\s+/)
                 .filter(Boolean).length;
-              if (words < 160 && !tryRecoverArticleJson('article, main, div.entry-content, div.post-content, div.article-body') && !bpcUniversalArchiveTried) {
-                bpcUniversalArchiveTried = true;
-                tryArchiveOrWayback(window.location.href, art, document.querySelector('article h1, main h1'));
+              if (words < 160) {
+                tryRecoverArticleJson('article, main, div.entry-content, div.post-content, div.article-body');
               }
             }
           }
