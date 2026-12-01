@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 FIREFOX_DIR = ROOT / "firefox"
 CHROMIUM_DIR = ROOT / "chromium"
+SAFARI_DIR = ROOT / "safari"
 PACKAGES_DIR = ROOT / "packages"
 
 
@@ -73,6 +74,19 @@ def build() -> None:
     cr_zip_path = PACKAGES_DIR / "dueblocker-chromium.zip"
     zip_directory(CHROMIUM_DIR, cr_zip_path)
 
+    # 3. Safari build (safari/ + packages/dueblocker-safari.zip)
+    copy_src_tree(SAFARI_DIR)
+    sf_manifest = dict(base_manifest)
+    sf_manifest["background"] = {
+        "scripts": ["shared/config.js", "background.js"],
+        "persistent": False
+    }
+    (SAFARI_DIR / "manifest.json").write_text(
+        json.dumps(sf_manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    sf_zip_path = PACKAGES_DIR / "dueblocker-safari.zip"
+    zip_directory(SAFARI_DIR, sf_zip_path)
+
     # Clean legacy dist/ folder if present
     legacy_dist = ROOT / "dist"
     if legacy_dist.exists():
@@ -82,6 +96,8 @@ def build() -> None:
     print(f"Built Firefox XPI:       {xpi_path}")
     print(f"Built Chromium unpacked: {CHROMIUM_DIR}")
     print(f"Built Chromium ZIP:      {cr_zip_path}")
+    print(f"Built Safari unpacked:   {SAFARI_DIR}")
+    print(f"Built Safari ZIP:        {sf_zip_path}")
 
 
 if __name__ == "__main__":

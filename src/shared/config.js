@@ -20,7 +20,10 @@
       playerCleaner: true,
       sponsorBlock: true,
       deArrow: true,
-      noAutoplay: true,
+      fbAdBlocker: true,
+      fbHideSuggested: false,
+      fbHideReels: false,
+      noAutoplay: false,
       paywallCleaner: true,
       trackingCleaner: true,
       gpc: true
@@ -29,6 +32,7 @@
     zapperRules: {},
     stats: {
       adsBlocked: 0,
+      fbAdsBlocked: 0,
       shortsHidden: 0,
       sponsorsSkipped: 0,
       trackersCleaned: 0,

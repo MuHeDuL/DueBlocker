@@ -7,6 +7,7 @@
   const tubeHideComments = document.getElementById('tubeHideComments');
   const tubeHideRelated = document.getElementById('tubeHideRelated');
   const tubeHideHomeFeed = document.getElementById('tubeHideHomeFeed');
+  const fbHideReels = document.getElementById('fbHideReels');
   const sbCategories = document.getElementById('sbCategories');
   const disabledSites = document.getElementById('disabledSites');
   const noAutoplayAllowedSites = document.getElementById('noAutoplayAllowedSites');
@@ -82,6 +83,7 @@
     const s = settings.stats || {};
     const items = [
       ['YT Ads Blocked', s.adsBlocked || 0],
+      ['FB Ads Blocked', s.fbAdsBlocked || 0],
       ['Shorts Hidden', s.shortsHidden || 0],
       ['Sponsors Skipped', s.sponsorsSkipped || 0],
       ['DeArrow Titles', s.deArrowApplied || 0],
@@ -104,6 +106,7 @@
     tubeHideComments.checked = Boolean(settings.features.tubeHideComments);
     tubeHideRelated.checked = Boolean(settings.features.tubeHideRelated);
     tubeHideHomeFeed.checked = Boolean(settings.features.tubeHideHomeFeed);
+    fbHideReels.checked = Boolean(settings.features.fbHideReels);
 
     const activeCats = new Set(settings.sponsorCategories || []);
     for (const input of sbCategories.querySelectorAll('input[type="checkbox"]')) {
@@ -126,6 +129,7 @@
     settings.features.tubeHideComments = tubeHideComments.checked;
     settings.features.tubeHideRelated = tubeHideRelated.checked;
     settings.features.tubeHideHomeFeed = tubeHideHomeFeed.checked;
+    settings.features.fbHideReels = fbHideReels.checked;
 
     const cats = [];
     for (const input of sbCategories.querySelectorAll('input[type="checkbox"]')) {

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DueBlocker — Advanced Settings</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="DueBlocker" class="logo" />
+        <div>
+          <h1>DueBlocker Settings</h1>
+          <p>Standalone privacy, YouTube cleaner, SponsorBlock, DeArrow, No-Autoplay &amp; Zapper</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="exportBtn" class="btn btn-outline">Export JSON</button>
+        <label class="btn btn-outline">
+          Import JSON
+          <input type="file" id="importInput" accept=".json,application/json" hidden />
+        </label>
+        <button id="saveBtn" class="btn btn-primary">Save Changes</button>
+      </div>
+    </header>
+
+    <div id="statusMsg" class="status" hidden></div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Extra Feed Cleaners (YT &amp; FB)</h2>
+        <p class="desc">Optional distraction-free toggles (off by default).</p>
+        <label class="check"><input type="checkbox" id="tubeHideComments" /> YouTube: Hide Comments Section</label>
+        <label class="check"><input type="checkbox" id="tubeHideRelated" /> YouTube: Hide Related / Up Next Sidebar</label>
+        <label class="check"><input type="checkbox" id="tubeHideHomeFeed" /> YouTube: Hide Home Page Video Grid</label>
+        <label class="check"><input type="checkbox" id="fbHideReels" /> Facebook: Hide Reels Links &amp; Tabs</label>
+      </section>
+
+      <section class="card">
+        <h2>SponsorBlock Categories</h2>
+        <p class="desc">Choose which segment types to skip automatically.</p>
+        <div class="checks-grid" id="sbCategories">
+          <label class="check"><input type="checkbox" value="sponsor" /> Sponsor</label>
+          <label class="check"><input type="checkbox" value="selfpromo" /> Self-Promotion</label>
+          <label class="check"><input type="checkbox" value="interaction" /> Interaction Reminder</label>
+          <label class="check"><input type="checkbox" value="intro" /> Intro / Intermission</label>
+          <label class="check"><input type="checkbox" value="outro" /> Outro / Endcards</label>
+          <label class="check"><input type="checkbox" value="preview" /> Preview / Recap</label>
+          <label class="check"><input type="checkbox" value="music_offtopic" /> Non-Music Section</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Paused Sites (All Features Disabled)</h2>
+        <p class="desc">One domain per line (e.g., <code>example.com</code>).</p>
+        <textarea id="disabledSites" rows="5" placeholder="example.com"></textarea>
+      </section>
+
+      <section class="card">
+        <h2>No-Autoplay Allowlist</h2>
+        <p class="desc">Sites where media autoplay is allowed (one domain per line).</p>
+        <textarea id="noAutoplayAllowedSites" rows="5" placeholder="meet.google.com"></textarea>
+      </section>
+
+      <section class="card full">
+        <h2>Element Zapper Rules</h2>
+        <p class="desc">Saved per-site CSS selectors hidden by the Element Zapper.</p>
+        <div id="zapperList" class="zapper-list"></div>
+      </section>
+
+      <section class="card full stats-card">
+        <div>
+          <h2>Statistics</h2>
+          <div class="stats-grid" id="statsGrid"></div>
+        </div>
+        <button id="resetStatsBtn" class="btn btn-outline">Reset Stats</button>
+      </section>
+    </div>
+  </div>
+
+  <script src="../shared/config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # DueBlocker
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension for **Chromium** and **Firefox / Gecko** browsers — combining YouTube Premium-style ad & Shorts removal, SponsorBlock, DeArrow, No-Autoplay media gating, soft-paywall cleanup, tracking URL stripping, and an interactive Element Zapper.
+A fast, lightweight, zero-dependency **Manifest V3** browser extension for **Chromium**, **Firefox / Gecko**, and **Safari** — combining YouTube Premium-style ad & Shorts removal, Facebook Sponsored ad blocking, SponsorBlock, DeArrow, optional No-Autoplay media gating, soft-paywall cleanup, tracking URL stripping, and an interactive Element Zapper.
 
 ---
 
@@ -14,9 +14,8 @@ Pick the folder or package that matches your browser:
 | **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Disable Brave Shields on YouTube to avoid double-blocking |
 | **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Load `chromium/` via Developer Mode |
 | **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Load `chromium/` via Developer Mode |
-| **Zen / Floorp / LibreWolf / Waterfox** | [`firefox/`](./firefox) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) | Permanent 1-click install (Mozilla-signed `.xpi`) |
-| **Firefox Dev / Nightly** | [`firefox/`](./firefox) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) | Permanent 1-click install (Mozilla-signed `.xpi`) |
-| **Firefox Stable (Release)** | [`firefox/`](./firefox) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) | Permanent 1-click install (Mozilla-signed `.xpi`) |
+| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) | Mozilla-signed `v1.0.0` (1-click install); `v1.1.0` in `packages/dueblocker.xpi` |
+| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
 
 ---
 
@@ -45,13 +44,18 @@ cd custom_blocker
 
 ---
 
-### Step 2B: Install on Firefox / Zen / Floorp / LibreWolf / Waterfox (Permanent 1-Click)
-Because [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) is **officially signed by Mozilla**, you can install it permanently on any desktop Firefox / Gecko browser without changing `about:config`:
-1. Open `about:addons` → click the **Gear icon** → **Install Add-on From File...**
-2. Select **`packages/dueblocker-signed.xpi`** (or drag-and-drop `packages/dueblocker-signed.xpi` directly into your browser window).
-3. Click **Add**, then open `about:addons` → **DueBlocker** → **Permissions** and make sure **"Access your data for all websites"** is enabled.
+### Step 2B: Install on Firefox / Zen / Floorp / LibreWolf / Waterfox
+- **Latest `v1.1.0` (with Facebook Ad Blocker & Autoplay ON by default):**
+  - On **Zen, Floorp, LibreWolf, Waterfox, Firefox Dev / Nightly:** set `xpinstall.signatures.required` = `false` in `about:config`, then install **`packages/dueblocker.xpi`** from `about:addons` → Gear icon → *Install Add-on From File...*
+  - On **Standard Firefox Release:** load **`firefox/manifest.json`** via `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on...* (until `v1.1.0` is signed on AMO).
+- **Signed `v1.0.0` (1-click permanent install on Standard Firefox Release):**
+  - Install **`packages/dueblocker-signed.xpi`** from `about:addons` → Gear icon → *Install Add-on From File...* (no `about:config` needed).
+- Make sure **"Access your data for all websites"** is enabled under `about:addons` → **DueBlocker** → **Permissions**.
 
-*(If you modify `src/` and rebuild locally with `python3 build.py`, load `packages/dueblocker.xpi` via `about:debugging` or with `xpinstall.signatures.required = false` on supported forks.)*
+---
+
+### Step 2C: Build & Run on Safari (macOS / iOS)
+Follow the step-by-step Xcode conversion guide in **[SAFARI_SETUP.md](./SAFARI_SETUP.md)** using the pre-configured [`safari/`](./safari) folder.
 
 ---
 
@@ -61,19 +65,21 @@ Click the **DueBlocker** icon in your browser toolbar at any time to control eve
 
 - **Master Switch (top-right):** Instantly pause or resume the entire extension.
 - **Pause Site:** Disable all features on the current website only.
-- **Allow Play:** Allow media autoplay on the current website while keeping No-Autoplay active everywhere else.
+- **Allow Play:** Allow media autoplay on the current website when *Block Media Autoplay* is enabled.
 - **Zap Element:** Click this button (or right-click anywhere on a page → **Zap Element (DueBlocker)**), hover over any annoying banner/box/sidebar, press `↑` to expand to its parent container, and click to permanently hide it on that site.
-- **Individual Toggles:**
+- **YouTube Suite:**
   - **YouTube Ad Blocker:** Prunes player & feed ad data (`MAIN` world) before playback and prevents blank ad slots on the Home feed.
   - **Shorts Blocker + Redirect `/shorts/` to Watch:** Hides all Shorts UI and converts `/shorts/<id>` links into the normal video player.
-  - **Tube Cleaner:** Hides YouTube promo banners, merch/ticket shelves, and clarification panels.
-  - **Player Cleaner:** Hides endscreen cards, watermarks, info cards, paid-promo overlays, and ambient glow.
-  - **SponsorBlock:** Auto-skips creator sponsor segments, intros, outros, and interaction reminders using SHA-256 prefix lookup, with a one-click **Undo** toast.
-  - **DeArrow:** Replaces clickbait YouTube titles and thumbnails (hover any title to see the original).
-  - **No-Autoplay Gate:** Stops `<video>` and `<audio>` from autoplaying until you click or press Space/`k`.
+  - **Tube & Player Cleaners:** Hides promo banners, merch shelves, endscreen cards, watermarks, and paid-promo overlays.
+  - **SponsorBlock & DeArrow:** Auto-skips creator sponsor segments (with **Undo** toast) and cleans clickbait titles/thumbnails via 4-character SHA-256 prefix lookup.
+- **Facebook:**
+  - **Facebook Ad Blocker:** Detects and hides Sponsored feed posts (including CSS-order obfuscated "Sponsored" / "প্রায়োজিত" labels and `/ads/about` signals) plus Sponsored right-rail cards.
+  - **Hide Suggested & Reels Cards:** Optional toggle to clean "Suggested for you" and Reels feed cards.
+- **Web & Privacy:**
+  - **Block Media Autoplay:** Off by default so videos play normally; toggle ON anytime to block unwanted media autoplay until you click or press Space/`k`.
   - **Paywall & Nag Cleaner:** Removes common soft-paywall overlays and scroll locks.
   - **Tracking URL Cleaner & GPC:** Strips `utm_*`, `fbclid`, `gclid`, YouTube `si`/`pp`, and sends `Sec-GPC: 1`.
-- **Advanced:** Opens the full settings page to hide YouTube Comments / Related sidebar / Home feed, pick SponsorBlock categories, edit paused domains, manage Element Zapper rules, and Export/Import JSON settings.
+- **Advanced:** Opens the full settings page to hide YouTube Comments / Related sidebar / Home feed, hide Facebook Reels links, pick SponsorBlock categories, edit paused domains, manage Element Zapper rules, and Export/Import JSON settings.
 
 ---
 
@@ -83,10 +89,12 @@ Click the **DueBlocker** icon in your browser toolbar at any time to control eve
 custom_blocker/
 ├── chromium/                       # Ready-to-load extension for Chrome, Brave, Edge, Vivaldi, Opera
 ├── firefox/                        # Ready-to-load extension for Firefox, Zen, Floorp, LibreWolf, Waterfox
+├── safari/                         # Safari WebExtension build ready for Xcode converter
 ├── packages/
-│   ├── dueblocker-signed.xpi       # Official Mozilla-signed Firefox add-on (1-click install)
-│   ├── dueblocker.xpi              # Unsigned Firefox build generated by build.py
-│   └── dueblocker-chromium.zip     # Packaged Chromium extension
+│   ├── dueblocker-signed.xpi       # Official Mozilla-signed Firefox add-on (v1.0.0, 1-click install)
+│   ├── dueblocker.xpi              # Latest Firefox build generated by build.py (v1.1.0)
+│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.1.0)
+│   └── dueblocker-safari.zip       # Latest Safari zip (v1.1.0)
 ├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
@@ -94,6 +102,7 @@ custom_blocker/
 │   ├── scripts/
 │   │   ├── youtube-adblock-main.js
 │   │   ├── youtube-suite.js
+│   │   ├── facebook-suite.js
 │   │   ├── no-autoplay-gate.js
 │   │   ├── no-autoplay-controller.js
 │   │   ├── site-cleaner.js
@@ -101,7 +110,8 @@ custom_blocker/
 │   ├── popup/
 │   ├── options/
 │   └── icons/
-├── build.py                        # Rebuilds chromium/, firefox/, and packages/ from src/
+├── build.py                        # Rebuilds chromium/, firefox/, safari/, and packages/ from src/
+├── SAFARI_SETUP.md                 # macOS / iOS Xcode conversion & Safari install guide
 ├── PRIVACY.md
 └── README.md
 ```
@@ -110,13 +120,11 @@ custom_blocker/
 
 ## For Developers (Modifying & Rebuilding)
 
-Edit files inside **`src/`** (not inside `chromium/` or `firefox/` directly), then rebuild all browser folders and packages using Python 3:
+Edit files inside **`src/`** (not inside `chromium/`, `firefox/`, or `safari/` directly), then rebuild all browser folders and packages using Python 3:
 
 ```bash
 python3 build.py
 ```
-
-This regenerates `firefox/`, `chromium/`, `packages/dueblocker.xpi`, and `packages/dueblocker-chromium.zip`.
 
 ---
 
