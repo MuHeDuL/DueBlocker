@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.3] — 2026-12-02
+
+### Fixed
+- **Zero-Retry Noop Script Redirects for Anti-Adblock Recovery Loaders (`src/noop/empty.js`, `src/background.js`, `src/manifest.base.json`):**
+  - Added `/noop/empty.js` exposed via `web_accessible_resources` and dynamic MV3 `declarativeNetRequest` redirect rules (`AD_RECOVERY_HTMLLOAD_SCRIPT`, `AD_RECOVERY_RFPX_SCRIPT`, priority `20`) so `html-load.cc` and `rfpx1.com` ad-reinsertion scripts resolve cleanly with an empty local stub instead of triggering `onerror` subdomain rotation (`0..8.html-load.cc`), `fetch(...) is null` uncaught errors, and `PMC Atlas MG` polling loops in Console.
+  - Added matching high-priority dynamic blocks (`AD_RECOVERY_HTMLLOAD_BLOCK`, `AD_RECOVERY_FOU_BLOCK`) for non-script `html-load.cc` and `fouanalytics.com` probes.
+
 ## [1.4.2] — 2026-12-02
 
 ### Added

@@ -44,7 +44,11 @@
     BPC_BUY_TINYPASS_BLOCK: 5013,
     BPC_EXP_TINYPASS_BLOCK: 5014,
     BPC_ZEPHR_BLOCK: 5015,
-    BPC_POOOL_BLOCK: 5016
+    BPC_POOOL_BLOCK: 5016,
+    AD_RECOVERY_HTMLLOAD_SCRIPT: 5017,
+    AD_RECOVERY_RFPX_SCRIPT: 5018,
+    AD_RECOVERY_HTMLLOAD_BLOCK: 5019,
+    AD_RECOVERY_FOU_BLOCK: 5020
   };
   const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
 
@@ -236,7 +240,8 @@
     trackingCleaner: Boolean(s && s.features && s.features.trackingCleaner),
     noAutoplay: Boolean(s && s.features && s.features.noAutoplay),
     webAdBlocker: Boolean(s && s.features && s.features.webAdBlocker),
-    bpcPaywallBypass: Boolean(s && s.features && s.features.bpcPaywallBypass)
+    bpcPaywallBypass: Boolean(s && s.features && s.features.bpcPaywallBypass),
+    paywallCleaner: Boolean(s && s.features && s.features.paywallCleaner)
   });
 
   const syncBrowserRules = (force = false) => {
@@ -428,6 +433,41 @@
               }
             });
           }
+        }
+
+        // Anti-adblock recovery proxy noop redirects (prevents repeated subdomain fallback & console error loops)
+        if (settings.enabled && (settings.features.webAdBlocker || settings.features.paywallCleaner)) {
+          const makeCond = (urlFilter, opts) => {
+            const cond = { urlFilter, ...opts };
+            if (excluded.length > 0) cond.excludedInitiatorDomains = excluded;
+            return cond;
+          };
+          addRules.push(
+            {
+              id: DNR_RULE_IDS.AD_RECOVERY_HTMLLOAD_SCRIPT,
+              priority: 20,
+              action: { type: 'redirect', redirect: { extensionPath: '/noop/empty.js' } },
+              condition: makeCond('||html-load.cc^', { resourceTypes: ['script'] })
+            },
+            {
+              id: DNR_RULE_IDS.AD_RECOVERY_RFPX_SCRIPT,
+              priority: 20,
+              action: { type: 'redirect', redirect: { extensionPath: '/noop/empty.js' } },
+              condition: makeCond('||rfpx1.com^', { resourceTypes: ['script'] })
+            },
+            {
+              id: DNR_RULE_IDS.AD_RECOVERY_HTMLLOAD_BLOCK,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||html-load.cc^', { excludedResourceTypes: ['main_frame', 'script'] })
+            },
+            {
+              id: DNR_RULE_IDS.AD_RECOVERY_FOU_BLOCK,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||fouanalytics.com^', { excludedResourceTypes: ['main_frame'] })
+            }
+          );
         }
 
         if (typeof dnr.updateEnabledRulesets === 'function') {
