@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.5] — 2026-12-02
+
+### Fixed
+- **NYTimes & The Athletic Deep Overlay / Shadow DOM / Auth Iframe Removal (`src/scripts/bpc-paywall.js`):**
+  - Expanded modal/text matching to `h4`, `h5`, `h6`, `div`, `dialog`, open `.shadowRoot` nodes, and auth iframes (`NYT_IFRAME_GATE_SEL` covering `myaccount.nytimes.com`, `auth.nytimes.com`, `accounts.google.com/gsi`, `login`/`regi`/`paywall` frames), plus deep fixed backdrop/bottom-sheet sweeps.
+  - Added `attributes` (`style`, `class`, `hidden`, `aria-hidden`, `inert`) watching with re-entry guard (`bpcNytCleaning`) to catch modals revealed after initial load or on scroll.
+  - Replaced naive `<p>` tag counting with substantive word-count measurement (`substantiveWords < 220`) and added delayed article-path truncation fallback (`tryRecoverArticleJson` -> `tryArchiveOrWayback`).
+
 ## [1.3.4] — 2026-12-02
 
 ### Fixed

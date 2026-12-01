@@ -708,9 +708,11 @@
     };
 
     const NYT_ATHLETIC_GATE_SEL = 'div#gateway-content, div[data-testid="vi-gateway-container"], div.vi-gateway-container, div[id^="gateway-"], div[data-testid="paywall"], div[data-testid="regiwall"], div[data-testid="inline-message"], div[id^="slideup-"], div#free-apron-cta, div.slideup-free-apron-container, div[class*="regiwall" i], div[class*="paywall-gateway" i]';
+    const NYT_IFRAME_GATE_SEL = 'iframe[src*="myaccount.nytimes.com"], iframe[src*="nytimes.com/auth"], iframe[src*="auth.nytimes.com"], iframe[src*="accounts.google.com/gsi"], iframe[title*="log in" i], iframe[title*="sign in" i], iframe[title*="account" i], iframe[id*="regi" i], iframe[id*="auth" i], iframe[id*="paywall" i]';
     const NYT_ATHLETIC_ARTICLE_SEL = 'section[name="articleBody"], article#story, div#article-container-grid, main article, article, main';
     const NYT_REGI_RE = /Log in or create a free account|Unlock this article instantly with a free registration|Create a free account|Create a free New York Times account|Subscribe to The Athletic|Log in or subscribe|Already a subscriber\?\s*Log in|Thank you for your patience while we verify access/i;
     let bpcNytArchiveTried = false;
+    let bpcNytCleaning = false;
 
     const removeNytModalByTextAndBackdrop = () => {
       let removed = false;
@@ -718,22 +720,25 @@
         if (!el || el === document.body || el === document.documentElement) return false;
         if (el.id === '__next' || el.id === 'app' || el.id === 'site-content' || el.id === 'main' || el.id === 'story') return false;
         if (el.matches('article, main, header, nav')) return false;
+        if (el.closest('header, nav')) return false;
         return !el.querySelector('article, main, header, nav');
       };
 
       const matchedLeaves = [];
-      for (const el of document.querySelectorAll('h1, h2, h3, p, span, [role="dialog"], [aria-modal="true"], iframe[src*="myaccount.nytimes.com"], iframe[src*="nytimes.com/auth"]')) {
+      for (const el of document.querySelectorAll(`h1, h2, h3, h4, h5, h6, p, span, div, dialog, [role="dialog"], [aria-modal="true"], ${NYT_IFRAME_GATE_SEL}`)) {
         if (el.tagName === 'IFRAME') {
           matchedLeaves.push(el);
           continue;
         }
+        if (el.tagName === 'DIV' && el.querySelector('article, main, header, nav')) continue;
         const txt = (el.textContent || '').trim();
-        if (txt && txt.length < 400 && NYT_REGI_RE.test(txt)) {
+        if (txt && txt.length < 500 && NYT_REGI_RE.test(txt)) {
           matchedLeaves.push(el);
         }
       }
 
       for (const leaf of matchedLeaves) {
+        if (!leaf.isConnected) continue;
         let curr = leaf;
         while (curr && curr.parentElement && safeToRemove(curr.parentElement)) {
           curr = curr.parentElement;
@@ -744,20 +749,26 @@
         }
       }
 
-      // Sweep orphaned full-screen fixed dimmed backdrop overlays
-      const candidates = document.querySelectorAll('body > div, #__next > div, #app > div, [role="presentation"], [aria-hidden="true"]');
-      for (const el of candidates) {
-        if (!safeToRemove(el)) continue;
+      // Check open Shadow DOM roots & fixed bottom-sheet / dimmed backdrop overlays
+      const overlayCandidates = document.querySelectorAll(
+        'body > div, body > dialog, #__next > div, #__next > div > div, #app > div, #app > div > div, main > div, [role="presentation"], [role="dialog"], [aria-modal="true"], [aria-hidden="true"], [class*="backdrop" i], [class*="overlay" i], [class*="modal" i], [class*="regi" i], [class*="wall" i], [class*="curtain" i]'
+      );
+      for (const el of overlayCandidates) {
+        if (!el.isConnected || !safeToRemove(el)) continue;
+        if (el.shadowRoot && NYT_REGI_RE.test(el.shadowRoot.textContent || '')) {
+          el.remove();
+          removed = true;
+          continue;
+        }
         try {
           const st = window.getComputedStyle(el);
           if (st.position !== 'fixed') continue;
           const rect = el.getBoundingClientRect();
-          if (rect.width >= window.innerWidth * 0.6 && rect.height >= window.innerHeight * 0.4) {
-            const txt = (el.innerText || '').trim();
-            if (!txt || NYT_REGI_RE.test(txt)) {
-              el.remove();
-              removed = true;
-            }
+          const coversBackdrop = rect.width >= window.innerWidth * 0.5 && rect.height >= window.innerHeight * 0.4;
+          const coversBottomSheet = rect.width >= window.innerWidth * 0.5 && rect.bottom >= window.innerHeight - 20 && rect.height >= 220;
+          if (coversBackdrop || coversBottomSheet) {
+            el.remove();
+            removed = true;
           }
         } catch (_) {}
       }
@@ -766,15 +777,21 @@
     };
 
     const cleanNytAthleticOverlays = () => {
-      const overlays = document.querySelectorAll(
-        `${NYT_ATHLETIC_GATE_SEL}, div[id^="ad-"], div.expanded-dock, div.pz-ad-box`
-      );
-      const hadSel = overlays.length > 0;
-      removeDOMElement(...overlays);
-      const removedModal = removeNytModalByTextAndBackdrop();
-      hideDOMStyle(`div#top-wrapper, div#bottom-wrapper, div#dock-container, div[data-testid="StandardAd"], ${NYT_ATHLETIC_GATE_SEL}`);
-      unlockOverflow();
-      return hadSel || removedModal;
+      if (bpcNytCleaning) return false;
+      bpcNytCleaning = true;
+      try {
+        const overlays = document.querySelectorAll(
+          `${NYT_ATHLETIC_GATE_SEL}, ${NYT_IFRAME_GATE_SEL}, div[id^="ad-"], div.expanded-dock, div.pz-ad-box`
+        );
+        const hadSel = overlays.length > 0;
+        removeDOMElement(...overlays);
+        const removedModal = removeNytModalByTextAndBackdrop();
+        hideDOMStyle(`div#top-wrapper, div#bottom-wrapper, div#dock-container, div[data-testid="StandardAd"], ${NYT_ATHLETIC_GATE_SEL}, ${NYT_IFRAME_GATE_SEL}`);
+        unlockOverflow();
+        return hadSel || removedModal;
+      } finally {
+        bpcNytCleaning = false;
+      }
     };
 
     const insertNytFallbackBanner = (anchor, rawUrl) => {
@@ -892,6 +909,7 @@
         let lastHref = window.location.href;
         let scheduledClean = false;
         const obs = new window.MutationObserver((mutations) => {
+          if (bpcNytCleaning) return;
           if (window.location.href !== lastHref) {
             lastHref = window.location.href;
             bpcNytArchiveTried = false;
@@ -900,14 +918,23 @@
           }
           let needsClean = false;
           for (const m of mutations) {
+            if (m.type === 'attributes') {
+              const t = m.target;
+              if (t instanceof Element && (t.matches('[aria-hidden="true"], [inert]') || (!t.querySelector('article, main, header, nav') && m.attributeName === 'style'))) {
+                needsClean = true;
+                break;
+              }
+              continue;
+            }
             for (const node of m.addedNodes) {
               if (!(node instanceof Element)) continue;
               if (
+                node.tagName === 'IFRAME' ||
+                node.tagName === 'DIALOG' ||
                 node.matches(NYT_ATHLETIC_GATE_SEL) ||
                 node.matches('[role="dialog"], [aria-modal="true"]') ||
-                node.querySelector(NYT_ATHLETIC_GATE_SEL) ||
-                node.querySelector('[role="dialog"], [aria-modal="true"]') ||
-                (!node.querySelector('article, main') && NYT_REGI_RE.test((node.textContent || '').slice(0, 600)))
+                node.querySelector(`${NYT_ATHLETIC_GATE_SEL}, [role="dialog"], [aria-modal="true"], dialog, iframe`) ||
+                (!node.querySelector('article, main') && NYT_REGI_RE.test((node.textContent || '').slice(0, 800)))
               ) {
                 needsClean = true;
                 break;
@@ -923,17 +950,32 @@
             });
           }
         });
-        obs.observe(document.documentElement, { subtree: true, childList: true });
+        obs.observe(document.documentElement, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ['style', 'class', 'hidden', 'aria-hidden', 'inert']
+        });
         window.__wblockNytObserver = obs;
+        window.setTimeout(() => handleNytAthletic(), 1500);
       }
 
       const articleEl = document.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
-      const paragraphCount = articleEl ? articleEl.querySelectorAll('p').length : 0;
+      const substantiveWords = articleEl
+        ? Array.from(articleEl.querySelectorAll('p'))
+            .map((p) => (p.textContent || '').trim())
+            .filter((t) => t.length >= 60 && !NYT_REGI_RE.test(t))
+            .join(' ')
+            .split(/\s+/)
+            .filter(Boolean).length
+        : 0;
       const bodyText = document.body ? document.body.innerText : '';
       const loginPromptVisible = NYT_REGI_RE.test(bodyText);
-      const looksGated = (gatePresent || modalRemoved || loginPromptVisible) && paragraphCount < 6;
+      const isArticlePath = /\/\d{4}\/\d{2}\/|\/athletic\/\d+\//i.test(window.location.pathname);
+      const looksGated = (gatePresent || modalRemoved || loginPromptVisible) && substantiveWords < 220;
+      const silentTruncated = isArticlePath && substantiveWords < 220 && performance.now() > 1400;
 
-      if (looksGated) {
+      if (looksGated || silentTruncated) {
         const recovered = tryRecoverArticleJson(NYT_ATHLETIC_ARTICLE_SEL);
         if (!recovered && !bpcNytArchiveTried) {
           bpcNytArchiveTried = true;
