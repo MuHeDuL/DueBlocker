@@ -1,4 +1,4 @@
-# Custom Blocker (wBlock Suite Standalone)
+# DueBlocker
 
 A fast, lightweight, zero-dependency **Manifest V3** browser extension for **Chromium** and **Firefox / Gecko** browsers — combining YouTube Premium-style ad & Shorts removal, SponsorBlock, DeArrow, No-Autoplay media gating, soft-paywall cleanup, tracking URL stripping, and an interactive Element Zapper.
 
@@ -10,13 +10,13 @@ Pick the folder or package that matches your browser:
 
 | Browser | Folder (Unpacked) | Package File | Notes |
 | --- | --- | --- | --- |
-| **Google Chrome** | [`chromium/`](./chromium) | [`packages/wblock-suite-chromium.zip`](./packages/wblock-suite-chromium.zip) | Load `chromium/` via Developer Mode |
-| **Brave** | [`chromium/`](./chromium) | [`packages/wblock-suite-chromium.zip`](./packages/wblock-suite-chromium.zip) | Disable Brave Shields on YouTube to avoid double-blocking |
-| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/wblock-suite-chromium.zip`](./packages/wblock-suite-chromium.zip) | Load `chromium/` via Developer Mode |
-| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/wblock-suite-chromium.zip`](./packages/wblock-suite-chromium.zip) | Load `chromium/` via Developer Mode |
-| **Zen / Floorp / LibreWolf / Waterfox** | [`firefox/`](./firefox) | [`packages/wblock-suite.xpi`](./packages/wblock-suite.xpi) | Permanent `.xpi` install with `xpinstall.signatures.required = false` |
-| **Firefox Dev / Nightly** | [`firefox/`](./firefox) | [`packages/wblock-suite.xpi`](./packages/wblock-suite.xpi) | Permanent `.xpi` install with `xpinstall.signatures.required = false` |
-| **Firefox Stable (Release)** | [`firefox/`](./firefox) | [`packages/wblock-suite.xpi`](./packages/wblock-suite.xpi) | Load via `about:debugging` (temporary) or sign on AMO |
+| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Load `chromium/` via Developer Mode |
+| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Disable Brave Shields on YouTube to avoid double-blocking |
+| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Load `chromium/` via Developer Mode |
+| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Load `chromium/` via Developer Mode |
+| **Zen / Floorp / LibreWolf / Waterfox** | [`firefox/`](./firefox) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) | Permanent `.xpi` install with `xpinstall.signatures.required = false` |
+| **Firefox Dev / Nightly** | [`firefox/`](./firefox) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) | Permanent `.xpi` install with `xpinstall.signatures.required = false` |
+| **Firefox Stable (Release)** | [`firefox/`](./firefox) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) | Load via `about:debugging` (temporary) or install an AMO-signed `.xpi` |
 
 ---
 
@@ -39,9 +39,9 @@ cd custom_blocker
 2. Turn ON **Developer mode** (top-right toggle).
 3. Click **Load unpacked**.
 4. Select the **`chromium/`** folder inside `custom_blocker/`.
-5. Pin **wBlock Suite** to your toolbar and refresh any open tabs.
+5. Pin **DueBlocker** to your toolbar and refresh any open tabs.
 
-> **Brave Users:** On YouTube, turn **off** Brave Shields (click the lion icon in the address bar) if you use this extension's YouTube Ad Blocker, so two adblockers don't conflict and trigger YouTube's *"Experiencing interruptions?"* delay.
+> **Brave Users:** On YouTube, turn **off** Brave Shields (click the lion icon in the address bar) if you use DueBlocker's YouTube Ad Blocker, so two adblockers don't conflict and trigger YouTube's *"Experiencing interruptions?"* delay.
 
 ---
 
@@ -49,26 +49,23 @@ cd custom_blocker
 1. Open a new tab and go to `about:config`.
 2. Search for `xpinstall.signatures.required` and double-click it to set it to **`false`**.
 3. Open `about:addons` → click the **Gear icon** → **Install Add-on From File...**
-4. Select **`packages/wblock-suite.xpi`** (or drag-and-drop `packages/wblock-suite.xpi` directly into the browser window).
-5. Click **Add**, then open `about:addons` → **wBlock Suite** → **Permissions** and make sure **"Access your data for all websites"** is enabled.
+4. Select **`packages/dueblocker.xpi`** (or drag-and-drop `packages/dueblocker.xpi` directly into the browser window).
+5. Click **Add**, then open `about:addons` → **DueBlocker** → **Permissions** and make sure **"Access your data for all websites"** is enabled.
 
-### Step 2C: Install on Standard Firefox Release (Temporary)
-Mozilla blocks unsigned `.xpi` files from permanent install on standard Firefox Release builds. To run it temporarily:
-1. Go to `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on...**
-3. Select **`firefox/manifest.json`** (or **`packages/wblock-suite.xpi`**).
-4. Make sure site permissions are enabled in `about:addons` → **wBlock Suite** → **Permissions**.
+### Step 2C: Install on Standard Firefox Release
+- **Temporary testing:** Go to `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on...** → select `firefox/manifest.json` (or `packages/dueblocker.xpi`).
+- **Permanent install on standard Firefox:** Upload `packages/dueblocker.xpi` to [addons.mozilla.org](https://addons.mozilla.org/) (AMO) under **Unlisted** (free) to receive a Mozilla-signed `.xpi` that installs permanently for anyone with one click.
 
 ---
 
 ## How to Use
 
-Click the **wBlock Suite** icon in your browser toolbar at any time to control everything:
+Click the **DueBlocker** icon in your browser toolbar at any time to control everything:
 
 - **Master Switch (top-right):** Instantly pause or resume the entire extension.
 - **Pause Site:** Disable all features on the current website only.
-- **Allow Play:** Allow media autoplay on the current website while keeping No-Autoplay active everywhere else. *(Useful if you want YouTube watch pages to start playing immediately on click while blocking autoplay on news/blog sites.)*
-- **Zap Element:** Click this button (or right-click anywhere on a page → **Zap Element**), hover over any annoying banner/box/sidebar, press `↑` to expand to its parent container, and click to permanently hide it on that site.
+- **Allow Play:** Allow media autoplay on the current website while keeping No-Autoplay active everywhere else.
+- **Zap Element:** Click this button (or right-click anywhere on a page → **Zap Element (DueBlocker)**), hover over any annoying banner/box/sidebar, press `↑` to expand to its parent container, and click to permanently hide it on that site.
 - **Individual Toggles:**
   - **YouTube Ad Blocker:** Prunes player & feed ad data (`MAIN` world) before playback and prevents blank ad slots on the Home feed.
   - **Shorts Blocker + Redirect `/shorts/` to Watch:** Hides all Shorts UI and converts `/shorts/<id>` links into the normal video player.
@@ -87,12 +84,12 @@ Click the **wBlock Suite** icon in your browser toolbar at any time to control e
 
 ```text
 custom_blocker/
-├── chromium/                 # Ready-to-load extension for Chrome, Brave, Edge, Vivaldi, Opera
-├── firefox/                  # Ready-to-load extension for Firefox, Zen, Floorp, LibreWolf, Waterfox
+├── chromium/                       # Ready-to-load extension for Chrome, Brave, Edge, Vivaldi, Opera
+├── firefox/                        # Ready-to-load extension for Firefox, Zen, Floorp, LibreWolf, Waterfox
 ├── packages/
-│   ├── wblock-suite.xpi      # Packaged Firefox / Gecko add-on
-│   └── wblock-suite-chromium.zip  # Packaged Chromium extension
-├── src/                      # Shared source files
+│   ├── dueblocker.xpi              # Packaged Firefox / Gecko add-on (AMO-ready manifest)
+│   └── dueblocker-chromium.zip     # Packaged Chromium extension
+├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
 │   ├── shared/config.js
@@ -106,7 +103,7 @@ custom_blocker/
 │   ├── popup/
 │   ├── options/
 │   └── icons/
-├── build.py                  # Rebuilds chromium/, firefox/, and packages/ from src/
+├── build.py                        # Rebuilds chromium/, firefox/, and packages/ from src/
 ├── PRIVACY.md
 └── README.md
 ```
@@ -121,7 +118,7 @@ Edit files inside **`src/`** (not inside `chromium/` or `firefox/` directly), th
 python3 build.py
 ```
 
-This regenerates `firefox/`, `chromium/`, `packages/wblock-suite.xpi`, and `packages/wblock-suite-chromium.zip`.
+This regenerates `firefox/`, `chromium/`, `packages/dueblocker.xpi`, and `packages/dueblocker-chromium.zip`.
 
 ---
 

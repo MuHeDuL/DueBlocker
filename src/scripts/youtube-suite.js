@@ -313,7 +313,7 @@
     });
 
     const span = document.createElement('span');
-    span.textContent = `wBlock · Skipped ${label}`;
+    span.textContent = `DueBlocker · Skipped ${label}`;
     toast.appendChild(span);
 
     const undoBtn = document.createElement('button');

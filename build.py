@@ -36,10 +36,13 @@ def zip_directory(source_dir: Path, archive_path: Path) -> None:
 
 
 def build() -> None:
+    if PACKAGES_DIR.exists():
+        shutil.rmtree(PACKAGES_DIR)
     PACKAGES_DIR.mkdir(parents=True, exist_ok=True)
+
     base_manifest = json.loads((SRC / "manifest.base.json").read_text(encoding="utf-8"))
 
-    # 1. Firefox / Gecko build (firefox/ + packages/wblock-suite.xpi)
+    # 1. Firefox / Gecko build (firefox/ + packages/dueblocker.xpi)
     copy_src_tree(FIREFOX_DIR)
     ff_manifest = dict(base_manifest)
     ff_manifest["background"] = {
@@ -47,17 +50,20 @@ def build() -> None:
     }
     ff_manifest["browser_specific_settings"] = {
         "gecko": {
-            "id": "wblock-suite@local",
-            "strict_min_version": "128.0"
+            "id": "dueblocker@muhedul.dev",
+            "strict_min_version": "128.0",
+            "data_collection_permissions": {
+                "required": ["none"]
+            }
         }
     }
     (FIREFOX_DIR / "manifest.json").write_text(
         json.dumps(ff_manifest, indent=2) + "\n", encoding="utf-8"
     )
-    xpi_path = PACKAGES_DIR / "wblock-suite.xpi"
+    xpi_path = PACKAGES_DIR / "dueblocker.xpi"
     zip_directory(FIREFOX_DIR, xpi_path)
 
-    # 2. Chromium build (chromium/ + packages/wblock-suite-chromium.zip)
+    # 2. Chromium build (chromium/ + packages/dueblocker-chromium.zip)
     copy_src_tree(CHROMIUM_DIR)
     cr_manifest = dict(base_manifest)
     cr_manifest["background"] = {
@@ -66,7 +72,7 @@ def build() -> None:
     (CHROMIUM_DIR / "manifest.json").write_text(
         json.dumps(cr_manifest, indent=2) + "\n", encoding="utf-8"
     )
-    cr_zip_path = PACKAGES_DIR / "wblock-suite-chromium.zip"
+    cr_zip_path = PACKAGES_DIR / "dueblocker-chromium.zip"
     zip_directory(CHROMIUM_DIR, cr_zip_path)
 
     # Clean legacy dist/ folder if present

@@ -344,7 +344,7 @@
       Promise.resolve(menus.removeAll())
         .then(() => menus.create({
           id: ZAP_MENU_ID,
-          title: 'Zap Element (wBlock Suite)',
+          title: 'Zap Element (DueBlocker)',
           contexts: ['page', 'selection', 'link', 'image', 'video', 'audio', 'frame'],
           documentUrlPatterns: ['http://*/*', 'https://*/*']
         }))

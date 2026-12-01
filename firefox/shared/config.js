@@ -2,7 +2,8 @@
   'use strict';
 
   const api = typeof browser !== 'undefined' ? browser : chrome;
-  const STORAGE_KEY = 'wblockSuiteSettingsV1';
+  const STORAGE_KEY = 'dueblockerSettingsV1';
+  const LEGACY_STORAGE_KEY = 'wblockSuiteSettingsV1';
 
   const DEFAULT_SETTINGS = {
     enabled: true,
@@ -90,8 +91,10 @@
 
   const getSettings = async () => {
     try {
-      const data = await api.storage.local.get(STORAGE_KEY);
-      return mergeSettings(data ? data[STORAGE_KEY] : null);
+      const data = await api.storage.local.get([STORAGE_KEY, LEGACY_STORAGE_KEY]);
+      if (data && data[STORAGE_KEY]) return mergeSettings(data[STORAGE_KEY]);
+      if (data && data[LEGACY_STORAGE_KEY]) return mergeSettings(data[LEGACY_STORAGE_KEY]);
+      return mergeSettings(null);
     } catch (_) {
       return mergeSettings(null);
     }

@@ -285,7 +285,7 @@
       alignItems: 'center',
       gap: '10px'
     });
-    zapperBanner.textContent = 'wBlock Zapper: Click element to hide · ↑ parent · Esc cancel';
+    zapperBanner.textContent = 'DueBlocker Zapper: Click element to hide · ↑ parent · Esc cancel';
 
     const cancelBtn = document.createElement('button');
     cancelBtn.textContent = 'Cancel';
