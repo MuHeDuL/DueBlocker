@@ -1142,6 +1142,7 @@
     const usa_tribune_domains = ['baltimoresun.com', 'capitalgazette.com', 'chicagotribune.com', 'courant.com', 'dailypress.com', 'mcall.com', 'nydailynews.com', 'orlandosentinel.com', 'pilotonline.com', 'sun-sentinel.com'];
     const usa_conde_nast_domains = ['architecturaldigest.com', 'bonappetit.com', 'cntraveler.com', 'epicurious.com', 'gq.com', 'newyorker.com', 'vanityfair.com', 'vogue.co.uk', 'vogue.com', 'wired.com'];
     const ke_nation_domains = ['businessdailyafrica.com', 'nation.africa', 'monitor.co.ug', 'mwananchi.co.tz', 'mwanaspoti.co.tz', 'thecitizen.co.tz', 'theeastafrican.co.ke'];
+    const au_newscorp_domains = ['theaustralian.com.au', 'dailytelegraph.com.au', 'heraldsun.com.au', 'couriermail.com.au', 'adelaidenow.com.au', 'ntnews.com.au', 'themercury.com.au', 'geelongadvertiser.com.au', 'goldcoastbulletin.com.au', 'townsvillebulletin.com.au', 'cairnspost.com.au'];
     const medium_custom_domains = ['medium.com', 'betterprogramming.pub', 'towardsdatascience.com'];
 
     const cs_default = () => {
@@ -1421,6 +1422,30 @@
       } else if (matchDomain(usa_conde_nast_domains)) {
         document.querySelectorAll('div.map_wrapper').forEach((e) => { e.style.visibility = 'visible'; });
         hideDOMStyle('aside.paywall-bar, div[class^="MessageBannerWrapper-"]');
+      } else if (matchDomain(au_newscorp_domains)) {
+        if (window.location.pathname.endsWith('/amp') || window.location.pathname.includes('/amp/')) {
+          amp_unhide_subscr_section();
+          amp_unhide_access_hide('', '*="NOT granted"');
+        }
+        hideDOMStyle('div#story-paywall, div#subscription-barrier, div.paywall-handler, div[class*="subscription-wall" i], div[class*="subscribe-wall" i], div[class*="paywall-prompt" i], div.cdp-paywall, div[id^="newscorp-paywall"]', 13);
+        const paywallNodes = document.querySelectorAll('div#story-paywall, div#subscription-barrier, div.paywall-handler, div[class*="subscription-wall" i], div[class*="subscribe-modal" i], div.cdp-paywall, div[data-t="paywall"]');
+        for (const pw of paywallNodes) {
+          if (pw && !pw.querySelector('article, main, header, nav, footer')) removeDOMElement(pw);
+        }
+        unlockOverflow();
+        const art = document.querySelector('div#story-body, div.story-body, article#story, article, main');
+        if (art && art.getAttribute('data-wblock-bpc-unlocked') !== '1') {
+          const words = Array.from(art.querySelectorAll('p'))
+            .map((p) => (p.textContent || '').trim())
+            .filter((t) => t.length >= 50)
+            .join(' ')
+            .split(/\s+/)
+            .filter(Boolean).length;
+          if (words < 160 && !tryRecoverArticleJson('div#story-body, div.story-body, article, main') && paywallNodes.length > 0 && !bpcUniversalArchiveTried) {
+            bpcUniversalArchiveTried = true;
+            tryArchiveOrWayback(window.location.href, art, document.querySelector('article h1, main h1, h1'));
+          }
+        }
       } else if (matchDomain(ke_nation_domains)) {
         removeDOMElement(...document.querySelectorAll('div.modal, [id*="wall"], section.wall-guard'));
         document.querySelectorAll('.nmgp').forEach((e) => e.classList.remove('nmgp'));
@@ -1456,11 +1481,14 @@
       '#issuem-leaky-paywall-nag', '[class*="evolok" i]', '.fc-ab-root',
       '.fc-dialog-overlay', '#gateway-content', '.paywall-overlay', '.metered-paywall',
       '#paywallAnchor', '.login-popup-backdrop.paywall1', '#premiumPopup',
+      '#subscription-barrier', '[class*="subscription-wall" i]', '[class*="subscribe-wall" i]',
+      '[class*="subscribe-modal" i]', '[class*="paywall-prompt" i]',
+      '#regwall', '.regwall', '#newscorp-paywall', '.cdp-paywall',
       '[data-testid="paywall-modal"]', '[data-testid="paywall"]', '[data-testid="regiwall"]',
       '[id*="paywall" i]:not(main):not(article):not(body):not(html)',
       '[class*="paywall-modal" i]', '[class*="paywall-overlay" i]', '[class*="paywall-backdrop" i]'
     ].join(', ');
-    const UNIVERSAL_PAYWALL_TEXT_RE = /Keep reading The Times|creating a free account|Log in or create a free account|Unlock this article|free registration|Subscribe to continue|Subscribe now to read|Subscribe to unlock|Become a member to continue|Already a subscriber\?|You have reached your.*(?:free article|reading) limit|Free articles remaining|Sign in to continue reading|Log in to continue reading|Create a free account to read|For an uninterrupted Ad free experience subscribe|পত্রিকা ফ্রি পড়তে সাইন ইন করুন|বাকি অংশ পড়তে.*(?:সাইন ইন|লগইন|সাবস্ক্রাইব)|ফ্রি পড়তে নিবন্ধন|সাবস্ক্রিপশন করলে পাবেন/i;
+    const UNIVERSAL_PAYWALL_TEXT_RE = /Keep reading The Times|creating a free account|Log in or create a free account|Unlock this article|Unlock full digital access|free registration|Subscribe to continue|Subscribe to read|Subscribe now to read|Subscribe to unlock|Subscribe for unlimited access|Become a member to continue|Become a subscriber|This content is for subscribers|This story is for subscribers only|To read the full story|Already a subscriber\?|Already have an account\?|You have reached your.*(?:free article|reading) limit|Free articles remaining|Sign in to continue reading|Log in to continue reading|Create a free account to read|Sign up for free to continue reading|For an uninterrupted Ad free experience subscribe|পত্রিকা ফ্রি পড়তে সাইন ইন করুন|বাকি অংশ পড়তে.*(?:সাইন ইন|লগইন|সাবস্ক্রাইব)|ফ্রি পড়তে নিবন্ধন|সাবস্ক্রিপশন করলে পাবেন/i;
     let bpcUniversalArchiveTried = false;
     let bpcUniversalCleaning = false;
 

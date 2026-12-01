@@ -46,10 +46,15 @@
     body > div:has(a[href*="getadmiral.com"]):not(:has(main, article, header, footer)),
     body > div:has(a[href*="%67e%74%61%64%6d%69%72%61%6c" i]):not(:has(main, article, header, footer)),
     [class^="fc-ab-"],
-    [data-testid="paywall-modal"],
-    [class*="paywall-overlay"],
-    [class*="adblock-modal"],
-    [id*="paywall-modal"] {
+    [data-testid="paywall-modal"]:not(:has(main, article, header, footer)),
+    [class*="paywall-overlay"]:not(:has(main, article, header, footer)),
+    [class*="adblock-modal"]:not(:has(main, article, header, footer)),
+    [id*="paywall-modal"]:not(:has(main, article, header, footer)),
+    #subscription-barrier:not(:has(main, article, header, footer)),
+    [class*="subscription-wall" i]:not(:has(main, article, header, footer)),
+    [class*="subscribe-wall" i]:not(:has(main, article, header, footer)),
+    [class*="subscribe-modal" i]:not(:has(main, article, header, footer)),
+    [class*="paywall-prompt" i]:not(:has(main, article, header, footer)) {
       display: none !important;
       visibility: hidden !important;
       pointer-events: none !important;
@@ -208,6 +213,24 @@
     [data-is-adhesion-ad]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     [data-google-container-id]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     [id^="pmc-adm-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    [data-ad-size]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol)),
+    [data-ad-tar]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol)),
+    [class*="ads-container"]:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol)),
+    [id^="ad-hybrid-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    [id^="ad-halfpage-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    [id^="ad-leaderboard-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    [id^="ad-billboard-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    [id^="ad-mrec-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    .ad-hybrid:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    .ad-block:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    .ad-halfpage:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    .ad-leaderboard:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    .ad-billboard:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    .ad-mrec:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    div[data-type="billboard"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    div[data-type="halfpage"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    div[data-type="leaderboard"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    div[data-type="mrec"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     .advertisement,
     .advertisement-container,
     .ad-placeholder,
@@ -367,7 +390,9 @@
     '#gateway-content', '.paywall-overlay', '.metered-paywall',
     '.qi-paywall-container', '[data-testid="paywall-modal"]',
     '#paywallAnchor', '.login-popup-backdrop.paywall1', '#premiumPopup',
-    '[class^="fc-ab-"]'
+    '[class^="fc-ab-"]', '#subscription-barrier', '[class*="subscription-wall" i]',
+    '[class*="subscribe-wall" i]', '[class*="subscribe-modal" i]',
+    '[class*="paywall-prompt" i]', '#regwall', '.regwall', '#newscorp-paywall', '.cdp-paywall'
   ];
 
   const ADBLOCK_NAG_TEXT_RE = /Please consider allowing ads|Please disable your ad\s?blocker|Disable your ad\s?blocker|Turn off your ad\s?blocker|We noticed? you(?:'re| are) using an ad\s?blocker|Ad\s?blocker detected|It looks like you(?:'re| are) using an ad\s?blocker|Continue without supporting|By viewing ads, you help allow|VRM by Admiral/i;
@@ -580,7 +605,7 @@
   const cleanUniversalAdWrappers = () => {
     let delta = 0;
     const adNodes = document.querySelectorAll(
-      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], [data-google-container-id], [data-is-adhesion-ad], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, [id^="pmc-adm-"], [id^="var-dsk-"], [id^="var-mob-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
+      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-ad-size], [data-ad-tar], [data-google-query-id], [data-google-container-id], [data-is-adhesion-ad], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], [id^="ad-hybrid-"], [id^="ad-halfpage-"], [id^="ad-leaderboard-"], [id^="ad-billboard-"], [id^="ad-mrec-"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, [class*="ads-container"], .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .ad-hybrid, .ad-block, .ad-halfpage, .ad-leaderboard, .ad-billboard, .ad-mrec, .advertisement, .pmc-a-ad, [id^="pmc-adm-"], [id^="var-dsk-"], [id^="var-mob-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
     );
     for (const node of adNodes) {
       if (node.closest('.wblock-hidden-ad') && !node.classList.contains('wblock-hidden-ad')) continue;

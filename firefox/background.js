@@ -414,7 +414,12 @@
             'forbes.com', 'medium.com', 'towardsdatascience.com', 'betterprogramming.pub',
             'seekingalpha.com', 'hbr.org', 'technologyreview.com', 'spectator.co.uk',
             'newstatesman.com', 'statnews.com', 'puck.news', 'nature.com',
-            'foreignaffairs.com', 'foreignpolicy.com'
+            'foreignaffairs.com', 'foreignpolicy.com',
+            'theaustralian.com.au', 'dailytelegraph.com.au', 'heraldsun.com.au',
+            'couriermail.com.au', 'adelaidenow.com.au', 'ntnews.com.au',
+            'themercury.com.au', 'geelongadvertiser.com.au', 'goldcoastbulletin.com.au',
+            'townsvillebulletin.com.au', 'cairnspost.com.au', 'afr.com',
+            'smh.com.au', 'theage.com.au', 'brisbanetimes.com.au', 'watoday.com.au'
           ].filter((d) => !excluded.includes(d));
           if (refererDomains.length > 0) {
             addRules.push({

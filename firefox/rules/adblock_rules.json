@@ -10656,5 +10656,18 @@
         "main_frame"
       ]
     }
+  },
+  {
+    "id": 790,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||ncaudienceexchange.com^",
+      "excludedResourceTypes": [
+        "main_frame"
+      ]
+    }
   }
 ]

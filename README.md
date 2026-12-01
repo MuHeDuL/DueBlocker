@@ -2,7 +2,7 @@
 
 **Official Repository:** [https://github.com/MuHeDuL/DueBlocker](https://github.com/MuHeDuL/DueBlocker)
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.4.5`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining a **789-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
+A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.4.6`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining a **790-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, News Corp Australia, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
 
 ---
 
@@ -12,12 +12,12 @@ Pick the folder or package that matches your browser:
 
 | Browser | Folder (Unpacked) | Package File | Notes |
 | --- | --- | --- | --- |
-| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Load `chromium/` via Developer Mode |
-| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Disable Brave Shields on YouTube to avoid double-blocking |
-| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Load `chromium/` via Developer Mode |
-| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Load `chromium/` via Developer Mode |
-| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.4.5`) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.4.5`) / [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.3.0`) | Load `firefox/manifest.json` in `about:debugging` for latest `v1.4.5`, or use `dueblocker-signed.xpi` (`v1.3.0` Mozilla-signed) for 1-click permanent install |
-| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.4.5` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
+| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.6` — Load `chromium/` via Developer Mode |
+| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.6` — Disable Brave Shields on YouTube to avoid double-blocking |
+| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.6` — Load `chromium/` via Developer Mode |
+| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.6` — Load `chromium/` via Developer Mode |
+| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.4.6`) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.4.6`) / [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.3.0`) | Load `firefox/manifest.json` in `about:debugging` for latest `v1.4.6`, or use `dueblocker-signed.xpi` (`v1.3.0` Mozilla-signed) for 1-click permanent install |
+| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.4.6` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
 
 ---
 
@@ -47,7 +47,7 @@ cd DueBlocker
 ---
 
 ### Step 2B: Install on Firefox / Zen / Floorp / LibreWolf / Waterfox
-- **Latest `v1.4.5` (Temporary Add-on — Recommended for testing latest Paywall & Variety fixes):**
+- **Latest `v1.4.6` (Temporary Add-on — Recommended for testing latest Paywall, Variety & News Corp fixes):**
   1. Open `about:debugging#/runtime/this-firefox`.
   2. Click **Load Temporary Add-on...** and select **`firefox/manifest.json`**.
   3. Ensure permissions are granted on `about:addons` → **DueBlocker** → **Permissions**.
@@ -80,11 +80,11 @@ Click the **DueBlocker** icon in your browser toolbar at any time to control eve
   - **Facebook Ad Blocker:** Detects and hides Sponsored feed posts (via `/ads/about` disclosure signals, `/t45.1600-4/` ad creative CDN URLs, `[data-ad-rendering-role="cta-"]` external CTA links, and multi-locale "Sponsored" / "Ad" / "প্রায়োজিত" header labels), Right-Rail `<section>` Sponsored cards, and Reels ads without touching organic News Feed posts.
   - **Hide Suggested & Reels Cards:** Optional toggle to clean "Suggested for you" and Reels feed cards.
 - **Paywall Bypass:**
-  - **Bypass Paywalls Clean (`bpcPaywallBypass`):** Multi-layer network + DOM paywall bypass (`src/background.js` DNR rules `5001`–`5016` + `src/scripts/bpc-paywall.js`), including NYTimes & The Athletic (`__NEXT_DATA__` / `ld+json` extraction rendered in clean `740px` typography with Birdkit `914,763px` SVG chart cleanup, plus `nytc---` & `TheAthletic` registration-wall removal), Prothom Alo ePaper (`epaper.prothomalo.com` `#paywallAnchor` / `#premiumPopup` gate removal), Piano/Tinypass/Zephr/Poool DNR blocks, AMP unhide, and Archive/Wayback fallback.
-  - **Universal A–Z Login & Blur Unlocker (`universalLoginWallBypass`):** Runs across articles/docs/Q&A sites (automatically skipping login, OAuth, checkout, and banking pages/hosts) to dismiss English & Bengali login/subscription overlays (`getadmiral`, Tinypass, Zephr, Pelcro, Wallkit, LeakyPaywall, Evolok), clear blur/truncation/scroll locks, and recover full text.
-  - **Adblock Nag & Scroll-Lock Cleaner (`paywallCleaner`):** Removes FundingChoices (`fc-ab-*`), Admiral anti-adblock modals (`"Please consider allowing ads"` / `getadmiral.com` / `%67e%74%61%64%6d%69%72%61%6c`), and scroll-lock `overflow: hidden` traps without triggering DOM re-insertion loops.
+  - **Bypass Paywalls Clean (`bpcPaywallBypass`):** Multi-layer network + DOM paywall bypass (`src/background.js` DNR rules `5001`–`5016` + `src/scripts/bpc-paywall.js`), including NYTimes & The Athletic (`__NEXT_DATA__` / `ld+json` extraction rendered in clean `740px` typography with Birdkit `914,763px` SVG chart cleanup, plus `nytc---` & `TheAthletic` registration-wall removal), **News Corp Australia** (`theaustralian.com.au`, `heraldsun.com.au`, `dailytelegraph.com.au`, `couriermail.com.au`, etc. AMP/overlay/archive recovery), Prothom Alo ePaper (`epaper.prothomalo.com` `#paywallAnchor` / `#premiumPopup` gate removal), Piano/Tinypass/Zephr/Poool DNR blocks, AMP unhide, and Archive/Wayback fallback.
+  - **Universal A–Z Login & Blur Unlocker (`universalLoginWallBypass`):** Runs across articles/docs/Q&A sites (automatically skipping login, OAuth, checkout, and banking pages/hosts) to dismiss English & Bengali login/subscription overlays (`getadmiral`, Tinypass, Zephr, Pelcro, Wallkit, LeakyPaywall, Evolok, `#subscription-barrier`, `[class*="subscription-wall"]`, `#regwall`), clear blur/truncation/scroll locks, and recover full text.
+  - **Adblock Nag & Scroll-Lock Cleaner (`paywallCleaner`):** Removes FundingChoices (`fc-ab-*`), Admiral anti-adblock modals (`"Please consider allowing ads"` / `getadmiral.com` / `%67e%74%61%64%6d%69%72%61%6c`), subscription/regwall banners, and scroll-lock `overflow: hidden` traps without triggering DOM re-insertion loops.
 - **Web & Privacy:**
-  - **Web & Search Ad Blocker:** Native MV3 `declarativeNetRequest` (**789 cross-browser rules** covering ad networks, Amazon S3 ad buckets, telemetry/RUM/OEM trackers, CMP cookie nags, crypto miners, `html-load.cc`, and `fouanalytics.com`) + local noop script redirects (`src/noop/empty.js` rules `5017`–`5021` for `html-load.cc`, `rfpx1.com`, and `ads.blogherads.com` so ad-recovery loaders exit cleanly without retry loops or console errors) + instant CSS/DOM zero-gap cleanup for Google Search, Bing, DuckDuckGo, Yahoo Search, NYTimes, The Athletic, **Variety / PMC Larva** (`.lrv-u-min-height-800`, `[data-is-adhesion-ad]`, `[data-device][data-width]`, `.adw-*`/`.adh-*`, `[id^="var-dsk-"]`), Prothom Alo, and empty `"Advertisement"` / `data-lang="বিজ্ঞাপন"` ad wrappers.
+  - **Web & Search Ad Blocker:** Native MV3 `declarativeNetRequest` (**790 cross-browser rules** covering ad networks, Amazon S3 ad buckets, telemetry/RUM/OEM trackers, CMP cookie nags, crypto miners, `html-load.cc`, `fouanalytics.com`, and `ncaudienceexchange.com`) + local noop script redirects (`src/noop/empty.js` rules `5017`–`5021` for `html-load.cc`, `rfpx1.com`, and `ads.blogherads.com` so ad-recovery loaders exit cleanly without retry loops or console errors) + instant CSS/DOM zero-gap cleanup for Google Search, Bing, DuckDuckGo, Yahoo Search, NYTimes, The Athletic, **Variety / PMC Larva** (`.lrv-u-min-height-800`, `[data-is-adhesion-ad]`, `[data-device][data-width]`, `.adw-*`/`.adh-*`, `[id^="var-dsk-"]`), **News Corp / modern sticky ad slots** (`[class*="ads-container"]`, `[data-ad-size]`, `[data-ad-tar]`, `[id^="ad-hybrid-"]`, `[id^="ad-halfpage-"]`, `.ad-block`, `.ad-hybrid`), Prothom Alo, and empty `"Advertisement"` / `data-lang="বিজ্ঞাপন"` ad wrappers.
   - **Block Media Autoplay:** Off by default so videos play normally everywhere; toggle ON anytime to block unwanted media autoplay until you click or press Space/`k`.
   - **Tracking URL Cleaner & GPC:** Strips `utm_*`, `fbclid`, `gclid`, YouTube `si`/`pp`, Spotify `si`, and sends `Sec-GPC: 1`.
 - **Live Counters & Advanced Settings:** Footer displays dynamic version label and live `YT`, `Web`, `FB`, and `Shorts` blocked counts; **Advanced** opens the full settings page to hide YouTube Comments / Related sidebar / Home feed, hide Facebook Reels links, pick SponsorBlock categories, edit paused domains, manage Element Zapper rules, and Export/Import JSON settings.
@@ -100,15 +100,15 @@ DueBlocker/
 ├── safari/                         # Safari WebExtension build ready for Xcode converter
 ├── packages/
 │   ├── dueblocker-signed.xpi       # Official Mozilla-signed Firefox add-on (v1.3.0, 1-click install)
-│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.4.5)
-│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.4.5)
-│   └── dueblocker-safari.zip       # Latest Safari zip (v1.4.5)
+│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.4.6)
+│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.4.6)
+│   └── dueblocker-safari.zip       # Latest Safari zip (v1.4.6)
 ├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
 │   ├── noop/
 │   │   └── empty.js                # Local stub for anti-adblock/retry script redirects
-│   ├── rules/adblock_rules.json    # Universal 789-rule MV3 DNR ad & tracker ruleset
+│   ├── rules/adblock_rules.json    # Universal 790-rule MV3 DNR ad & tracker ruleset
 │   ├── shared/config.js
 │   ├── scripts/
 │   │   ├── youtube-adblock-main.js
@@ -123,7 +123,7 @@ DueBlocker/
 │   ├── options/
 │   └── icons/
 ├── build.py                        # Rebuilds chromium/, firefox/, safari/, and packages/ from src/
-├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.4.5)
+├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.4.6)
 ├── SAFARI_SETUP.md                 # macOS / iOS Xcode conversion & Safari install guide
 ├── PRIVACY.md
 └── README.md
@@ -145,7 +145,8 @@ python3 build.py
 
 See **[CHANGELOG.md](./CHANGELOG.md)** for full release notes.
 
-- **`v1.4.5` (Latest):** Fixed Variety article-page regression where greedy `:has(...)` container selectors in `PMC_VARIETY_AD_CSS` could match outer article shells holding inline ads; restricted ad-wrapper collapse to direct-child selectors with strict `:not(:has(main, article, ...))` content guards.
+- **`v1.4.6` (Latest):** Added universal sticky header/billboard/halfpage ad-slot collapse (`[class*="ads-container"]`, `[data-ad-size]`, `[data-ad-tar]`, `[id^="ad-hybrid-"]`, `[id^="ad-halfpage-"]`, `.ad-block`, `.ad-hybrid`, `.ad-halfpage`), `||ncaudienceexchange.com^` DNR rule `790`, **News Corp Australia** (`theaustralian.com.au`, etc.) paywall/AMP/Archive handling, and expanded universal subscription/regwall popup cleanup.
+- **`v1.4.5`:** Fixed Variety article-page regression where greedy `:has(...)` container selectors in `PMC_VARIETY_AD_CSS` could match outer article shells holding inline ads; restricted ad-wrapper collapse to direct-child selectors with strict `:not(:has(main, article, ...))` content guards.
 - **`v1.4.4`:** Fixed Variety / PMC (`variety.com`, `deadline.com`, `hollywoodreporter.com`, `rollingstone.com`, `billboard.com`, etc.) ad-slot page jumps & reserved blank ad spaces (`PMC_VARIETY_AD_CSS` + `16ms` fast `MutationObserver`), and added `||ads.blogherads.com^` `/noop/empty.js` redirect (`5021`) to silence blogherads retry loops.
 - **`v1.4.1` – `v1.4.3`:** Added `src/noop/empty.js` + DNR rules `788`–`789` and dynamic redirects `5017`–`5020` (`html-load.cc`, `rfpx1.com`, `fouanalytics.com`) to eliminate Variety anti-adblock console error loops, plus pure-CSS `:has()` and non-removing `hideNagOverlay()` Admiral modal blocking.
 - **`v1.4.0`:** Added dedicated **Paywall Bypass** popup section, `universalLoginWallBypass` A–Z English/Bengali login & blur unlocker, **Prothom Alo ePaper** bypass, and Piano/Tinypass/Zephr/Poool DNR blocking (`5013`–`5016`).

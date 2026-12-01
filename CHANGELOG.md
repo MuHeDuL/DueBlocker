@@ -2,6 +2,16 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.6] — 2026-12-02
+
+### Added
+- **Universal News Portal Ad-Slot & Sticky Header Ad Collapse (`src/scripts/site-cleaner.js`, `src/rules/adblock_rules.json`):**
+  - Added pure-CSS zero-gap collapse rules (strictly guarded with `:not(:has(main, article, header, nav, footer, ...))`) and DOM cleanup for `[class*="ads-container"]` (e.g. `.header_ads-container.sticky`), `[data-ad-size]`, `[data-ad-tar]`, `[id^="ad-hybrid-"]`, `[id^="ad-halfpage-"]`, `[id^="ad-leaderboard-"]`, `[id^="ad-billboard-"]`, `[id^="ad-mrec-"]`, `.ad-hybrid`, `.ad-block`, `.ad-halfpage`, `.ad-leaderboard`, `.ad-billboard`, `.ad-mrec`, and `div[data-type="billboard|halfpage|leaderboard|mrec"]` affecting `theaustralian.com.au`, `news.com.au`, and modern media sites.
+  - Added static DNR rule `790` (`||ncaudienceexchange.com^`) to block News Corp Australia audience/ad-exchange telemetry (total `790` rules).
+- **Universal & News Corp Australia Paywall / Subscription Popup Cleanup (`src/scripts/bpc-paywall.js`, `src/scripts/site-cleaner.js`, `src/background.js`):**
+  - Added `au_newscorp_domains` handling (`theaustralian.com.au`, `dailytelegraph.com.au`, `heraldsun.com.au`, `couriermail.com.au`, `adelaidenow.com.au`, `ntnews.com.au`, `themercury.com.au`, `geelongadvertiser.com.au`, `goldcoastbulletin.com.au`, `townsvillebulletin.com.au`, `cairnspost.com.au`) with AMP unhide, paywall barrier removal, JSON/Archive recovery fallback, and Googlebot `Referer` / `X-Forwarded-For` headers (also covering `smh.com.au`, `theage.com.au`, `afr.com`).
+  - Expanded universal popup removal selectors & text patterns (`#subscription-barrier`, `[class*="subscription-wall" i]`, `[class*="subscribe-wall" i]`, `[class*="subscribe-modal" i]`, `[class*="paywall-prompt" i]`, `#regwall`, `.regwall`, `#newscorp-paywall`, `.cdp-paywall`).
+
 ## [1.4.5] — 2026-12-02
 
 ### Fixed
