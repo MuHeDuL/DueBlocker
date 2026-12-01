@@ -391,7 +391,7 @@
     };
 
     const replaceTextFail = (url, article, proxy, text_fail) => {
-      if (!text_fail || !article) return;
+      if (!text_fail || !article || document.getElementById('bpc_archive') || document.getElementById('bpc_fail')) return;
       let text_fail_div;
       if (proxy && url.startsWith('https://archive.')) {
         text_fail_div = archiveLink(url.replace(/^https:\/\/archive\.\w{2}\//, ''), text_fail);
@@ -467,7 +467,7 @@
       const article = document.querySelector(selector);
       const archive_match = url.match(/https:\/\/archive\.\w{2}\//);
       if (!article) {
-        if (archive_match && document.body && document.body.firstChild) {
+        if (archive_match && !document.getElementById('bpc_archive') && document.body && document.body.firstChild) {
           document.body.firstChild.before(archiveLink(window.location.href));
         }
         return;
@@ -608,7 +608,169 @@
       }
     };
 
-    // Site-specific bypass rules (adapted from Bypass Paywalls Clean Userscript)
+    const unlockOverflow = () => {
+      addStyle(
+        'html, body, #app, #site-content, main, div.css-mcm29f { overflow: visible !important; height: auto !important; max-height: none !important; position: static !important; }',
+        9
+      );
+      for (const root of [document.documentElement, document.body]) {
+        if (root && root.style && (root.style.overflow === 'hidden' || root.style.position === 'fixed')) {
+          root.style.overflow = 'visible';
+          root.style.position = 'static';
+        }
+      }
+    };
+
+    const normalizeExtractedBody = (val) => {
+      if (typeof val === 'string') return val;
+      if (Array.isArray(val)) {
+        const parts = [];
+        for (const item of val) {
+          if (typeof item === 'string' && item.trim()) {
+            parts.push(`<p>${item.trim()}</p>`);
+          } else if (item && typeof item === 'object') {
+            const txt = item.content || item.text || item.value || '';
+            if (typeof txt === 'string' && txt.trim()) {
+              parts.push(txt.includes('<p') ? txt : `<p>${txt.trim()}</p>`);
+            }
+          }
+        }
+        return parts.join('\n');
+      }
+      return '';
+    };
+
+    const tryRecoverArticleJson = (articleSel, nextKeys = ['article_body_desktop', 'article_body', 'body_desktop', 'articleBody', 'body'], minLen = 450) => {
+      const container = document.querySelector(articleSel);
+      if (!container || container.getAttribute('data-wblock-bpc-unlocked') === '1' || !dompurify_loaded) return false;
+      const visibleLen = Array.from(container.querySelectorAll('p'))
+        .reduce((sum, p) => sum + ((p.textContent || '').trim().length), 0);
+      let rawBody = '';
+
+      const nextScript = document.querySelector('script#__NEXT_DATA__');
+      if (nextScript && nextScript.text) {
+        try {
+          const nextJson = JSON.parse(nextScript.text);
+          const candidate = findKeyJson(nextJson, nextKeys, Math.max(minLen, visibleLen + 200));
+          rawBody = normalizeExtractedBody(candidate);
+        } catch (_) {}
+      }
+
+      if (!rawBody || rawBody.length <= Math.max(minLen, visibleLen + 200)) {
+        const ldScript = getArticleJsonScript();
+        if (ldScript && ldScript.text) {
+          try {
+            const ldJson = JSON.parse(ldScript.text);
+            const candidate = findKeyJson(ldJson, ['articleBody', 'text'], Math.max(minLen, visibleLen + 200));
+            const normalized = normalizeExtractedBody(candidate);
+            if (normalized.length > rawBody.length) {
+              rawBody = normalized;
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!rawBody || rawBody.length <= Math.max(minLen, visibleLen + 200)) return false;
+
+      const html = /<\s*(?:p|div|h[1-6]|blockquote|ul|ol)\b/i.test(rawBody)
+        ? rawBody
+        : breakText(rawBody, true)
+            .split(/\n{2,}/)
+            .map((seg) => `<p>${seg.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`)
+            .join('\n');
+      const doc = new DOMParser().parseFromString(`<div data-wblock-bpc-recovered="1">${DOMPurify.sanitize(html, dompurify_options)}</div>`, 'text/html');
+      const recovered = doc.querySelector('div[data-wblock-bpc-recovered="1"]');
+      if (!recovered || !recovered.textContent || recovered.textContent.trim().length <= visibleLen + 150) return false;
+
+      container.setAttribute('data-wblock-bpc-unlocked', '1');
+      container.innerHTML = '';
+      container.appendChild(recovered);
+      return true;
+    };
+
+    const NYT_ATHLETIC_GATE_SEL = 'div#gateway-content, div[data-testid="paywall"], div[data-testid="regiwall"], div[data-testid="inline-message"], div[id^="slideup-"], div#free-apron-cta, div.slideup-free-apron-container';
+    const NYT_ATHLETIC_ARTICLE_SEL = 'section[name="articleBody"], article#story, div#article-container-grid, main article, article, main';
+    let bpcNytArchiveTried = false;
+
+    const cleanNytAthleticOverlays = () => {
+      const overlays = document.querySelectorAll(
+        `${NYT_ATHLETIC_GATE_SEL}, div[id^="ad-"], div.expanded-dock, div.pz-ad-box`
+      );
+      removeDOMElement(...overlays);
+      hideDOMStyle(`div#top-wrapper, div#bottom-wrapper, div#dock-container, div[data-testid="StandardAd"], ${NYT_ATHLETIC_GATE_SEL}`);
+      unlockOverflow();
+    };
+
+    const handleNytAthletic = () => {
+      if (matchDomain(['myaccount.nytimes.com', 'auth.nytimes.com', 'timesmachine.nytimes.com'])) {
+        csDone = true;
+        return;
+      }
+
+      if (matchDomain('theathletic.com')) {
+        if (!window.__wblockAthleticLsCleared) {
+          window.__wblockAthleticLsCleared = true;
+          try { window.localStorage.clear(); } catch (_) {}
+        }
+      } else if (window.location.pathname.startsWith('/athletic')) {
+        if (!window.__wblockNytAthLsCleared) {
+          window.__wblockNytAthLsCleared = true;
+          try {
+            for (const key of Object.keys(window.localStorage)) {
+              if (/athletic|meter|paywall|regi|gateway/i.test(key)) {
+                window.localStorage.removeItem(key);
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (window.location.pathname.endsWith('/amp') || window.location.pathname.includes('/amp/')) {
+        amp_unhide_subscr_section();
+        amp_unhide_access_hide('', '*="NOT granted"');
+      }
+
+      const gatePresent = Boolean(document.querySelector(NYT_ATHLETIC_GATE_SEL));
+      cleanNytAthleticOverlays();
+
+      if (!window.__wblockNytObserver && document.documentElement) {
+        const obs = new window.MutationObserver((mutations) => {
+          for (const m of mutations) {
+            for (const node of m.addedNodes) {
+              if (!(node instanceof Element)) continue;
+              if (node.matches(NYT_ATHLETIC_GATE_SEL) || node.querySelector(NYT_ATHLETIC_GATE_SEL)) {
+                cleanNytAthleticOverlays();
+              }
+            }
+          }
+        });
+        obs.observe(document.documentElement, { subtree: true, childList: true });
+        window.__wblockNytObserver = obs;
+        window.setTimeout(() => obs.disconnect(), 6000);
+      }
+
+      const articleEl = document.querySelector(NYT_ATHLETIC_ARTICLE_SEL);
+      const paragraphCount = articleEl ? articleEl.querySelectorAll('p').length : 0;
+      const bodyText = document.body ? document.body.innerText : '';
+      const loginPromptVisible = /Log in or subscribe|Create a free account|Subscribe to The Athletic|Already a subscriber\?\s*Log in/i.test(bodyText);
+      const looksGated = gatePresent || (loginPromptVisible && paragraphCount < 5);
+
+      if (looksGated) {
+        const recovered = tryRecoverArticleJson(NYT_ATHLETIC_ARTICLE_SEL);
+        if (!recovered && !bpcNytArchiveTried) {
+          bpcNytArchiveTried = true;
+          if (gatePresent) {
+            getArchive(window.location.href, NYT_ATHLETIC_GATE_SEL, '', NYT_ATHLETIC_ARTICLE_SEL);
+          } else if (articleEl && !document.getElementById('bpc_archive') && dompurify_loaded) {
+            csDoneOnce = true;
+            const urlArchive = 'https://' + archiveRandomDomain() + '/' + window.location.href.split(/[#?]/)[0];
+            replaceDomElementExt(urlArchive, true, false, NYT_ATHLETIC_ARTICLE_SEL, 'DueBlocker BPC > Full article text:\r\n');
+          }
+        }
+      }
+    };
+
+    // Site-specific bypass rules (adapted from Bypass Paywalls Clean Userscript + Chrome Clean)
     const usa_mcc_domains = ['bnd.com', 'charlotteobserver.com', 'elnuevoherald.com', 'fresnobee.com', 'kansas.com', 'kansascity.com', 'kentucky.com', 'mcclatchydc.com', 'miamiherald.com', 'newsobserver.com', 'sacbee.com', 'star-telegram.com', 'thestate.com', 'tri-cityherald.com'];
     const usa_lee_ent_domains = ['buffalonews.com', 'journalnow.com', 'journalstar.com', 'madison.com', 'nwitimes.com', 'omaha.com', 'richmond.com', 'stltoday.com', 'tucson.com', 'tulsaworld.com'];
     const ca_torstar_domains = ['niagarafallsreview.ca', 'stcatharinesstandard.ca', 'thepeterboroughexaminer.com', 'therecord.com', 'thespec.com', 'thestar.com', 'wellandtribune.ca'];
@@ -685,6 +847,7 @@
       } else if (matchDomain('bloomberg.com')) {
         document.querySelectorAll('html[class], body[class]').forEach((e) => e.removeAttribute('class'));
         hideDOMStyle('div#fortress-container-root, div.canopy-container');
+        unlockOverflow();
       } else if (matchDomain('foreignaffairs.com')) {
         window.setTimeout(() => {
           removeDOMElement(document.querySelector('.paywall'), document.querySelector('.loading-indicator'), document.querySelector('.messages--container--bottom'));
@@ -718,10 +881,15 @@
         hideDOMStyle('div.indy-paywall-banner');
       } else if (matchDomain('theatlantic.com')) {
         hideDOMStyle('aside#paywall, div[class^="LostInventoryMessage_"]');
-      } else if (matchDomain('nytimes.com')) {
-        hideDOMStyle('div#top-wrapper, div#bottom-wrapper, div#dock-container, div[data-testid="StandardAd"]');
+      } else if (matchDomain(['nytimes.com', 'theathletic.com'])) {
+        handleNytAthletic();
       } else if (matchDomain('washingtonpost.com')) {
-        hideDOMStyle('wp-ad-wrapper, div[data-qa$="-ad"], div[data-component="Ad"]');
+        hideDOMStyle('wp-ad-wrapper, div[data-qa$="-ad"], div[data-component="Ad"], div[data-qa="overlay-container"]');
+        unlockOverflow();
+        const wapoGateSel = 'div[data-qa="paywall"], div[id^="paywall-"], div.paywall-overlay';
+        if (document.querySelector(wapoGateSel) && !tryRecoverArticleJson('div.article-body, article, main')) {
+          getArchive(window.location.href, wapoGateSel, '', 'div.article-body, article, main');
+        }
       } else if (matchDomain('statnews.com')) {
         getArchive(window.location.href, 'div.restricted-content-breaker', '', '.the-content', '', 'main section, div[style*="counter-reset:"]');
       } else if (matchDomain('project-syndicate.org')) {

@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.3.1] — 2026-12-02
+
+### Fixed
+- **Paywall & Login-Gate Bypass Upgrade (BPC Chrome Clean Port):**
+  - **MV3 Network/DNR Rules (`src/background.js`):** Added cross-browser dynamic `declarativeNetRequest` rules (`BPC_NYT_*`, `BPC_ATHLETIC_NEXT_BLOCK`, `BPC_AMP_*`, `BPC_TINYPASS_BLOCK`, `BPC_PIANO_JS_BLOCK`, `BPC_NEWS_REFERER_HEADERS`) gated by `bpcPaywallBypass` (while respecting `disabledSites` and auth/account subdomains like `myaccount.nytimes.com`, `auth.nytimes.com`, `timesmachine.nytimes.com`) to block meter/paywall scripts (`nytimes.com/meter.js`, `nytimes.com/svc/int/meter`, `mwcm.nyt.com`, `cooking.nytimes.com/api/*/access`, `theathletic.com/_next/static/chunks/pages/article/`, `amp-access-*`, `amp-subscriptions-*`, `cdn.tinypass.com`, `cdn.piano.io/api/`) and set crawler-friendly `Referer` / `X-Forwarded-For` headers on `main_frame` article loads for major news sites.
+  - **NYTimes & The Athletic (`src/scripts/bpc-paywall.js`):** Added `handleNytAthletic()`, `tryRecoverArticleJson()`, and `unlockOverflow()` supporting both `nytimes.com` (including `nytimes.com/athletic/...`) and `theathletic.com`, removing gateway/regiwall/login/slideup overlays dynamically via bounded `MutationObserver`, unlocking overflow scroll locks, recovering full article text safely from `script#__NEXT_DATA__` or `script[type="application/ld+json"]` when available, and falling back to background `archive.*` fetch + direct archive links (`#bpc_archive`) when server-side truncated.
+  - **Duplicate Banner Guard & Privacy:** Prevented duplicate `#bpc_archive` / `#bpc_fail` banners across retry passes and enforced `credentials: 'omit'` on background BPC fetches.
+
 ## [1.3.0] — 2026-12-02
 
 ### Added

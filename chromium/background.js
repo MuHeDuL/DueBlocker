@@ -28,7 +28,17 @@
     YT_AD_MIDROLL: 3006,
     YT_AD_BREAK: 3007,
     WEB_AD_ALLOW_INITIATOR: 4001,
-    WEB_AD_ALLOW_REQUEST: 4002
+    WEB_AD_ALLOW_REQUEST: 4002,
+    BPC_NYT_METER_BLOCK: 5001,
+    BPC_NYT_INT_METER_BLOCK: 5002,
+    BPC_NYT_MWCM_BLOCK: 5003,
+    BPC_NYT_COOKING_BLOCK: 5004,
+    BPC_ATHLETIC_NEXT_BLOCK: 5005,
+    BPC_AMP_ACCESS_BLOCK: 5006,
+    BPC_AMP_SUBS_BLOCK: 5007,
+    BPC_TINYPASS_BLOCK: 5008,
+    BPC_PIANO_JS_BLOCK: 5009,
+    BPC_NEWS_REFERER_HEADERS: 5010
   };
   const ALL_DNR_RULE_IDS = Object.values(DNR_RULE_IDS);
 
@@ -176,7 +186,8 @@
     try {
       const fetchOpts = {
         method: (options && options.method) || 'GET',
-        headers: (options && options.headers) || {}
+        headers: (options && options.headers) || {},
+        credentials: (options && options.credentials) || 'omit'
       };
       if (options && options.body && fetchOpts.method !== 'GET' && fetchOpts.method !== 'HEAD') {
         fetchOpts.body = options.body;
@@ -218,7 +229,8 @@
     gpc: Boolean(s && s.features && s.features.gpc),
     trackingCleaner: Boolean(s && s.features && s.features.trackingCleaner),
     noAutoplay: Boolean(s && s.features && s.features.noAutoplay),
-    webAdBlocker: Boolean(s && s.features && s.features.webAdBlocker)
+    webAdBlocker: Boolean(s && s.features && s.features.webAdBlocker),
+    bpcPaywallBypass: Boolean(s && s.features && s.features.bpcPaywallBypass)
   });
 
   const syncBrowserRules = (force = false) => {
@@ -346,6 +358,64 @@
               resourceTypes: ['main_frame', 'sub_frame']
             }
           });
+        }
+
+        // BPC Paywall Bypass network layer (adapted from magnolia1234 BPC)
+        if (settings.enabled && settings.features.bpcPaywallBypass) {
+          const nytExcludedReq = ['myaccount.nytimes.com', 'auth.nytimes.com', 'timesmachine.nytimes.com', ...excluded];
+          const bpcBlockSpecs = [
+            [DNR_RULE_IDS.BPC_NYT_METER_BLOCK, '||nytimes.com/meter.js', nytExcludedReq],
+            [DNR_RULE_IDS.BPC_NYT_INT_METER_BLOCK, '||nytimes.com/svc/int/meter', nytExcludedReq],
+            [DNR_RULE_IDS.BPC_NYT_MWCM_BLOCK, '||mwcm.nyt.com/', nytExcludedReq],
+            [DNR_RULE_IDS.BPC_NYT_COOKING_BLOCK, '||cooking.nytimes.com/api/*/access', excluded],
+            [DNR_RULE_IDS.BPC_ATHLETIC_NEXT_BLOCK, '||theathletic.com/_next/static/chunks/pages/article/', excluded],
+            [DNR_RULE_IDS.BPC_AMP_ACCESS_BLOCK, '||cdn.ampproject.org/v*/amp-access-', excluded],
+            [DNR_RULE_IDS.BPC_AMP_SUBS_BLOCK, '||cdn.ampproject.org/v*/amp-subscriptions-', excluded],
+            [DNR_RULE_IDS.BPC_TINYPASS_BLOCK, '||cdn.tinypass.com/', excluded],
+            [DNR_RULE_IDS.BPC_PIANO_JS_BLOCK, '||cdn.piano.io/api/', excluded]
+          ];
+          for (const [id, urlFilter, reqExcl] of bpcBlockSpecs) {
+            const condition = {
+              urlFilter,
+              resourceTypes: ['script', 'xmlhttprequest']
+            };
+            if (excluded.length > 0) condition.excludedInitiatorDomains = excluded;
+            if (reqExcl.length > 0) condition.excludedRequestDomains = reqExcl;
+            addRules.push({
+              id,
+              priority: 10,
+              action: { type: 'block' },
+              condition
+            });
+          }
+
+          const refererDomains = [
+            'nytimes.com', 'theathletic.com', 'wsj.com', 'ft.com', 'economist.com',
+            'washingtonpost.com', 'bloomberg.com', 'latimes.com', 'newyorker.com',
+            'wired.com', 'vanityfair.com', 'theatlantic.com', 'reuters.com',
+            'forbes.com', 'medium.com', 'towardsdatascience.com', 'betterprogramming.pub',
+            'seekingalpha.com', 'hbr.org', 'technologyreview.com', 'spectator.co.uk',
+            'newstatesman.com', 'statnews.com', 'puck.news', 'nature.com',
+            'foreignaffairs.com', 'foreignpolicy.com'
+          ].filter((d) => !excluded.includes(d));
+          if (refererDomains.length > 0) {
+            addRules.push({
+              id: DNR_RULE_IDS.BPC_NEWS_REFERER_HEADERS,
+              priority: 5,
+              action: {
+                type: 'modifyHeaders',
+                requestHeaders: [
+                  { header: 'Referer', operation: 'set', value: 'https://www.google.com/' },
+                  { header: 'X-Forwarded-For', operation: 'set', value: '66.249.66.1' }
+                ]
+              },
+              condition: {
+                requestDomains: refererDomains,
+                excludedRequestDomains: ['myaccount.nytimes.com', 'auth.nytimes.com', 'timesmachine.nytimes.com', ...excluded],
+                resourceTypes: ['main_frame']
+              }
+            });
+          }
         }
 
         if (typeof dnr.updateEnabledRulesets === 'function') {
