@@ -42,9 +42,9 @@
     #paywallAnchor,
     .login-popup-backdrop.paywall1,
     #premiumPopup,
-    body > div:has(img[src*="getadmiral.com"]),
-    body > div:has(a[href*="getadmiral.com"]),
-    body > div:has(a[href*="%67e%74%61%64%6d%69%72%61%6c" i]),
+    body > div:has(img[src*="getadmiral.com"]):not(:has(main, article, header, footer)),
+    body > div:has(a[href*="getadmiral.com"]):not(:has(main, article, header, footer)),
+    body > div:has(a[href*="%67e%74%61%64%6d%69%72%61%6c" i]):not(:has(main, article, header, footer)),
     [class^="fc-ab-"],
     [data-testid="paywall-modal"],
     [class*="paywall-overlay"],
@@ -195,8 +195,8 @@
     .dfp-ad-unit,
     [id^="dfp-ad-"],
     [class*="dfp-ad"],
-    [class*="pmc-ad"],
-    .pmc-a-ad,
+    [class*="pmc-ad"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    .pmc-a-ad:not(:has(main, article, header, nav, footer, h1, h2, p)),
     .admz,
     .admz-label,
     [class*="AdSlot"],
@@ -205,9 +205,9 @@
     #sticky-ad,
     .ad-sticky,
     [data-testid="sticky-ad"],
-    [data-is-adhesion-ad],
-    [data-google-container-id],
-    [id^="pmc-adm-"],
+    [data-is-adhesion-ad]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    [data-google-container-id]:not(:has(main, article, header, nav, footer, h1, h2, p)),
+    [id^="pmc-adm-"]:not(:has(main, article, header, nav, footer, h1, h2, p)),
     .advertisement,
     .advertisement-container,
     .ad-placeholder,
@@ -225,21 +225,21 @@
   `;
 
   const PMC_VARIETY_AD_CSS = `
-    /* Collapse PMC / Variety Larva & html-load reserved ad wrappers before first paint */
-    .lrv-u-min-height-800,
-    [class*="lrv-u-min-height-"]:has([data-is-adhesion-ad], [data-device][data-width], [id^="var-"], [id^="pmc-adm-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1),
-    div[data-device][data-width]:has([data-priority], [data-is-adhesion-ad], [id^="var-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, [class*="wblock-hidden-ad"]),
-    div[class*="u-margin-"]:has([data-is-adhesion-ad], [data-device][data-width], [id^="var-"], [id^="pmc-adm-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1),
-    [id^="var-dsk-"],
-    [id^="var-mob-"],
-    .adw-728,
-    .adw-300,
-    .adw-970,
-    .adw-1,
-    .adh-90,
-    .adh-250,
-    .adh-600,
-    .adh-1 {
+    /* Collapse ONLY genuine PMC / Variety ad wrappers (strict :not(:has(main, article, ...)) prevents hiding article shells) */
+    .lrv-u-min-height-800:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, figure, picture, video)),
+    div[class*="lrv-u-min-height-"]:has(> div[data-device][data-width], > [id^="pmc-adm-"], > [id^="var-dsk-"], > [id^="var-mob-"], > [data-is-adhesion-ad]):not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, figure, picture, video)),
+    div[data-device][data-width]:has([data-priority], [data-is-adhesion-ad], [id^="var-dsk-"], [id^="var-mob-"], [id^="pmc-adm-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1):not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, figure, picture, video)),
+    div[class*="u-margin-"]:has(> .lrv-u-min-height-800, > div[data-device][data-width], > [id^="pmc-adm-"], > [id^="var-dsk-"], > [id^="var-mob-"]):not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, figure, picture, video)),
+    [id^="var-dsk-"]:not(:has(main, article, h1, h2, p)),
+    [id^="var-mob-"]:not(:has(main, article, h1, h2, p)),
+    .adw-728:not(:has(main, article, h1, h2, p)),
+    .adw-300:not(:has(main, article, h1, h2, p)),
+    .adw-970:not(:has(main, article, h1, h2, p)),
+    .adw-1:not(:has(main, article, h1, h2, p)),
+    .adh-90:not(:has(main, article, h1, h2, p)),
+    .adh-250:not(:has(main, article, h1, h2, p)),
+    .adh-600:not(:has(main, article, h1, h2, p)),
+    .adh-1:not(:has(main, article, h1, h2, p)) {
       display: none !important;
       min-width: 0 !important;
       width: 0 !important;
@@ -580,10 +580,11 @@
   const cleanUniversalAdWrappers = () => {
     let delta = 0;
     const adNodes = document.querySelectorAll(
-      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], [data-google-container-id], [data-is-adhesion-ad], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, [id^="pmc-adm-"], [id^="var-dsk-"], [id^="var-mob-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, .lrv-u-min-height-800, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
+      'ins.adsbygoogle, amp-ad, amp-sticky-ad, [id^="div-gpt-ad"], [id^="google_ads_iframe"], iframe[name^="google_ads"], iframe[title="3rd party ad content"], iframe[src*="safeframe"], [id^="taboola-"], .OUTBRAIN, div.ob-widget, .mgbox, [id^="cnx-"], .cnx-main-container, [data-ad-slot], [data-ad-unit], [data-google-query-id], [data-google-container-id], [data-is-adhesion-ad], [data-lang="বিজ্ঞাপন"], [data-lang="Advertisement"], #top-ad, [id^="top-ad-"], [id^="anchor-ad"], .adsBox, .adBox, .adsbox, .adunitContainer, .adUnitContainer, .ad-banner, .ad_banner, .ad-slot, .ad-unit, .ad-wrapper, .ad-container, .advertisement, .pmc-a-ad, [id^="pmc-adm-"], [id^="var-dsk-"], [id^="var-mob-"], .adw-728, .adw-300, .adw-970, .adw-1, .adh-90, .adh-250, .adh-600, .adh-1, .admz, .dfp-ad-unit, [id^="dfp-ad-"], [class*="dfp-ad"], [class*="AdSlot"], [class*="AdUnit"]'
     );
     for (const node of adNodes) {
       if (node.closest('.wblock-hidden-ad') && !node.classList.contains('wblock-hidden-ad')) continue;
+      if (node.querySelector('article, main, nav, header, footer, h1, h2, section')) continue;
       if (!countedWebAds.has(node)) {
         countedWebAds.add(node);
         delta += 1;

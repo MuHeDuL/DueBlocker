@@ -2,7 +2,7 @@
 
 **Official Repository:** [https://github.com/MuHeDuL/DueBlocker](https://github.com/MuHeDuL/DueBlocker)
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.4.4`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining a **789-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
+A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v1.4.5`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — combining a **789-rule native DNR Web & Search Ad Blocker** with zero-retry local noop script redirects (`src/noop/empty.js`), YouTube Premium-style ad & Shorts removal, **Return YouTube Dislike**, **SponsorBlock**, **DeArrow**, **Facebook Sponsored/Reels/Right-Rail ad blocking**, a dedicated **Paywall Bypass** suite (**Bypass Paywalls Clean**, **Universal A–Z Login & Blur Unlocker**, NYTimes/The Athletic `__NEXT_DATA__` Reader Recovery, Prothom Alo ePaper, Admiral & Variety/PMC zero-gap ad-slot collapse), optional No-Autoplay media gating, tracking URL stripping, Global Privacy Control (`Sec-GPC: 1`), and an interactive Element Zapper.
 
 ---
 
@@ -12,12 +12,12 @@ Pick the folder or package that matches your browser:
 
 | Browser | Folder (Unpacked) | Package File | Notes |
 | --- | --- | --- | --- |
-| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.4` — Load `chromium/` via Developer Mode |
-| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.4` — Disable Brave Shields on YouTube to avoid double-blocking |
-| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.4` — Load `chromium/` via Developer Mode |
-| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.4` — Load `chromium/` via Developer Mode |
-| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.4.4`) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.4.4`) / [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.3.0`) | Load `firefox/manifest.json` in `about:debugging` for latest `v1.4.4`, or use `dueblocker-signed.xpi` (`v1.3.0` Mozilla-signed) for 1-click permanent install |
-| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.4.4` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
+| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Load `chromium/` via Developer Mode |
+| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Disable Brave Shields on YouTube to avoid double-blocking |
+| **Microsoft Edge** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Load `chromium/` via Developer Mode |
+| **Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | `v1.4.5` — Load `chromium/` via Developer Mode |
+| **Firefox / Zen / Floorp / LibreWolf** | [`firefox/`](./firefox) (`v1.4.5`) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) (`v1.4.5`) / [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) (`v1.3.0`) | Load `firefox/manifest.json` in `about:debugging` for latest `v1.4.5`, or use `dueblocker-signed.xpi` (`v1.3.0` Mozilla-signed) for 1-click permanent install |
+| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | `v1.4.5` — Convert with Xcode on macOS — see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
 
 ---
 
@@ -47,7 +47,7 @@ cd DueBlocker
 ---
 
 ### Step 2B: Install on Firefox / Zen / Floorp / LibreWolf / Waterfox
-- **Latest `v1.4.4` (Temporary Add-on — Recommended for testing latest Paywall & Variety fixes):**
+- **Latest `v1.4.5` (Temporary Add-on — Recommended for testing latest Paywall & Variety fixes):**
   1. Open `about:debugging#/runtime/this-firefox`.
   2. Click **Load Temporary Add-on...** and select **`firefox/manifest.json`**.
   3. Ensure permissions are granted on `about:addons` → **DueBlocker** → **Permissions**.
@@ -100,9 +100,9 @@ DueBlocker/
 ├── safari/                         # Safari WebExtension build ready for Xcode converter
 ├── packages/
 │   ├── dueblocker-signed.xpi       # Official Mozilla-signed Firefox add-on (v1.3.0, 1-click install)
-│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.4.4)
-│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.4.4)
-│   └── dueblocker-safari.zip       # Latest Safari zip (v1.4.4)
+│   ├── dueblocker.xpi              # Latest Firefox XPI generated by build.py (v1.4.5)
+│   ├── dueblocker-chromium.zip     # Latest Chromium zip (v1.4.5)
+│   └── dueblocker-safari.zip       # Latest Safari zip (v1.4.5)
 ├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
@@ -123,7 +123,7 @@ DueBlocker/
 │   ├── options/
 │   └── icons/
 ├── build.py                        # Rebuilds chromium/, firefox/, safari/, and packages/ from src/
-├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.4.4)
+├── CHANGELOG.md                    # Full release history (v1.0.0 – v1.4.5)
 ├── SAFARI_SETUP.md                 # macOS / iOS Xcode conversion & Safari install guide
 ├── PRIVACY.md
 └── README.md
@@ -145,7 +145,8 @@ python3 build.py
 
 See **[CHANGELOG.md](./CHANGELOG.md)** for full release notes.
 
-- **`v1.4.4` (Latest):** Fixed Variety / PMC (`variety.com`, `deadline.com`, `hollywoodreporter.com`, `rollingstone.com`, `billboard.com`, etc.) ad-slot page jumps & reserved blank ad spaces (`PMC_VARIETY_AD_CSS` + `16ms` fast `MutationObserver`), added `||ads.blogherads.com^` `/noop/empty.js` redirect (`5021`) to silence blogherads retry loops, and updated `README.md` & `CHANGELOG.md`.
+- **`v1.4.5` (Latest):** Fixed Variety article-page regression where greedy `:has(...)` container selectors in `PMC_VARIETY_AD_CSS` could match outer article shells holding inline ads; restricted ad-wrapper collapse to direct-child selectors with strict `:not(:has(main, article, ...))` content guards.
+- **`v1.4.4`:** Fixed Variety / PMC (`variety.com`, `deadline.com`, `hollywoodreporter.com`, `rollingstone.com`, `billboard.com`, etc.) ad-slot page jumps & reserved blank ad spaces (`PMC_VARIETY_AD_CSS` + `16ms` fast `MutationObserver`), and added `||ads.blogherads.com^` `/noop/empty.js` redirect (`5021`) to silence blogherads retry loops.
 - **`v1.4.1` – `v1.4.3`:** Added `src/noop/empty.js` + DNR rules `788`–`789` and dynamic redirects `5017`–`5020` (`html-load.cc`, `rfpx1.com`, `fouanalytics.com`) to eliminate Variety anti-adblock console error loops, plus pure-CSS `:has()` and non-removing `hideNagOverlay()` Admiral modal blocking.
 - **`v1.4.0`:** Added dedicated **Paywall Bypass** popup section, `universalLoginWallBypass` A–Z English/Bengali login & blur unlocker, **Prothom Alo ePaper** bypass, and Piano/Tinypass/Zephr/Poool DNR blocking (`5013`–`5016`).
 - **`v1.3.1` – `v1.3.8`:** Full GitLab BPC network DNR rules (`5001`–`5012`), NYTimes/The Athletic reader-mode `__NEXT_DATA__` recovery styling + 914,763px Birdkit SVG chart removal, login/regiwall modal stripping, and dynamic popup version sync.

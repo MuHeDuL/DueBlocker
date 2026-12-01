@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.5] — 2026-12-02
+
+### Fixed
+- **Variety Article Body Disappearing Regression (`src/scripts/site-cleaner.js`):**
+  - Fixed overly broad `:has(...)` ancestor matching in `PMC_VARIETY_AD_CSS` (`div[class*="u-margin-"]`, `[class*="lrv-u-min-height-"]`, `div[data-device][data-width]`) that could match outer page/article containers containing an inline or adhesion ad slot and hide the entire article between header and footer.
+  - Restricted wrapper matching to direct-child (`>`) ad containers and added strict `:not(:has(main, article, header, nav, footer, h1, h2, h3, h4, p, section, ul, ol, figure, picture, video))` guards across `PMC_VARIETY_AD_CSS`, `PAYWALL_CSS` Admiral selectors, `[class*="pmc-ad"]`, and `cleanUniversalAdWrappers()` so article content can never be collapsed.
+
 ## [1.4.4] — 2026-12-02
 
 ### Fixed
