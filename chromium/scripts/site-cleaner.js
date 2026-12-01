@@ -42,6 +42,10 @@
     #paywallAnchor,
     .login-popup-backdrop.paywall1,
     #premiumPopup,
+    body > div:has(img[src*="getadmiral.com"]),
+    body > div:has(a[href*="getadmiral.com"]),
+    body > div:has(a[href*="%67e%74%61%64%6d%69%72%61%6c" i]),
+    [class^="fc-ab-"],
     [data-testid="paywall-modal"],
     [class*="paywall-overlay"],
     [class*="adblock-modal"],
@@ -313,8 +317,23 @@
     '.fc-ab-root', '.fc-dialog-overlay', '.tp-modal', '.tp-backdrop',
     '#gateway-content', '.paywall-overlay', '.metered-paywall',
     '.qi-paywall-container', '[data-testid="paywall-modal"]',
-    '#paywallAnchor', '.login-popup-backdrop.paywall1', '#premiumPopup'
+    '#paywallAnchor', '.login-popup-backdrop.paywall1', '#premiumPopup',
+    '[class^="fc-ab-"]'
   ];
+
+  const ADBLOCK_NAG_TEXT_RE = /Please consider allowing ads|Please disable your ad\s?blocker|Disable your ad\s?blocker|Turn off your ad\s?blocker|We noticed? you(?:'re| are) using an ad\s?blocker|Ad\s?blocker detected|It looks like you(?:'re| are) using an ad\s?blocker|Continue without supporting|By viewing ads, you help allow|VRM by Admiral/i;
+
+  const hideNagOverlay = (el) => {
+    if (!el || !el.style) return false;
+    if (el.getAttribute('data-wblock-nag-hidden') === '1') return false;
+    el.setAttribute('data-wblock-nag-hidden', '1');
+    el.style.setProperty('display', 'none', 'important');
+    el.style.setProperty('visibility', 'hidden', 'important');
+    el.style.setProperty('opacity', '0', 'important');
+    el.style.setProperty('pointer-events', 'none', 'important');
+    el.style.setProperty('z-index', '-9999', 'important');
+    return true;
+  };
 
   const runPaywallCleanup = () => {
     if (!isTopFrame || !currentSettings) return;
@@ -323,20 +342,60 @@
     if (isHostInList(host, SKIP_PAYWALL_HOSTS) || isAuthPath()) return;
     if (cfg.isCloudflareChallenge()) return;
 
+    const safeNagEl = (el) => {
+      if (!el || el === document.body || el === document.documentElement) return false;
+      if (el.matches('main, article, header, nav, footer')) return false;
+      if (el.closest('header, nav, footer')) return false;
+      return !el.querySelector('main, article, header, nav, footer');
+    };
+
     let removedSomething = false;
     for (const sel of PAYWALL_MODAL_SELECTORS) {
       const nodes = document.querySelectorAll(sel);
       for (const node of nodes) {
-        if (node && node.parentNode) {
+        if (node && node.parentNode && safeNagEl(node)) {
           node.remove();
           removedSomething = true;
         }
       }
     }
 
-    // Unlock scroll ONLY if we actually removed a paywall overlay or detected an explicit paywall lock
+    // Hide Admiral (getadmiral.com / percent-encoded links) without removal so re-insert loops stay dead
+    for (const marker of document.querySelectorAll('img[src*="getadmiral.com"], a[href*="getadmiral.com"], a[href*="%67e%74%61%64%6d%69%72%61%6c" i]')) {
+      let curr = marker;
+      while (curr && curr.parentElement && safeNagEl(curr.parentElement) && (curr.parentElement.textContent || '').length < 2500) {
+        curr = curr.parentElement;
+      }
+      if (safeNagEl(curr) && hideNagOverlay(curr)) {
+        removedSomething = true;
+      }
+    }
+
+    // Generic multi-site anti-adblock / "Allow ads" popup detection (Randomized classes like Admiral)
+    for (const leaf of document.querySelectorAll('h1, h2, h3, h4, p, div, span, button')) {
+      if (leaf.tagName === 'DIV' && leaf.querySelector('main, article, header, nav, footer')) continue;
+      const txt = (leaf.textContent || '').trim();
+      if (!txt || txt.length > 400 || !ADBLOCK_NAG_TEXT_RE.test(txt)) continue;
+
+      let curr = leaf;
+      while (curr && curr.parentElement && safeNagEl(curr.parentElement) && (curr.parentElement.textContent || '').length < 2500) {
+        curr = curr.parentElement;
+      }
+      if (!safeNagEl(curr)) continue;
+      let stPos = '';
+      try { stPos = getComputedStyle(curr).position; } catch (_) {}
+      const looksLikeNagModal = stPos === 'fixed' || stPos === 'sticky' ||
+        curr.parentElement === document.body ||
+        curr.matches('[role="dialog"], [aria-modal="true"]') ||
+        /adblock|admiral|nag|modal|dialog|overlay|popup|fc-/i.test(`${curr.id || ''} ${curr.className || ''}`);
+      if (looksLikeNagModal && hideNagOverlay(curr)) {
+        removedSomething = true;
+      }
+    }
+
+    // Unlock scroll ONLY if we actually hid/removed a paywall or anti-adblock overlay
     const hasExplicitWall = removedSomething || Boolean(
-      document.querySelector('[class*="paywall"][class*="backdrop"], [class*="paywall"][class*="wall"], [id*="paywall"][class*="lock"]')
+      document.querySelector('[data-wblock-nag-hidden="1"], [class*="paywall"][class*="backdrop"], [class*="paywall"][class*="wall"], [id*="paywall"][class*="lock"]')
     );
 
     if (hasExplicitWall) {
@@ -346,6 +405,7 @@
         if (cs.overflow === 'hidden' || cs.overflowY === 'hidden') {
           rootEl.style.setProperty('overflow', 'auto', 'important');
           rootEl.style.setProperty('overflow-y', 'auto', 'important');
+          rootEl.style.setProperty('padding-right', '0px', 'important');
           removedSomething = true;
         }
         if (cs.position === 'fixed') {

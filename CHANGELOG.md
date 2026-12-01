@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [1.4.1] — 2026-12-02
+
+### Fixed
+- **Admiral & Generic Anti-Adblock `"Please consider allowing ads"` Modal Blocker (`src/scripts/site-cleaner.js`):**
+  - Added pure-CSS `:has()` hiding rules in `PAYWALL_CSS` for Admiral containers carrying `getadmiral.com` or percent-encoded `%67e%74%61%64%6d%69%72%61%6c` links.
+  - Added `hideNagOverlay()` + `ADBLOCK_NAG_TEXT_RE` inside `runPaywallCleanup()` to hide randomized-class anti-adblock modals (Variety/Admiral `"Please consider allowing ads"`, `"ALLOW ADS"`, `"Continue without supporting"`, `"Disable your ad blocker"`, FundingChoices `[class^="fc-ab-"]`) without triggering DOM re-insertion loops, while clearing scroll-lock `overflow: hidden` and `padding-right` locks.
+
 ## [1.4.0] — 2026-12-02
 
 ### Added
