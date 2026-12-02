@@ -44,8 +44,22 @@ def build() -> None:
     # 1. Firefox / Gecko build (firefox/ + packages/dueblocker.xpi)
     copy_src_tree(FIREFOX_DIR)
     ff_manifest = dict(base_manifest)
+    ff_perms = list(base_manifest.get("permissions", []))
+    for extra_perm in ("webRequest", "webRequestBlocking"):
+        if extra_perm not in ff_perms:
+            ff_perms.append(extra_perm)
+    ff_manifest["permissions"] = ff_perms
     ff_manifest["background"] = {
-        "scripts": ["shared/config.js", "shared/threat-feeds.js", "shared/threat-intel.js", "shared/learning-engine.js", "background.js"]
+        "scripts": [
+            "shared/config.js",
+            "shared/threat-feeds.js",
+            "shared/threat-intel.js",
+            "shared/learning-engine.js",
+            "shared/filter-engine.js",
+            "bpc/sites.js",
+            "background.js",
+            "bpc/background.js",
+        ]
     }
     ff_manifest["browser_specific_settings"] = {
         "gecko": {
@@ -78,7 +92,16 @@ def build() -> None:
     copy_src_tree(SAFARI_DIR)
     sf_manifest = dict(base_manifest)
     sf_manifest["background"] = {
-        "scripts": ["shared/config.js", "shared/threat-feeds.js", "shared/threat-intel.js", "shared/learning-engine.js", "background.js"],
+        "scripts": [
+            "shared/config.js",
+            "shared/threat-feeds.js",
+            "shared/threat-intel.js",
+            "shared/learning-engine.js",
+            "shared/filter-engine.js",
+            "bpc/sites.js",
+            "background.js",
+            "bpc/background.js",
+        ],
         "persistent": False
     }
     (SAFARI_DIR / "manifest.json").write_text(

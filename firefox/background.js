@@ -6,6 +6,8 @@
     if (!globalThis.WBlockThreatFeeds) importScripts('shared/threat-feeds.js');
     if (!globalThis.WBlockThreatIntel) importScripts('shared/threat-intel.js');
     if (!globalThis.WBlockLearningEngine) importScripts('shared/learning-engine.js');
+    if (!globalThis.WBlockFilters) importScripts('shared/filter-engine.js');
+    if (!globalThis.defaultSites) importScripts('bpc/sites.js');
   }
 
   const {
@@ -349,13 +351,18 @@
     'web.archive.org', 'archive.org'
   ]);
 
-  const isDisallowedFetchHost = (hostname) => {
+  const isPrivateOrLocalHost = (hostname) => {
     const h = String(hostname || '').toLowerCase();
     if (!h) return true;
     if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === '0.0.0.0') return true;
     if (/^(127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(h)) return true;
     if (h.includes(':') || h.startsWith('[')) return true;
-    return !BPC_ALLOWED_ARCHIVE_HOSTS.has(h);
+    return false;
+  };
+
+  const isDisallowedFetchHost = (hostname) => {
+    const h = String(hostname || '').toLowerCase();
+    return isPrivateOrLocalHost(h) || !BPC_ALLOWED_ARCHIVE_HOSTS.has(h);
   };
 
   const fetchBpcUrl = async (url, options = {}) => {
@@ -376,6 +383,45 @@
       return { ok: res.ok, status: res.status, text };
     } catch (_) {
       return { ok: false, status: 0, text: '' };
+    }
+  };
+
+  const MAX_FILTER_LIST_BYTES = 8 * 1024 * 1024;
+  const fetchSafeFilterListUrl = async (url) => {
+    if (!url || typeof url !== 'string') {
+      return { ok: false, error: 'Please enter a valid https:// filter list URL.' };
+    }
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch (_) {
+      return { ok: false, error: 'Malformed filter list URL.' };
+    }
+    if (parsed.protocol !== 'https:' || isPrivateOrLocalHost(parsed.hostname)) {
+      return { ok: false, error: 'Only public https:// filter list URLs are allowed.' };
+    }
+
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    try {
+      const res = await fetch(parsed.href, {
+        method: 'GET',
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!res.ok) {
+        return { ok: false, error: `HTTP ${res.status}` };
+      }
+      const text = await res.text();
+      if (text.length > MAX_FILTER_LIST_BYTES) {
+        return { ok: false, error: 'Filter list exceeds 8 MB safety limit.' };
+      }
+      return { ok: true, text };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   };
 
@@ -400,6 +446,70 @@
     }, 1200);
   };
 
+  let customDnrSyncQueue = Promise.resolve();
+  const syncCustomFilterDnrRules = () => {
+    customDnrSyncQueue = customDnrSyncQueue.then(async () => {
+      const filtersApi = globalThis.WBlockFilters;
+      const dnr = api.declarativeNetRequest;
+      if (!filtersApi || !dnr || typeof dnr.updateDynamicRules !== 'function') {
+        return { activeRules: 0 };
+      }
+
+      const settings = cachedSettings || await getSettings();
+      const existingRules = typeof dnr.getDynamicRules === 'function'
+        ? await dnr.getDynamicRules().catch(() => [])
+        : [];
+      const minId = filtersApi.CUSTOM_DNR_START_ID;
+      const maxId = minId + filtersApi.CUSTOM_DNR_MAX_RULES;
+      const oldCustomIds = existingRules
+        .map((r) => r.id)
+        .filter((id) => id >= minId && id < maxId);
+
+      const wantCustom = Boolean(settings.enabled && settings.features.customFiltersEnabled !== false);
+      if (!wantCustom) {
+        if (oldCustomIds.length > 0) {
+          await dnr.updateDynamicRules({ removeRuleIds: oldCustomIds }).catch(() => {});
+        }
+        return { activeRules: 0 };
+      }
+
+      const store = await filtersApi.getFilterStore();
+      const compiled = filtersApi.compileAllEnabledFilters(store);
+      const excluded = (settings.disabledSites || [])
+        .map((s) => normalizeHost(s))
+        .filter(Boolean);
+      const addRules = filtersApi.buildDnrRulesFromCompiled(compiled, excluded);
+
+      try {
+        await dnr.updateDynamicRules({
+          removeRuleIds: oldCustomIds,
+          addRules
+        });
+        return { activeRules: addRules.length };
+      } catch (_) {
+        await dnr.updateDynamicRules({ removeRuleIds: oldCustomIds }).catch(() => {});
+        let applied = 0;
+        const BATCH = 200;
+        for (let i = 0; i < addRules.length; i += BATCH) {
+          const slice = addRules.slice(i, i + BATCH);
+          try {
+            await dnr.updateDynamicRules({ addRules: slice });
+            applied += slice.length;
+          } catch (_) {
+            for (const single of slice) {
+              try {
+                await dnr.updateDynamicRules({ addRules: [single] });
+                applied++;
+              } catch (_) {}
+            }
+          }
+        }
+        return { activeRules: applied };
+      }
+    }).catch(() => ({ activeRules: 0 }));
+    return customDnrSyncQueue;
+  };
+
   let lastRulesConfigSig = null;
   let syncQueue = Promise.resolve();
   const buildRulesConfigSig = (s) => JSON.stringify({
@@ -411,6 +521,7 @@
     trackingCleaner: Boolean(s && s.features && s.features.trackingCleaner),
     noAutoplay: Boolean(s && s.features && s.features.noAutoplay),
     webAdBlocker: Boolean(s && s.features && s.features.webAdBlocker),
+    customFiltersEnabled: Boolean(s && s.features && s.features.customFiltersEnabled !== false),
     malwareProtection: Boolean(s && s.features && s.features.malwareProtection),
     scamProtection: Boolean(s && s.features && s.features.scamProtection),
     bpcPaywallBypass: Boolean(s && s.features && s.features.bpcPaywallBypass),
@@ -737,6 +848,8 @@
             }
           } catch (_) {}
         }
+
+        await syncCustomFilterDnrRules();
       }
 
       // 2. MAIN-world script registration (GPC + No-Autoplay Gate)
@@ -894,7 +1007,11 @@
       }
       if (areaName === 'local' && learner && changes[learner.LEARNING_KEY]) {
         cachedLearning = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
-        applyDynamicIntelFromLearning(cachedLearning);
+        applyDynamicIntelFromLearning(cachedLearning, cachedSettings);
+      }
+      const filtersApi = globalThis.WBlockFilters;
+      if (areaName === 'local' && filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
+        syncCustomFilterDnrRules();
       }
     });
   }
@@ -1222,6 +1339,13 @@
       case 'wblock:bpc:fetch': {
         return fetchBpcUrl(request.url, request.options);
       }
+      case 'wblock:filters:sync': {
+        const res = await syncCustomFilterDnrRules();
+        return { ok: true, activeRules: res ? res.activeRules : 0 };
+      }
+      case 'wblock:filters:fetchUrl': {
+        return fetchSafeFilterListUrl(request.url);
+      }
       case 'wblock:stat': {
         queueStatIncrement(request.key, request.delta || 1);
         return { ok: true };
@@ -1331,6 +1455,9 @@
   };
 
   api.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (!request || typeof request !== 'object' || typeof request.action !== 'string' || !request.action.startsWith('wblock:')) {
+      return false;
+    }
     Promise.resolve()
       .then(() => handleMessage(request, sender))
       .then(sendResponse, (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) }));
@@ -1341,4 +1468,10 @@
   setupContextMenu();
   syncBrowserRules();
   maybeAutoSyncThreatFeeds();
+
+  // In Chromium MV3 service worker, load full BPC v4.4.9.2 background after DueBlocker handlers register
+  if (typeof importScripts === 'function' && !globalThis.__wblockBpcBgLoaded) {
+    globalThis.__wblockBpcBgLoaded = true;
+    importScripts('bpc/background.js');
+  }
 })();

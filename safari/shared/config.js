@@ -29,11 +29,13 @@
       playerCleaner: true,
       sponsorBlock: true,
       deArrow: true,
+      deArrowThumbnails: true,
       youtubeRyd: true,
       fbAdBlocker: true,
       fbHideSuggested: false,
       fbHideReels: false,
       webAdBlocker: true,
+      customFiltersEnabled: true,
       noAutoplay: false,
       paywallCleaner: true,
       bpcPaywallBypass: true,
@@ -41,7 +43,7 @@
       trackingCleaner: true,
       gpc: true
     },
-    sponsorCategories: ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro'],
+    sponsorCategories: ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'hook'],
     zapperRules: {},
     stats: {
       malwareBlocked: 0,

@@ -1613,7 +1613,6 @@
     const run = () => {
       for (let n = 0; n < 4; n++) {
         setTimeout(() => {
-          if (bpcFeatures.bpcPaywallBypass !== false) cs_default();
           if (bpcFeatures.universalLoginWallBypass !== false) runUniversalPaywallEngine();
         }, n * 300);
       }
@@ -1627,7 +1626,6 @@
                 scheduled = true;
                 window.requestAnimationFrame(() => {
                   scheduled = false;
-                  if (bpcFeatures.bpcPaywallBypass !== false) cs_default();
                   runUniversalPaywallEngine();
                 });
               }
@@ -1649,7 +1647,7 @@
 
   getSettings().then((settings) => {
     if (!settings.enabled || isHostInList(host, settings.disabledSites)) return;
-    if (!settings.features.bpcPaywallBypass && !settings.features.universalLoginWallBypass) return;
+    if (!settings.features.universalLoginWallBypass) return;
     startBpc(settings.features);
   });
 })();

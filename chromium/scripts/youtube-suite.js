@@ -307,7 +307,9 @@
       interaction: 'Interaction Reminder',
       intro: 'Intro',
       outro: 'Outro',
-      preview: 'Preview',
+      preview: 'Preview / Recap',
+      filler: 'Filler Tangent',
+      hook: 'Hook / Greetings',
       music_offtopic: 'Non-Music'
     };
     const label = labelMap[category] || category;
@@ -535,13 +537,19 @@
         }
       }
 
-      if (info.thumbUrl) {
+      if (info.thumbUrl && settings.features.deArrowThumbnails !== false) {
         const img = card.querySelector('ytd-thumbnail img#img, yt-image img');
         if (img && img.src && img.src !== info.thumbUrl) {
           if (!img.dataset.wblockOrigSrc) {
             img.dataset.wblockOrigSrc = img.src;
           }
           img.src = info.thumbUrl;
+        }
+      } else if (settings.features.deArrowThumbnails === false) {
+        const img = card.querySelector('ytd-thumbnail img[data-wblock-orig-src], yt-image img[data-wblock-orig-src]');
+        if (img && img.dataset.wblockOrigSrc) {
+          img.src = img.dataset.wblockOrigSrc;
+          delete img.dataset.wblockOrigSrc;
         }
       }
     }

@@ -2,6 +2,22 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.0.0] — 2026-12-02
+
+### Added
+- **Full Bypass Paywalls Clean v4.4.9.2 Engine (`src/bpc/`, `src/background.js`, `src/options/`, `build.py`):**
+  - Integrated the full BPC v4.4.9.2 engine (`sites.js`, 8 regional `cs_local/` content scripts, `contentScript*.js`, `purify.min.js`, `clearCookies.js`, `sites_custom.json`, `sites_updated.json`) alongside DueBlocker's Universal A–Z Login & Blur Unlocker (`src/scripts/bpc-paywall.js`) and safe e-commerce/auth exclusions.
+  - Added full **BPC Control Dashboard** inside Control Center (**Paywall & Popups**): Supported/Active site counts, searchable per-site checkboxes, **Clear Cookies** by domain, **Excluded Domains**, **Custom BPC Sites (JSON)** editor/importer, and manual **Update Sites Rules** / **Reset BPC Defaults** buttons.
+  - Configured cross-browser cleanly in `build.py`: Firefox builds receive `webRequest` + `webRequestBlocking` + `cookies`, while Chromium/Safari use MV3 `declarativeNetRequest.updateSessionRules` + `cookies` (fixed `ext_chromium` detection, `bpc/` paths, disabled automatic `gitflic.ru` startup pings, and enforced sender verification on `dueblocker:bpc:*` messages).
+- **Custom Filter Lists & My Custom Filters (`src/shared/filter-engine.js`, `src/background.js`, `src/scripts/site-cleaner.js`, `src/options/`, `src/popup/`):**
+  - Added full uBlock Origin / Adblock Plus (`||domain^`, `@@||allow^`, `$third-party`, `$script`, `##cosmetic`, `#@#cosmetic`) & Hosts (`0.0.0.0`) filter compiler compiling up to `4,500` dynamic MV3 DNR rules (`10000`–`14499`) and document-start cosmetic CSS injection.
+  - Added **Filter Lists & Import** tab in Control Center with drag-and-drop file import, HTTPS-only SSRF-guarded URL list import + quick presets (Peter Lowe, HaGeZi Light, EasyList, EasyPrivacy), live rule counter, **My Custom Filters** editor, and `customFiltersEnabled` switch in Popup & Settings.
+- **YouTube Suite Enhancements (`src/shared/config.js`, `src/scripts/youtube-suite.js`, `src/popup/`, `src/options/`):**
+  - Added SponsorBlock **`preview`** (Preview / Recap), **`filler`** (Filler Tangent), and **`hook`** (Hook / Greetings) categories to default skips and Control Center pills.
+  - Added dedicated **`deArrowThumbnails`** toggle (`DeArrow Clean Thumbnails`) alongside DeArrow title replacement.
+- **Unified Backup & Restore (`src/options/options.js`):**
+  - Export/Restore now packages `settings`, `customFilters`, and `bpc` custom/excluded rules in a single JSON snapshot while remaining backwards-compatible with v1.x settings backups.
+
 ## [1.6.0] — 2026-12-02
 
 ### Added

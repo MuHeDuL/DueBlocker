@@ -3,6 +3,7 @@
 
   const cfg = globalThis.WBlockConfig;
   const learner = globalThis.WBlockLearningEngine;
+  const filtersApi = globalThis.WBlockFilters || null;
   if (!cfg || cfg.isCloudflareChallenge()) return;
   if (!/^https?:$/i.test(location.protocol)) return;
 
@@ -12,6 +13,7 @@
 
   let currentSettings = null;
   let currentLearning = null;
+  let compiledCustomFilters = null;
   let paywallCleanedOnPage = false;
   const sentLearnedSelectors = new Set();
   let highAdDensityReported = false;
@@ -373,9 +375,36 @@
     }
   };
 
+  const applyCustomFilterStyles = () => {
+    if (!currentSettings || !filtersApi || !compiledCustomFilters) {
+      ensureStyleEl('wblock-custom-filters-style', '');
+      return;
+    }
+    const active = currentSettings.enabled &&
+      !isHostInList(host, currentSettings.disabledSites) &&
+      currentSettings.features.customFiltersEnabled !== false;
+    if (!active) {
+      ensureStyleEl('wblock-custom-filters-style', '');
+      return;
+    }
+    const css = filtersApi.getCosmeticCssForHost(compiledCustomFilters, host);
+    ensureStyleEl('wblock-custom-filters-style', css);
+  };
+
+  const refreshCustomFilters = async () => {
+    if (!filtersApi) return;
+    try {
+      const store = await filtersApi.getFilterStore();
+      compiledCustomFilters = filtersApi.compileAllEnabledFilters(store);
+      applyCustomFilterStyles();
+    } catch (_) {}
+  };
+
   const applyStyles = () => {
     if (!currentSettings) return;
     const active = currentSettings.enabled && !isHostInList(host, currentSettings.disabledSites);
+
+    applyCustomFilterStyles();
 
     // Zapper rules
     const zapSelectors = active && Array.isArray(currentSettings.zapperRules[host])
@@ -966,6 +995,7 @@
     ]);
     cleanCurrentUrl();
     applyStyles();
+    refreshCustomFilters();
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', runAllCleaners, { once: true });
     } else {
@@ -1029,6 +1059,8 @@
       } else if (areaName === 'local' && learner && changes[learner.LEARNING_KEY]) {
         currentLearning = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
         applyStyles();
+      } else if (areaName === 'local' && filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
+        refreshCustomFilters();
       }
     });
   }

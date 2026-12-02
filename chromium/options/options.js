@@ -3,6 +3,7 @@
 
   const { api, STORAGE_KEY, getSettings, saveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
   const learner = globalThis.WBlockLearningEngine;
+  const filtersApi = globalThis.WBlockFilters || null;
 
   const statusMsg = document.getElementById('statusMsg');
   const extVersion = document.getElementById('extVersion');
@@ -59,9 +60,44 @@
   const learnedThreatsList = document.getElementById('learnedThreatsList');
   const learnedAdRulesList = document.getElementById('learnedAdRulesList');
   const reputationList = document.getElementById('reputationList');
+  const customFiltersBadge = document.getElementById('customFiltersBadge');
+  const sumNetRules = document.getElementById('sumNetRules');
+  const sumCosmeticRules = document.getElementById('sumCosmeticRules');
+  const sumListCount = document.getElementById('sumListCount');
+  const dropZone = document.getElementById('dropZone');
+  const filterFileInput = document.getElementById('filterFileInput');
+  const filterUrlName = document.getElementById('filterUrlName');
+  const filterUrlInput = document.getElementById('filterUrlInput');
+  const importUrlBtn = document.getElementById('importUrlBtn');
+  const installedListsContainer = document.getElementById('installedListsContainer');
+  const myFiltersTextarea = document.getElementById('myFiltersTextarea');
+  const myFiltersPreview = document.getElementById('myFiltersPreview');
+  const saveMyFiltersBtn = document.getElementById('saveMyFiltersBtn');
+  const updateAllListsBtn = document.getElementById('updateAllListsBtn');
+  const syncFiltersBtn = document.getElementById('syncFiltersBtn');
+  const bpcStatusVal = document.getElementById('bpcStatusVal');
+  const bpcDefaultCount = document.getElementById('bpcDefaultCount');
+  const bpcEnabledCount = document.getElementById('bpcEnabledCount');
+  const bpcCustomCount = document.getElementById('bpcCustomCount');
+  const bpcUpdateBtn = document.getElementById('bpcUpdateBtn');
+  const bpcResetBtn = document.getElementById('bpcResetBtn');
+  const bpcClearCookieDomain = document.getElementById('bpcClearCookieDomain');
+  const bpcClearCookieBtn = document.getElementById('bpcClearCookieBtn');
+  const bpcExcludedSites = document.getElementById('bpcExcludedSites');
+  const bpcSaveExcludedBtn = document.getElementById('bpcSaveExcludedBtn');
+  const bpcSiteSearch = document.getElementById('bpcSiteSearch');
+  const bpcEnableAllBtn = document.getElementById('bpcEnableAllBtn');
+  const bpcSaveSitesBtn = document.getElementById('bpcSaveSitesBtn');
+  const bpcSitesGrid = document.getElementById('bpcSitesGrid');
+  const bpcCustomFileInput = document.getElementById('bpcCustomFileInput');
+  const bpcSaveCustomBtn = document.getElementById('bpcSaveCustomBtn');
+  const bpcCustomJson = document.getElementById('bpcCustomJson');
 
   let settings = null;
   let learningState = learner ? learner.mergeLearning(null) : null;
+  let filterStore = filtersApi ? { ...filtersApi.DEFAULT_FILTER_STORE } : { lists: [], myFilters: '' };
+  let bpcState = null;
+  let bpcWorkingSites = {};
   let activeTab = 'all';
   let toastTimer = null;
 
@@ -361,6 +397,264 @@
     }
   };
 
+  const updateMyFiltersPreview = () => {
+    if (!filtersApi || !myFiltersTextarea || !myFiltersPreview) return;
+    const parsed = filtersApi.parseFilterText(myFiltersTextarea.value);
+    const net = parsed.stats.networkBlock + parsed.stats.networkAllow;
+    myFiltersPreview.textContent = `${net} network · ${parsed.stats.cosmetic} cosmetic`;
+  };
+
+  const renderFilters = () => {
+    if (!filtersApi || !installedListsContainer) return;
+    const compiled = filtersApi.compileAllEnabledFilters(filterStore);
+    const netCount = compiled.stats.networkBlock + compiled.stats.networkAllow;
+    const cosCount = compiled.stats.cosmetic;
+    if (sumNetRules) sumNetRules.textContent = formatNum(netCount);
+    if (sumCosmeticRules) sumCosmeticRules.textContent = formatNum(cosCount);
+    if (sumListCount) sumListCount.textContent = String((filterStore.lists || []).length);
+    if (customFiltersBadge) customFiltersBadge.textContent = String((filterStore.lists || []).length);
+
+    if (myFiltersTextarea && document.activeElement !== myFiltersTextarea) {
+      myFiltersTextarea.value = filterStore.myFilters || '';
+    }
+    updateMyFiltersPreview();
+
+    installedListsContainer.innerHTML = '';
+    const lists = filterStore.lists || [];
+    if (!lists.length) {
+      const empty = document.createElement('div');
+      empty.className = 'desc';
+      empty.style.marginBottom = '0';
+      empty.textContent = 'No external filter lists imported yet. Drop a filter file above or import one from an HTTPS URL.';
+      installedListsContainer.appendChild(empty);
+      return;
+    }
+
+    const q = (settingsSearch.value || '').trim().toLowerCase();
+    for (const list of lists) {
+      if (q && !String(list.name || '').toLowerCase().includes(q) && !String(list.sourceUrl || '').toLowerCase().includes(q) && !'installed filter lists manage toggle'.includes(q)) {
+        continue;
+      }
+      const row = document.createElement('div');
+      row.className = 'filter-list-row';
+
+      const toggleLabel = document.createElement('label');
+      toggleLabel.className = 'switch';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = list.enabled !== false;
+      cb.addEventListener('change', async () => {
+        list.enabled = cb.checked;
+        filterStore = await filtersApi.saveFilterStore(filterStore);
+        await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+        renderFilters();
+        showStatus(`${list.name} ${list.enabled ? 'enabled' : 'disabled'}.`);
+      });
+      const slider = document.createElement('span');
+      slider.className = 'slider';
+      toggleLabel.appendChild(cb);
+      toggleLabel.appendChild(slider);
+
+      const meta = document.createElement('div');
+      meta.className = 'filter-list-meta';
+      const title = document.createElement('div');
+      title.className = 'filter-list-title';
+      title.textContent = list.name || 'Unnamed List';
+
+      const sub = document.createElement('div');
+      sub.className = 'filter-list-sub';
+      const st = list.stats || {};
+      const updated = list.updatedAt ? new Date(list.updatedAt).toLocaleString() : 'Imported';
+      const badgeNet = document.createElement('span');
+      badgeNet.className = 'filter-badge';
+      badgeNet.textContent = `${(st.networkBlock || 0) + (st.networkAllow || 0)} network`;
+      const badgeCos = document.createElement('span');
+      badgeCos.className = 'filter-badge cosmetic';
+      badgeCos.textContent = `${st.cosmetic || 0} cosmetic`;
+      const metaText = document.createElement('span');
+      metaText.textContent = `${list.sourceUrl ? `${list.sourceUrl} · ` : ''}${updated}`;
+      sub.appendChild(badgeNet);
+      sub.appendChild(badgeCos);
+      sub.appendChild(metaText);
+      meta.appendChild(title);
+      meta.appendChild(sub);
+
+      const actions = document.createElement('div');
+      actions.className = 'filter-list-actions';
+      if (list.sourceUrl) {
+        const refBtn = document.createElement('button');
+        refBtn.className = 'btn btn-xs btn-outline';
+        refBtn.textContent = 'Update';
+        refBtn.addEventListener('click', async () => {
+          refBtn.disabled = true;
+          refBtn.textContent = 'Updating...';
+          const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: list.sourceUrl }).catch(() => null);
+          refBtn.disabled = false;
+          refBtn.textContent = 'Update';
+          if (!res || !res.ok) {
+            showStatus(`Failed updating ${list.name}: ${(res && res.error) || 'Network error'}`);
+            return;
+          }
+          const parsed = filtersApi.parseFilterText(res.text);
+          list.rawText = res.text;
+          list.stats = parsed.stats;
+          list.updatedAt = Date.now();
+          filterStore = await filtersApi.saveFilterStore(filterStore);
+          await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+          renderFilters();
+          showStatus(`Updated "${list.name}".`);
+        });
+        actions.appendChild(refBtn);
+      }
+
+      const expBtn = document.createElement('button');
+      expBtn.className = 'btn btn-xs btn-outline';
+      expBtn.textContent = 'Export';
+      expBtn.addEventListener('click', () => {
+        const blob = new Blob([list.rawText || ''], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(list.name || 'filters').replace(/[^a-z0-9._-]+/gi, '_')}.txt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      actions.appendChild(expBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-xs btn-danger-outline';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', async () => {
+        filterStore.lists = filterStore.lists.filter((item) => item.id !== list.id);
+        filterStore = await filtersApi.saveFilterStore(filterStore);
+        await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+        renderFilters();
+        showStatus(`Removed "${list.name}".`);
+      });
+      actions.appendChild(delBtn);
+
+      row.appendChild(toggleLabel);
+      row.appendChild(meta);
+      row.appendChild(actions);
+      installedListsContainer.appendChild(row);
+    }
+  };
+
+  const addFilterList = async ({ name, rawText, sourceType, sourceUrl = '' }) => {
+    if (!filtersApi) return;
+    const parsed = filtersApi.parseFilterText(rawText);
+    const totalValid = parsed.stats.networkBlock + parsed.stats.networkAllow + parsed.stats.cosmetic;
+    if (totalValid === 0) {
+      showStatus('No valid filter rules found in that source.');
+      return;
+    }
+    const existingIdx = sourceUrl
+      ? filterStore.lists.findIndex((l) => l.sourceUrl === sourceUrl)
+      : -1;
+    const entry = {
+      id: existingIdx >= 0 ? filterStore.lists[existingIdx].id : `list_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: name || 'Imported Filter List',
+      sourceType,
+      sourceUrl,
+      enabled: true,
+      rawText,
+      updatedAt: Date.now(),
+      stats: parsed.stats
+    };
+    if (existingIdx >= 0) {
+      filterStore.lists[existingIdx] = entry;
+    } else {
+      filterStore.lists.unshift(entry);
+    }
+    filterStore = await filtersApi.saveFilterStore(filterStore);
+    const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
+    renderFilters();
+    const activeDnr = syncRes && typeof syncRes.activeRules === 'number' ? ` (${syncRes.activeRules} DNR rules active)` : '';
+    showStatus(`Imported "${entry.name}": ${parsed.stats.networkBlock + parsed.stats.networkAllow} network, ${parsed.stats.cosmetic} cosmetic${activeDnr}.`);
+  };
+
+  const handleFilterFile = async (file) => {
+    if (!file || !filtersApi) return;
+    try {
+      const text = await file.text();
+      if (file.name.toLowerCase().endsWith('.json')) {
+        const parsed = JSON.parse(text);
+        if (parsed && Array.isArray(parsed.lists)) {
+          for (const item of parsed.lists) {
+            if (item && typeof item.rawText === 'string') {
+              await addFilterList({
+                name: item.name || file.name,
+                rawText: item.rawText,
+                sourceType: item.sourceUrl ? 'url' : 'file',
+                sourceUrl: item.sourceUrl || ''
+              });
+            }
+          }
+          return;
+        }
+      }
+      await addFilterList({
+        name: file.name.replace(/\.[^.]+$/, ''),
+        rawText: text,
+        sourceType: 'file'
+      });
+    } catch (_) {
+      showStatus('Could not read filter file.');
+    }
+  };
+
+  const renderBpcSitesGrid = () => {
+    if (!bpcState || !bpcSitesGrid) return;
+    const query = ((bpcSiteSearch && bpcSiteSearch.value) || (settingsSearch && settingsSearch.value) || '').trim().toLowerCase();
+    const list = (bpcState.defaultList || []).filter((item) => {
+      if (!query || 'supported bpc sites domains'.includes(query)) return true;
+      return item.name.toLowerCase().includes(query) || item.domain.toLowerCase().includes(query);
+    });
+
+    bpcSitesGrid.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    for (const item of list.slice(0, 400)) {
+      const label = document.createElement('label');
+      label.className = 'bpc-site-item';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = Boolean(bpcWorkingSites[item.name]);
+      cb.addEventListener('change', () => {
+        if (cb.checked) {
+          bpcWorkingSites[item.name] = item.domain;
+        } else {
+          delete bpcWorkingSites[item.name];
+        }
+      });
+      const text = document.createElement('span');
+      text.textContent = `${item.name} (${item.domain})`;
+      text.title = `${item.name} — ${item.domain}`;
+      label.appendChild(cb);
+      label.appendChild(text);
+      fragment.appendChild(label);
+    }
+    bpcSitesGrid.appendChild(fragment);
+  };
+
+  const loadBpcState = async () => {
+    const res = await api.runtime.sendMessage({ action: 'dueblocker:bpc:getState' }).catch(() => null);
+    if (!res || !res.ok) return;
+    bpcState = res;
+    bpcWorkingSites = { ...(res.sites || {}) };
+
+    if (bpcStatusVal) bpcStatusVal.textContent = settings && settings.enabled && settings.features.bpcPaywallBypass ? 'Active' : 'Paused';
+    if (bpcDefaultCount) bpcDefaultCount.textContent = String(res.defaultCount || 0);
+    if (bpcEnabledCount) bpcEnabledCount.textContent = String(res.enabledCount || 0);
+    if (bpcCustomCount) bpcCustomCount.textContent = String(Object.keys(res.sitesCustom || {}).length);
+    if (bpcExcludedSites && document.activeElement !== bpcExcludedSites) {
+      bpcExcludedSites.value = (res.sitesExcluded || []).join('\n');
+    }
+    if (bpcCustomJson && document.activeElement !== bpcCustomJson) {
+      bpcCustomJson.value = JSON.stringify(res.sitesCustom || {}, null, 2);
+    }
+    renderBpcSitesGrid();
+  };
+
   const applyViewFilter = () => {
     const q = (settingsSearch.value || '').trim().toLowerCase();
     for (const group of panelsContainer.querySelectorAll('.panel-group')) {
@@ -406,10 +700,24 @@
         ].some((d) => d.toLowerCase().includes(q));
         if (hasLearnHit) anyMatch = true;
       }
+      if (sec === 'filters' && filterStore) {
+        const hasFilterHit = (filterStore.lists || []).some((l) =>
+          String(l.name || '').toLowerCase().includes(q) || String(l.sourceUrl || '').toLowerCase().includes(q)
+        ) || String(filterStore.myFilters || '').toLowerCase().includes(q);
+        if (hasFilterHit) anyMatch = true;
+      }
+      if (sec === 'paywall' && bpcState) {
+        const hasBpcHit = (bpcState.defaultList || []).some((item) =>
+          item.name.toLowerCase().includes(q) || item.domain.toLowerCase().includes(q)
+        );
+        if (hasBpcHit) anyMatch = true;
+      }
       group.hidden = !anyMatch;
     }
     renderZapper();
     renderLearning();
+    renderFilters();
+    renderBpcSitesGrid();
   };
 
   const render = () => {
@@ -547,6 +855,7 @@
     if (featKey) {
       settings.features[featKey] = target.checked;
       settings = await saveSettings(settings);
+      if (featKey === 'bpcPaywallBypass') loadBpcState();
       showStatus('Preference saved.');
       return;
     }
@@ -562,7 +871,7 @@
   });
 
   sbSelectAll.addEventListener('click', async () => {
-    settings.sponsorCategories = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'music_offtopic'];
+    settings.sponsorCategories = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'hook', 'music_offtopic'];
     settings = await saveSettings(settings);
     render();
     showStatus('All SponsorBlock categories enabled.');
@@ -604,6 +913,7 @@
       redirectShorts: false,
       sponsorBlock: false,
       deArrow: false,
+      deArrowThumbnails: false,
       youtubeRyd: false,
       bpcPaywallBypass: false,
       universalLoginWallBypass: false,
@@ -695,12 +1005,23 @@
     showStatus('Statistics reset.');
   });
 
-  const doExport = () => {
-    const blob = new Blob([JSON.stringify(settings, null, 2)], { type: 'application/json' });
+  const doExport = async () => {
+    const bpcRes = await api.runtime.sendMessage({ action: 'dueblocker:bpc:getState' }).catch(() => null);
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      schemaVersion: settings.schemaVersion || 2,
+      settings,
+      customFilters: filterStore,
+      bpc: bpcRes && bpcRes.ok ? {
+        sitesCustom: bpcRes.sitesCustom || {},
+        sitesExcluded: bpcRes.sitesExcluded || []
+      } : undefined
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dueblocker-settings-v${settings.schemaVersion || 2}.json`;
+    a.download = `dueblocker-backup-v2.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -713,9 +1034,27 @@
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      settings = await saveSettings(mergeSettings(parsed));
+      if (parsed && parsed.settings && typeof parsed.settings === 'object') {
+        settings = await saveSettings(mergeSettings(parsed.settings));
+        if (filtersApi && parsed.customFilters) {
+          filterStore = await filtersApi.saveFilterStore(parsed.customFilters);
+          await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+        }
+        if (parsed.bpc) {
+          if (parsed.bpc.sitesCustom) {
+            await api.runtime.sendMessage({ action: 'dueblocker:bpc:setCustomSites', sitesCustom: parsed.bpc.sitesCustom }).catch(() => {});
+          }
+          if (Array.isArray(parsed.bpc.sitesExcluded)) {
+            await api.runtime.sendMessage({ action: 'dueblocker:bpc:setExcludedSites', sitesExcluded: parsed.bpc.sitesExcluded }).catch(() => {});
+          }
+          loadBpcState();
+        }
+      } else {
+        settings = await saveSettings(mergeSettings(parsed));
+      }
       render();
-      showStatus('Settings imported successfully.');
+      renderFilters();
+      showStatus('Backup restored successfully.');
     } catch (_) {
       showStatus('Invalid JSON settings file.');
     } finally {
@@ -780,23 +1119,227 @@
     });
   }
 
+  if (dropZone && filterFileInput) {
+    dropZone.addEventListener('click', () => filterFileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleFilterFile(file);
+    });
+    filterFileInput.addEventListener('change', async () => {
+      const file = filterFileInput.files && filterFileInput.files[0];
+      if (file) await handleFilterFile(file);
+      filterFileInput.value = '';
+    });
+  }
+
+  for (const btn of document.querySelectorAll('.chip-btn[data-preset-url]')) {
+    btn.addEventListener('click', () => {
+      if (filterUrlName) filterUrlName.value = btn.dataset.presetName || '';
+      if (filterUrlInput) {
+        filterUrlInput.value = btn.dataset.presetUrl || '';
+        filterUrlInput.focus();
+      }
+    });
+  }
+
+  if (importUrlBtn && filterUrlInput) {
+    importUrlBtn.addEventListener('click', async () => {
+      const url = (filterUrlInput.value || '').trim();
+      if (!url) {
+        showStatus('Enter an https:// filter list URL first.');
+        return;
+      }
+      importUrlBtn.disabled = true;
+      importUrlBtn.textContent = 'Fetching...';
+      const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url }).catch(() => null);
+      importUrlBtn.disabled = false;
+      importUrlBtn.textContent = 'Fetch & Import';
+      if (!res || !res.ok) {
+        showStatus(`Fetch failed: ${(res && res.error) || 'Network error'}`);
+        return;
+      }
+      let name = (filterUrlName && filterUrlName.value ? filterUrlName.value : '').trim();
+      if (!name) {
+        const titleMatch = String(res.text || '').match(/^!\s*Title:\s*(.+)$/im);
+        try {
+          name = titleMatch ? titleMatch[1].trim() : new URL(url).hostname;
+        } catch (_) {
+          name = 'Remote Filter List';
+        }
+      }
+      await addFilterList({ name, rawText: res.text, sourceType: 'url', sourceUrl: url });
+      if (filterUrlName) filterUrlName.value = '';
+      filterUrlInput.value = '';
+    });
+  }
+
+  if (updateAllListsBtn && filtersApi) {
+    updateAllListsBtn.addEventListener('click', async () => {
+      const urlLists = (filterStore.lists || []).filter((l) => l.sourceUrl);
+      if (!urlLists.length) {
+        showStatus('No URL-imported filter lists to update.');
+        return;
+      }
+      updateAllListsBtn.disabled = true;
+      updateAllListsBtn.textContent = 'Updating...';
+      let updated = 0;
+      for (const list of urlLists) {
+        const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: list.sourceUrl }).catch(() => null);
+        if (res && res.ok) {
+          list.rawText = res.text;
+          list.stats = filtersApi.parseFilterText(res.text).stats;
+          list.updatedAt = Date.now();
+          updated++;
+        }
+      }
+      filterStore = await filtersApi.saveFilterStore(filterStore);
+      await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+      updateAllListsBtn.disabled = false;
+      updateAllListsBtn.textContent = 'Update URL Lists';
+      renderFilters();
+      showStatus(`Updated ${updated} of ${urlLists.length} URL filter list(s).`);
+    });
+  }
+
+  if (syncFiltersBtn) {
+    syncFiltersBtn.addEventListener('click', async () => {
+      const res = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
+      showStatus(`Filter rules synced (${res && typeof res.activeRules === 'number' ? res.activeRules : 0} active DNR rules).`);
+    });
+  }
+
+  if (myFiltersTextarea) {
+    myFiltersTextarea.addEventListener('input', updateMyFiltersPreview);
+  }
+  if (saveMyFiltersBtn && filtersApi && myFiltersTextarea) {
+    saveMyFiltersBtn.addEventListener('click', async () => {
+      filterStore.myFilters = myFiltersTextarea.value;
+      filterStore = await filtersApi.saveFilterStore(filterStore);
+      const res = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
+      renderFilters();
+      showStatus(`Custom filters saved (${res && typeof res.activeRules === 'number' ? res.activeRules : 0} DNR rules active).`);
+    });
+  }
+
+  if (bpcSiteSearch) bpcSiteSearch.addEventListener('input', renderBpcSitesGrid);
+  if (bpcEnableAllBtn) {
+    bpcEnableAllBtn.addEventListener('click', () => {
+      if (!bpcState) return;
+      for (const item of bpcState.defaultList || []) {
+        bpcWorkingSites[item.name] = item.domain;
+      }
+      renderBpcSitesGrid();
+      showStatus('All BPC sites checked — click "Save Site Toggles" to apply.');
+    });
+  }
+  if (bpcSaveSitesBtn) {
+    bpcSaveSitesBtn.addEventListener('click', async () => {
+      await api.runtime.sendMessage({ action: 'dueblocker:bpc:setSites', sites: bpcWorkingSites }).catch(() => null);
+      setTimeout(loadBpcState, 300);
+      showStatus('BPC site toggles saved.');
+    });
+  }
+  if (bpcResetBtn) {
+    bpcResetBtn.addEventListener('click', async () => {
+      await api.runtime.sendMessage({ action: 'dueblocker:bpc:resetSites' }).catch(() => null);
+      setTimeout(loadBpcState, 300);
+      showStatus('BPC sites reset to defaults.');
+    });
+  }
+  if (bpcUpdateBtn) {
+    bpcUpdateBtn.addEventListener('click', async () => {
+      await api.runtime.sendMessage({ action: 'dueblocker:bpc:updateSites' }).catch(() => null);
+      setTimeout(loadBpcState, 1200);
+      showStatus('Triggered BPC sites_updated.json check.');
+    });
+  }
+  if (bpcClearCookieBtn && bpcClearCookieDomain) {
+    bpcClearCookieBtn.addEventListener('click', async () => {
+      const dom = normalizeHost(bpcClearCookieDomain.value);
+      if (!dom) {
+        showStatus('Enter a valid domain name first.');
+        return;
+      }
+      await api.runtime.sendMessage({ action: 'dueblocker:bpc:clearCookies', domain: dom }).catch(() => null);
+      showStatus(`Cleared cookies for ${dom}.`);
+    });
+  }
+  if (bpcSaveExcludedBtn && bpcExcludedSites) {
+    bpcSaveExcludedBtn.addEventListener('click', async () => {
+      const list = parseDomainLines(bpcExcludedSites.value);
+      await api.runtime.sendMessage({ action: 'dueblocker:bpc:setExcludedSites', sitesExcluded: list }).catch(() => null);
+      setTimeout(loadBpcState, 300);
+      showStatus(`Saved ${list.length} excluded BPC domain(s).`);
+    });
+  }
+  if (bpcSaveCustomBtn && bpcCustomJson) {
+    bpcSaveCustomBtn.addEventListener('click', async () => {
+      try {
+        const parsed = JSON.parse(bpcCustomJson.value || '{}');
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Must be a JSON object');
+        }
+        await api.runtime.sendMessage({ action: 'dueblocker:bpc:setCustomSites', sitesCustom: parsed }).catch(() => null);
+        setTimeout(loadBpcState, 300);
+        showStatus(`Saved ${Object.keys(parsed).length} custom BPC site(s).`);
+      } catch (_) {
+        showStatus('Invalid JSON format for custom BPC sites.');
+      }
+    });
+  }
+  if (bpcCustomFileInput && bpcCustomJson) {
+    bpcCustomFileInput.addEventListener('change', async () => {
+      const file = bpcCustomFileInput.files && bpcCustomFileInput.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        bpcCustomJson.value = JSON.stringify(parsed, null, 2);
+        await api.runtime.sendMessage({ action: 'dueblocker:bpc:setCustomSites', sitesCustom: parsed }).catch(() => null);
+        setTimeout(loadBpcState, 300);
+        showStatus(`Imported ${Object.keys(parsed).length} custom BPC site(s).`);
+      } catch (_) {
+        showStatus('Invalid BPC custom sites JSON file.');
+      } finally {
+        bpcCustomFileInput.value = '';
+      }
+    });
+  }
+
   api.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
       settings = mergeSettings(changes[STORAGE_KEY].newValue);
       render();
+      loadBpcState();
     }
     if (area === 'local' && learner && changes[learner.LEARNING_KEY] && changes[learner.LEARNING_KEY].newValue) {
       learningState = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
       renderLearning();
     }
+    if (area === 'local' && filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
+      filtersApi.getFilterStore().then((next) => {
+        filterStore = next;
+        renderFilters();
+      });
+    }
   });
 
   (async () => {
-    [settings, learningState] = await Promise.all([
+    [settings, learningState, filterStore] = await Promise.all([
       getSettings(),
-      learner ? learner.getLearning() : Promise.resolve(null)
+      learner ? learner.getLearning() : Promise.resolve(null),
+      filtersApi ? filtersApi.getFilterStore() : Promise.resolve({ lists: [], myFilters: '' })
     ]);
     render();
     renderLearning();
+    renderFilters();
+    loadBpcState();
   })();
 })();

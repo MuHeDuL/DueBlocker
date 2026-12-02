@@ -14,7 +14,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>DueBlocker</h1>
-            <span class="version-badge" id="extVersion">v1.6.0</span>
+            <span class="version-badge" id="extVersion">v2.0.0</span>
           </div>
           <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
@@ -54,6 +54,11 @@
           <span class="nav-dot dot-emerald"></span>
           <span>Web, Ads &amp; Privacy</span>
         </button>
+        <button class="nav-item" data-tab="filters">
+          <span class="nav-dot dot-cyan"></span>
+          <span>Filter Lists &amp; Import</span>
+          <span class="nav-count" id="customFiltersBadge">0</span>
+        </button>
         <button class="nav-item" data-tab="paywall">
           <span class="nav-dot dot-amber"></span>
           <span>Paywall &amp; Popups</span>
@@ -72,7 +77,7 @@
       <div class="sidebar-foot">
         <div class="foot-pill">
           <span class="pulse-dot"></span>
-          <span>8,720 DNR Rules · Full Shield</span>
+          <span>8,720+ DNR · BPC v4.4.9.2</span>
         </div>
         <div class="foot-note">Zero telemetry · All settings stay on your device</div>
       </div>
@@ -324,6 +329,13 @@
                   </div>
                   <span class="switch"><input type="checkbox" data-feature="deArrow" /><span class="slider"></span></span>
                 </label>
+                <label class="toggle-row" data-search="dearrow thumbnails cover frame">
+                  <div class="t-meta">
+                    <span class="t-title">DeArrow Clean Thumbnails</span>
+                    <span class="t-desc">Replaces clickbait thumbnails with crowd-sourced video frames</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="deArrowThumbnails" /><span class="slider"></span></span>
+                </label>
                 <label class="toggle-row" data-search="return youtube dislike ryd">
                   <div class="t-meta">
                     <span class="t-title">Return YouTube Dislike</span>
@@ -374,6 +386,8 @@
               <label class="sb-pill"><input type="checkbox" value="intro" /><span class="sb-swatch sw-intro"></span><span>Intro / Intermission</span></label>
               <label class="sb-pill"><input type="checkbox" value="outro" /><span class="sb-swatch sw-outro"></span><span>Outro / Endcards</span></label>
               <label class="sb-pill"><input type="checkbox" value="preview" /><span class="sb-swatch sw-preview"></span><span>Preview / Recap</span></label>
+              <label class="sb-pill"><input type="checkbox" value="filler" /><span class="sb-swatch sw-filler"></span><span>Filler Tangent</span></label>
+              <label class="sb-pill"><input type="checkbox" value="hook" /><span class="sb-swatch sw-hook"></span><span>Hook / Greetings</span></label>
               <label class="sb-pill"><input type="checkbox" value="music_offtopic" /><span class="sb-swatch sw-music"></span><span>Non-Music Section</span></label>
             </div>
           </div>
@@ -433,6 +447,13 @@
                 </div>
                 <span class="switch"><input type="checkbox" data-feature="webAdBlocker" /><span class="slider"></span></span>
               </label>
+              <label class="toggle-row" data-search="custom imported filter lists ublock easylist my filters">
+                <div class="t-meta">
+                  <span class="t-title">Custom &amp; Imported Filter Lists</span>
+                  <span class="t-desc">Enables uBO / Adblock Plus / Hosts filter lists &amp; My Custom Filters (up to 4,500 DNR rules)</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="customFiltersEnabled" /><span class="slider"></span></span>
+              </label>
               <label class="toggle-row" data-search="block media autoplay video gate">
                 <div class="t-meta">
                   <span class="t-title">Block Media Autoplay</span>
@@ -458,21 +479,108 @@
           </div>
         </section>
 
+        <!-- FILTER LISTS & MY FILTERS -->
+        <section class="panel-group" data-section="filters">
+          <div class="section-head">
+            <div>
+              <h2>Filter Lists &amp; Custom Rules</h2>
+              <p>Import uBlock Origin / Adblock Plus lists (<code>||domain^</code>, <code>@@allow</code>, <code>##cosmetic</code>), Hosts files, or write your own rules.</p>
+            </div>
+            <div class="preset-buttons">
+              <button id="updateAllListsBtn" class="btn btn-sm btn-outline">Update URL Lists</button>
+              <button id="syncFiltersBtn" class="btn btn-sm btn-primary">Re-Sync Rules</button>
+            </div>
+          </div>
+
+          <div class="filter-summary-bar" id="filterSummaryBar">
+            <div class="summary-chip"><span>Built-in Ad Rules</span><strong>790</strong></div>
+            <div class="summary-chip"><span>Custom Network Rules</span><strong id="sumNetRules">0</strong></div>
+            <div class="summary-chip"><span>Custom Cosmetic Rules</span><strong id="sumCosmeticRules">0</strong></div>
+            <div class="summary-chip"><span>Imported Lists</span><strong id="sumListCount">0</strong></div>
+          </div>
+
+          <div class="two-col">
+            <div class="card" data-search="import filter file drop txt list hosts json">
+              <h3>Import Filter File</h3>
+              <p class="desc">Drop or select a <code>.txt</code>, <code>.list</code>, <code>.hosts</code>, or <code>.json</code> filter list from your computer.</p>
+              <div id="dropZone" class="drop-zone">
+                <div class="drop-title">Drop filter file here or click to browse</div>
+                <div class="drop-sub">Supports ABP/uBO syntax, Hosts format (0.0.0.0), and domain lists</div>
+                <input type="file" id="filterFileInput" accept=".txt,.list,.hosts,.adblock,.json,text/plain" hidden />
+              </div>
+            </div>
+
+            <div class="card" data-search="import filter list url easylist hagezi peter lowe">
+              <h3>Import Filter List from URL</h3>
+              <p class="desc">Fetch any public <code>https://</code> filter list URL directly into DueBlocker.</p>
+              <div class="domain-adder" style="margin-bottom: 8px;">
+                <input type="text" id="filterUrlName" placeholder="List name (optional)" autocomplete="off" />
+              </div>
+              <div class="domain-adder">
+                <input type="url" id="filterUrlInput" placeholder="https://example.com/filters.txt" autocomplete="off" />
+                <button id="importUrlBtn" class="btn btn-sm btn-primary">Fetch &amp; Import</button>
+              </div>
+              <div class="preset-row">
+                <span class="preset-label">Quick fill:</span>
+                <button class="chip-btn" data-preset-name="Peter Lowe's Ad &amp; Tracking List" data-preset-url="https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&amp;showintro=1&amp;mimetype=plaintext">Peter Lowe</button>
+                <button class="chip-btn" data-preset-name="HaGeZi Light DNS/Ad Blocklist" data-preset-url="https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/light.txt">HaGeZi Light</button>
+                <button class="chip-btn" data-preset-name="EasyList" data-preset-url="https://easylist.to/easylist/easylist.txt">EasyList</button>
+                <button class="chip-btn" data-preset-name="EasyPrivacy" data-preset-url="https://easylist.to/easylist/easyprivacy.txt">EasyPrivacy</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" data-search="installed filter lists manage toggle">
+            <div class="card-head-row">
+              <div>
+                <h3>Installed Filter Lists</h3>
+                <p class="desc">Network rules compile into MV3 DNR rules; cosmetic <code>##</code> rules inject at document start.</p>
+              </div>
+            </div>
+            <div id="installedListsContainer" class="list-stack"></div>
+          </div>
+
+          <div class="card" data-search="my custom filters rules syntax">
+            <div class="card-head-row">
+              <div>
+                <h3>My Custom Filters</h3>
+                <p class="desc">Write or paste custom uBlock Origin / Adblock Plus / hosts rules directly (one per line).</p>
+              </div>
+              <div class="preset-buttons">
+                <span class="live-parse-badge" id="myFiltersPreview">0 network · 0 cosmetic</span>
+                <button id="saveMyFiltersBtn" class="btn btn-sm btn-primary">Save &amp; Apply Filters</button>
+              </div>
+            </div>
+            <textarea id="myFiltersTextarea" class="code-area" rows="8" placeholder="! Example rules:&#10;||ads.example.com^&#10;@@||allowed.example.com^&#10;example.com##.promo-banner&#10;0.0.0.0 tracker.example.net"></textarea>
+          </div>
+        </section>
+
         <!-- PAYWALL & ANTI-ADBLOCK -->
         <section class="panel-group" data-section="paywall">
           <div class="section-head">
             <div>
-              <h2>Paywall &amp; Anti-Adblock Bypass</h2>
-              <p>Reader-mode recovery, login/blur unlocking, and anti-adblock modal suppression with safe e-commerce &amp; auth exclusions.</p>
+              <h2>Bypass Paywalls Clean (v4.4.9.2) &amp; Popups</h2>
+              <p>Full BPC v4.4.9.2 engine with cookie clearing, header spoofing, regional scripts, Universal A–Z Login/Blur Unlocker, and safe e-commerce exclusions.</p>
             </div>
-            <span class="section-badge badge-amber">Reader Mode</span>
+            <div class="preset-buttons">
+              <button id="bpcUpdateBtn" class="btn btn-sm btn-outline">Update Sites Rules</button>
+              <button id="bpcResetBtn" class="btn btn-sm btn-outline">Reset BPC Defaults</button>
+            </div>
           </div>
+
+          <div class="filter-summary-bar">
+            <div class="summary-chip"><span>BPC Engine</span><strong id="bpcStatusVal">Active</strong></div>
+            <div class="summary-chip"><span>Supported Sites</span><strong id="bpcDefaultCount">—</strong></div>
+            <div class="summary-chip"><span>Active Domains</span><strong id="bpcEnabledCount">—</strong></div>
+            <div class="summary-chip"><span>Custom Sites</span><strong id="bpcCustomCount">0</strong></div>
+          </div>
+
           <div class="card">
             <div class="toggle-list">
               <label class="toggle-row" data-search="bypass paywalls clean bpc nytimes athletic prothom alo">
                 <div class="t-meta">
-                  <span class="t-title">Bypass Paywalls Clean (BPC)</span>
-                  <span class="t-desc">Unlocks NYTimes, The Athletic, Prothom Alo ePaper, News Corp, Piano &amp; Zephr articles</span>
+                  <span class="t-title">Bypass Paywalls Clean (v4.4.9.2 Engine) <span class="inline-chip">Full Suite</span></span>
+                  <span class="t-desc">400+ news sites, cookie resetters, searchbot headers, regional scripts &amp; NYTimes/News Corp recovery</span>
                 </div>
                 <span class="switch"><input type="checkbox" data-feature="bpcPaywallBypass" /><span class="slider"></span></span>
               </label>
@@ -494,6 +602,60 @@
             <div class="info-callout">
               <strong>Safe Shopping &amp; Login Guard:</strong> Paywall bypass automatically skips banking, OAuth, PayPal/Stripe/bKash/Nagad/SSLCommerz, shopping carts, Shopify checkouts, and password forms.
             </div>
+          </div>
+
+          <div class="two-col">
+            <div class="card" data-search="bpc clear cookies news domain metered">
+              <h3>BPC Cookie Cleaner</h3>
+              <p class="desc">Clear cookies for a specific news domain to reset metered paywalls:</p>
+              <div class="domain-adder">
+                <input type="text" id="bpcClearCookieDomain" placeholder="nytimes.com" autocomplete="off" />
+                <button id="bpcClearCookieBtn" class="btn btn-sm btn-outline">Clear Cookies</button>
+              </div>
+            </div>
+
+            <div class="card" data-search="bpc excluded domains sites">
+              <div class="card-head-row">
+                <div>
+                  <h3>BPC Excluded Domains</h3>
+                  <p class="desc">Domains where Bypass Paywalls Clean will never run (one per line).</p>
+                </div>
+                <button id="bpcSaveExcludedBtn" class="btn btn-xs btn-primary">Save Excluded</button>
+              </div>
+              <textarea id="bpcExcludedSites" rows="4" placeholder="example-news.com"></textarea>
+            </div>
+          </div>
+
+          <div class="card" data-search="bpc supported sites domains search toggle">
+            <div class="card-head-row">
+              <div>
+                <h3>Supported BPC Sites</h3>
+                <p class="desc">Search and toggle individual sites in the Bypass Paywalls Clean database.</p>
+              </div>
+              <div class="preset-buttons">
+                <input type="search" id="bpcSiteSearch" class="bpc-search-input" placeholder="Search sites or domains..." autocomplete="off" />
+                <button id="bpcEnableAllBtn" class="btn btn-xs btn-outline">Enable All</button>
+                <button id="bpcSaveSitesBtn" class="btn btn-xs btn-primary">Save Site Toggles</button>
+              </div>
+            </div>
+            <div id="bpcSitesGrid" class="bpc-sites-grid"></div>
+          </div>
+
+          <div class="card" data-search="bpc custom sites json import">
+            <div class="card-head-row">
+              <div>
+                <h3>Custom BPC Sites (JSON)</h3>
+                <p class="desc">Import or edit custom BPC site definitions (compatible with <code>sites_custom.json</code>).</p>
+              </div>
+              <div class="preset-buttons">
+                <label class="btn btn-xs btn-outline">
+                  Import JSON
+                  <input type="file" id="bpcCustomFileInput" accept=".json,application/json" hidden />
+                </label>
+                <button id="bpcSaveCustomBtn" class="btn btn-xs btn-primary">Save Custom Sites</button>
+              </div>
+            </div>
+            <textarea id="bpcCustomJson" class="code-area" rows="6" placeholder="{}"></textarea>
           </div>
         </section>
 
@@ -590,6 +752,7 @@
 
   <script src="../shared/config.js"></script>
   <script src="../shared/learning-engine.js"></script>
+  <script src="../shared/filter-engine.js"></script>
   <script src="options.js"></script>
 </body>
 </html>
