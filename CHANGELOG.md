@@ -2,6 +2,16 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.2] — 2026-12-05
+
+### Fixed
+- **Element Zapper Reliability (`src/scripts/site-cleaner.js`):**
+  - Temporarily sets `iframe { pointer-events: none !important; }` while Zapper is active so cross-origin ad/embed iframes can be hovered and zapped cleanly.
+  - Intercepts `pointerdown`, `mousedown`, `mouseup`, `touchstart`, and `click` on `window` in capture phase while Zapper is active so popunder/click-trap handlers (`openPop` / `[data-openuri]`) cannot fire when zapping.
+  - Supports arbitrary non-empty `id` attributes via `CSS.escape`, validates selectors before saving, and hides zapped elements immediately (`0ms`).
+- **`cracktv.me` Ad & Popunder Blocking (`src/background.js`, `src/scripts/site-cleaner.js`):**
+  - Added dynamic DNR rules `5028`–`5035` (`phojpirkmivux.space`, `rapidadexchange.com`, `vmtkqtpjuitbv.space`, `czernik.org`, `nresystems.com`, `storageimagedisplay.com`, `budgetezy.org`, `imgcdnngx.com`) and cosmetic selectors for `.stream-native-banner`, `.na-banner-slot`, `[data-openuri*="budgetezy.org"]`, and `a[href*="imgcdnngx.com"]`.
+
 ## [2.3.1] — 2026-12-05
 
 ### Fixed

@@ -66,6 +66,14 @@
     SPOTIFY_AD_TRACKER_BLOCK: 5025,
     SPOTIFY_SPONSORED_PLAYLISTS_BLOCK: 5026,
     SPOTIFY_GABO_BLOCK: 5027,
+    CRACKTV_AD_1: 5028,
+    CRACKTV_AD_2: 5029,
+    CRACKTV_AD_3: 5030,
+    CRACKTV_AD_4: 5031,
+    CRACKTV_AD_5: 5032,
+    CRACKTV_AD_6: 5033,
+    CRACKTV_AD_7: 5034,
+    CRACKTV_AD_8: 5035,
     SECURITY_ALLOW_INITIATOR: 6001,
     SECURITY_ALLOW_REQUEST: 6002
   };
@@ -798,6 +806,54 @@
               priority: 15,
               action: { type: 'block' },
               condition: makeCond('||fouanalytics.com^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_1,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||phojpirkmivux.space^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_2,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||rapidadexchange.com^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_3,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||vmtkqtpjuitbv.space^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_4,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||czernik.org^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_5,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||nresystems.com^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_6,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||storageimagedisplay.com^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_7,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||budgetezy.org^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_8,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||imgcdnngx.com^', { excludedResourceTypes: ['main_frame'] })
             }
           );
         }

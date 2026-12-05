@@ -257,6 +257,10 @@
     .advertisement-container,
     .ad-placeholder,
     .sponsored-content-banner,
+    .stream-native-banner,
+    .na-banner-slot,
+    [data-openuri*="budgetezy.org"],
+    a[href*="imgcdnngx.com"],
     .wblock-hidden-ad {
       display: none !important;
       height: 0 !important;
@@ -811,14 +815,17 @@
 
   const buildUniqueSelector = (el) => {
     if (!el || el.nodeType !== 1) return '';
-    if (el.id && /^[A-Za-z_][\w-]*$/.test(el.id)) {
-      return `#${CSS.escape(el.id)}`;
+    if (el.id) {
+      const sel = `#${CSS.escape(el.id)}`;
+      try {
+        if (document.querySelectorAll(sel).length === 1) return sel;
+      } catch (_) {}
     }
     const parts = [];
     let cur = el;
     while (cur && cur.nodeType === 1 && cur !== document.body && cur !== document.documentElement) {
       let part = cur.tagName.toLowerCase();
-      if (cur.id && /^[A-Za-z_][\w-]*$/.test(cur.id)) {
+      if (cur.id) {
         part = `#${CSS.escape(cur.id)}`;
         parts.unshift(part);
         break;
@@ -850,16 +857,30 @@
     return parts.join(' > ');
   };
 
+  const onZapperBlockTrap = (e) => {
+    if (!zapperActive) return;
+    if (zapperBanner && zapperBanner.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+  };
+
   const stopZapper = () => {
     zapperActive = false;
     hoveredElement = null;
     if (zapperOverlay) zapperOverlay.remove();
     if (zapperBanner) zapperBanner.remove();
+    const activeStyle = document.getElementById('wblock-zapper-active-style');
+    if (activeStyle) activeStyle.remove();
     zapperOverlay = null;
     zapperBanner = null;
-    document.removeEventListener('mousemove', onZapperMove, true);
-    document.removeEventListener('click', onZapperClick, true);
-    document.removeEventListener('keydown', onZapperKey, true);
+    window.removeEventListener('mousemove', onZapperMove, true);
+    window.removeEventListener('click', onZapperClick, true);
+    window.removeEventListener('pointerdown', onZapperBlockTrap, true);
+    window.removeEventListener('mousedown', onZapperBlockTrap, true);
+    window.removeEventListener('mouseup', onZapperBlockTrap, true);
+    window.removeEventListener('touchstart', onZapperBlockTrap, true);
+    window.removeEventListener('keydown', onZapperKey, true);
   };
 
   const updateOverlayRect = (el) => {
@@ -908,13 +929,16 @@
 
     const selector = buildUniqueSelector(target);
     if (!selector) return;
+    try { document.querySelector(selector); } catch (_) { return; }
 
+    target.style.setProperty('display', 'none', 'important');
     const settings = await getSettings();
     const list = Array.isArray(settings.zapperRules[host]) ? settings.zapperRules[host] : [];
     if (!list.includes(selector)) {
       list.push(selector);
       settings.zapperRules[host] = list;
-      await saveSettings(settings);
+      currentSettings = await saveSettings(settings);
+      applyZapperRules();
     }
   };
 
@@ -975,10 +999,15 @@
 
     (document.body || document.documentElement).appendChild(zapperOverlay);
     (document.body || document.documentElement).appendChild(zapperBanner);
+    ensureStyleEl('wblock-zapper-active-style', 'iframe { pointer-events: none !important; }');
 
-    document.addEventListener('mousemove', onZapperMove, true);
-    document.addEventListener('click', onZapperClick, true);
-    document.addEventListener('keydown', onZapperKey, true);
+    window.addEventListener('mousemove', onZapperMove, true);
+    window.addEventListener('click', onZapperClick, true);
+    window.addEventListener('pointerdown', onZapperBlockTrap, true);
+    window.addEventListener('mousedown', onZapperBlockTrap, true);
+    window.addEventListener('mouseup', onZapperBlockTrap, true);
+    window.addEventListener('touchstart', onZapperBlockTrap, true);
+    window.addEventListener('keydown', onZapperKey, true);
   };
 
   // --- Initialization & Listeners ---
