@@ -19,14 +19,21 @@
     [data-testid="ad-info"],
     [data-testid="sponsored-card"],
     [data-testid="premium-upsell-banner"],
+    [data-testid="upsell-modal"],
+    [data-testid="in-app-message"],
     .main-topBar-UpgradeButton {
       display: none !important;
     }
   `;
 
+  const UPSELL_MODAL_TEXT_RE = /(?:get\s+\d+\s+months?\s+of\s+premium|upgrade\s+to\s+premium|welcome\s+back\s+offer|miss\s+offline\s+listening|listen\s+anywhere\s+with\s+premium|try\s+premium\s+free|enjoy\s+ad-free\s+music|individual\s+plan\.\s*.*terms\s+and\s+conditions\s+apply)/i;
+  const DISMISS_BTN_RE = /^(?:dismiss|not now|no thanks|maybe later|close)$/i;
+
   let settings = null;
   const host = cfg.normalizeHost(location.hostname);
   let lastCountedAt = 0;
+  let modalTimer = null;
+  let observer = null;
 
   const isFeatureActive = (name) => {
     if (!settings || !settings.enabled) return false;
@@ -53,6 +60,40 @@
     root.setAttribute('data-dueblocker-spotify-adblock', isFeatureActive('spotifyAdBlocker') ? '1' : '0');
   };
 
+  const dismissPremiumModals = () => {
+    if (!isFeatureActive('spotifyCleanUi')) return;
+    const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"], [data-testid="modal-container"], .ReactModal__Overlay');
+    for (const dialog of dialogs) {
+      const text = (dialog.textContent || '').trim();
+      if (!text || !UPSELL_MODAL_TEXT_RE.test(text)) continue;
+
+      // Hide immediately to avoid visual flash
+      dialog.style.setProperty('display', 'none', 'important');
+      const overlay = dialog.closest('.ReactModal__Overlay, [data-testid="modal-container"]');
+      if (overlay && overlay !== dialog) {
+        overlay.style.setProperty('display', 'none', 'important');
+      }
+
+      // Click Spotify's own Dismiss / Not now button so Spotify clears its modal state cleanly
+      const buttons = dialog.querySelectorAll('button, [role="button"]');
+      for (const btn of buttons) {
+        const label = (btn.textContent || btn.getAttribute('aria-label') || '').trim();
+        if (DISMISS_BTN_RE.test(label)) {
+          try { btn.click(); } catch (_) {}
+          break;
+        }
+      }
+    }
+  };
+
+  const scheduleModalCheck = () => {
+    if (modalTimer) return;
+    modalTimer = setTimeout(() => {
+      modalTimer = null;
+      dismissPremiumModals();
+    }, 80);
+  };
+
   window.addEventListener('dueblocker:spotify-ad-blocked', () => {
     if (!isFeatureActive('spotifyAdBlocker')) return;
     const now = Date.now();
@@ -66,6 +107,12 @@
     settings = await cfg.getSettings();
     syncMainFlag();
     syncCleanUiStyle();
+    dismissPremiumModals();
+
+    if (!observer && document.documentElement) {
+      observer = new MutationObserver(scheduleModalCheck);
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
   };
 
   if (api.storage && api.storage.onChanged) {
@@ -75,6 +122,7 @@
         settings = cfg.mergeSettings(changes[cfg.STORAGE_KEY].newValue);
         syncMainFlag();
         syncCleanUiStyle();
+        dismissPremiumModals();
       }
     });
   }
