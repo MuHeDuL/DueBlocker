@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.1] — 2026-12-06
+
+### Fixed
+- **YouTube & Per-Tab Loading Speed Optimization (`src/manifest.base.json`, `src/rules/adblock_rules.json`, `src/shared/filter-engine.js`, `src/background.js`, `src/scripts/site-cleaner.js`, `src/scripts/security-shield.js`):**
+  - Removed `shared/threat-feeds.js` (`450 KB` / `22,000` strings) from `<all_urls>` content scripts in `manifest.base.json` so background `tabs.onCreated`/`onUpdated`, Download Guard, and DNR enforce all `22,000 + 200,000` threat rules with zero per-tab startup parsing delay or RAM bloat.
+  - Added `saveCosmeticCache` / `getCosmeticCache` (`dueblockerCosmeticCacheV1`) so custom/uBO filter lists are compiled once in `background.js` instead of re-parsing tens of thousands of filter lines on every tab and iframe load.
+  - Added `excludedInitiatorDomains` (`youtube.com`, `youtu.be`, `youtube-nocookie.com`) to the `11` Google/DoubleClick/2MDN/GoogleAPIs rules in `src/rules/adblock_rules.json` (`791–8000`) and automatically in `buildDnrRulesFromCompiled()` for custom/uBO rules matching Google/YouTube ad/metrics domains so YouTube never hits anti-adblock DNR stalls.
+  - Disabled `security-shield.js` 450ms DOM heuristic `MutationObserver` on `isSafeBrandHost` sites (e.g., `youtube.com`, `facebook.com`) and replaced `document.body.innerText` with `document.body.textContent` to prevent forced layout reflows.
+
 ## [2.4.0] — 2026-12-05
 
 ### Added

@@ -408,7 +408,20 @@
   const refreshCustomFilters = async () => {
     if (!filtersApi) return;
     try {
+      const cached = typeof filtersApi.getCosmeticCache === 'function'
+        ? await filtersApi.getCosmeticCache()
+        : null;
+      if (cached) {
+        compiledCustomFilters = cached;
+        applyCustomFilterStyles();
+        return;
+      }
       const store = await filtersApi.getFilterStore();
+      if ((!store.lists || store.lists.length === 0) && (!store.myFilters || !store.myFilters.trim())) {
+        compiledCustomFilters = { globalCosmetic: [], domainCosmetic: {}, domainCosmeticExclude: {} };
+        applyCustomFilterStyles();
+        return;
+      }
       compiledCustomFilters = filtersApi.compileAllEnabledFilters(store);
       applyCustomFilterStyles();
     } catch (_) {}
@@ -1124,6 +1137,7 @@
   });
 
   const cleanClickLocksAndStreamAds = () => {
+    if (isYouTubeHost || isFacebookHost) return;
     if (!currentSettings || !currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
 
     if (currentSettings.features.webAdBlocker) {

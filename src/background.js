@@ -569,6 +569,7 @@
 
       const wantCustom = Boolean(settings.enabled && settings.features.customFiltersEnabled !== false);
       if (!wantCustom) {
+        await filtersApi.saveCosmeticCache(null);
         if (oldCustomIds.length > 0) {
           await dnr.updateDynamicRules({ removeRuleIds: oldCustomIds }).catch(() => {});
         }
@@ -577,6 +578,7 @@
 
       const store = await filtersApi.getFilterStore();
       const compiled = filtersApi.compileAllEnabledFilters(store);
+      await filtersApi.saveCosmeticCache(compiled);
       const excluded = (settings.disabledSites || [])
         .map((s) => normalizeHost(s))
         .filter(Boolean);

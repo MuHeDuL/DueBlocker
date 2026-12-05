@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Unified privacy, security & power suite: 30k DNR rules, Malware/Scam/Popunder Shield, Self-Learning, uBO Catalog, Userscripts, BPC v4.4.9.2, YouTube/FB/Spotify.",
   "icons": {
     "16": "icons/icon16.png",
@@ -83,7 +83,6 @@
       ],
       "js": [
         "shared/config.js",
-        "shared/threat-feeds.js",
         "shared/threat-intel.js",
         "shared/learning-engine.js",
         "scripts/security-shield.js"

@@ -123,7 +123,8 @@
       }
     }
 
-    const bodyText = (document.body.innerText || '').slice(0, 12000);
+    // textContent reads DOM text without forcing expensive full-page layout recalculation (innerText reflow)
+    const bodyText = (document.body.textContent || '').slice(0, 12000);
 
     // 2. ClickFix / Fake CAPTCHA clipboard command malware trap
     if (malEnabled && CLICKFIX_INSTR_RE.test(bodyText) && CLICKFIX_CMD_RE.test(bodyText)) {
@@ -471,15 +472,17 @@
     }
 
     let timer = null;
-    const obs = new MutationObserver(() => {
-      if (blockTriggered || timer !== null) return;
-      timer = setTimeout(() => {
-        timer = null;
-        runHeuristicPass();
-      }, 450);
-    });
-    if (document.documentElement) {
-      obs.observe(document.documentElement, { childList: true, subtree: true });
+    if (!isSafeBrandHost(host)) {
+      const obs = new MutationObserver(() => {
+        if (blockTriggered || timer !== null) return;
+        timer = setTimeout(() => {
+          timer = null;
+          runHeuristicPass();
+        }, 450);
+      });
+      if (document.documentElement) {
+        obs.observe(document.documentElement, { childList: true, subtree: true });
+      }
     }
   })();
 })();

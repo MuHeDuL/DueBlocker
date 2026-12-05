@@ -4,6 +4,7 @@
   const cfg = root.WBlockConfig;
   const api = (cfg && cfg.api) || (typeof browser !== 'undefined' ? browser : chrome);
   const FILTERS_STORAGE_KEY = 'dueblockerCustomFiltersV1';
+  const COSMETIC_CACHE_KEY = 'dueblockerCosmeticCacheV1';
   const CUSTOM_DNR_START_ID = 10000;
   const CUSTOM_DNR_MAX_RULES = 4500;
 
@@ -323,6 +324,27 @@
     return clean;
   };
 
+  const saveCosmeticCache = async (compiled) => {
+    const cache = compiled ? {
+      globalCosmetic: Array.isArray(compiled.globalCosmetic) ? compiled.globalCosmetic : [],
+      domainCosmetic: compiled.domainCosmetic || {},
+      domainCosmeticExclude: compiled.domainCosmeticExclude || {}
+    } : { globalCosmetic: [], domainCosmetic: {}, domainCosmeticExclude: {} };
+    await api.storage.local.set({ [COSMETIC_CACHE_KEY]: cache }).catch(() => {});
+    return cache;
+  };
+
+  const getCosmeticCache = async () => {
+    try {
+      const data = await api.storage.local.get(COSMETIC_CACHE_KEY);
+      const raw = data && data[COSMETIC_CACHE_KEY];
+      if (raw && typeof raw === 'object' && Array.isArray(raw.globalCosmetic)) {
+        return raw;
+      }
+    } catch (_) {}
+    return null;
+  };
+
   const compileAllEnabledFilters = (store) => {
     const chunks = [];
     if (store && Array.isArray(store.lists)) {
@@ -385,6 +407,9 @@
     return cssBlocks.join('\n');
   };
 
+  const YT_SAFE_INITIATORS = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'];
+  const YT_STALL_RISK_RE = /(?:doubleclick|googlesyndication|googleadservices|adservice\.google|2mdn|googleapis\.com|google-analytics|googletagmanager|youtube\.com|pagead)/i;
+
   const buildDnrRulesFromCompiled = (compiled, excludedDomains = []) => {
     if (!compiled) return [];
     const rules = [];
@@ -394,9 +419,15 @@
     const pushRule = (r) => {
       if (nextId >= maxId) return;
       const cond = { ...r.condition };
-      if (!r.isException && excludedDomains.length > 0) {
+      if (!r.isException) {
         const mergedEx = new Set([...(cond.excludedInitiatorDomains || []), ...excludedDomains]);
-        cond.excludedInitiatorDomains = Array.from(mergedEx);
+        const uf = cond.urlFilter || '';
+        if (YT_STALL_RISK_RE.test(uf)) {
+          for (const d of YT_SAFE_INITIATORS) mergedEx.add(d);
+        }
+        if (mergedEx.size > 0) {
+          cond.excludedInitiatorDomains = Array.from(mergedEx);
+        }
       }
       rules.push({
         id: nextId++,
@@ -414,12 +445,15 @@
 
   root.WBlockFilters = {
     FILTERS_STORAGE_KEY,
+    COSMETIC_CACHE_KEY,
     CUSTOM_DNR_START_ID,
     CUSTOM_DNR_MAX_RULES,
     DEFAULT_FILTER_STORE,
     parseFilterText,
     getFilterStore,
     saveFilterStore,
+    saveCosmeticCache,
+    getCosmeticCache,
     compileAllEnabledFilters,
     getCosmeticCssForHost,
     buildDnrRulesFromCompiled
