@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Unified privacy, security & power suite: Malware/Scam Shield, Self-Learning Engine, Custom Filters, BPC v4.4.9.2 Paywall Bypass, YouTube/FB Adblock, SponsorBlock & DeArrow.",
   "icons": {
     "16": "icons/icon16.png",
@@ -135,6 +135,28 @@
       "js": [
         "shared/config.js",
         "scripts/facebook-suite.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://open.spotify.com/*"
+      ],
+      "js": [
+        "scripts/spotify-adblock-main.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://open.spotify.com/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/spotify-suite.js"
       ],
       "all_frames": false,
       "run_at": "document_start"

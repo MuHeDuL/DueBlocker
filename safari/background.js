@@ -60,6 +60,12 @@
     AD_RECOVERY_HTMLLOAD_BLOCK: 5019,
     AD_RECOVERY_FOU_BLOCK: 5020,
     AD_RECOVERY_BLOGHER_SCRIPT: 5021,
+    SPOTIFY_AD_LOGIC_BLOCK: 5022,
+    SPOTIFY_ADS_API_BLOCK: 5023,
+    SPOTIFY_ADS_FA_BLOCK: 5024,
+    SPOTIFY_AD_TRACKER_BLOCK: 5025,
+    SPOTIFY_SPONSORED_PLAYLISTS_BLOCK: 5026,
+    SPOTIFY_GABO_BLOCK: 5027,
     SECURITY_ALLOW_INITIATOR: 6001,
     SECURITY_ALLOW_REQUEST: 6002
   };
@@ -792,6 +798,47 @@
               priority: 15,
               action: { type: 'block' },
               condition: makeCond('||fouanalytics.com^', { excludedResourceTypes: ['main_frame'] })
+            }
+          );
+        }
+
+        if (settings.enabled && settings.features.spotifyAdBlocker) {
+          addRules.push(
+            {
+              id: DNR_RULE_IDS.SPOTIFY_AD_LOGIC_BLOCK,
+              priority: 18,
+              action: { type: 'block' },
+              condition: makeCond('||spclient.wg.spotify.com/ad-logic/', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.SPOTIFY_ADS_API_BLOCK,
+              priority: 18,
+              action: { type: 'block' },
+              condition: makeCond('||spclient.wg.spotify.com/ads/', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.SPOTIFY_ADS_FA_BLOCK,
+              priority: 18,
+              action: { type: 'block' },
+              condition: makeCond('||ads-fa.spotify.com^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.SPOTIFY_AD_TRACKER_BLOCK,
+              priority: 18,
+              action: { type: 'block' },
+              condition: makeCond('||adeventtracker.spotify.com^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.SPOTIFY_SPONSORED_PLAYLISTS_BLOCK,
+              priority: 18,
+              action: { type: 'block' },
+              condition: makeCond('||spclient.wg.spotify.com/sponsored-playlists/', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.SPOTIFY_GABO_BLOCK,
+              priority: 18,
+              action: { type: 'block' },
+              condition: makeCond('||gabo-receiver-service.spotify.com^', { excludedResourceTypes: ['main_frame'] })
             }
           );
         }

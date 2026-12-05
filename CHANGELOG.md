@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.0] — 2026-12-05
+
+### Added
+- **Spotify Web Player Section (`open.spotify.com`):**
+  - Added dedicated **Spotify Web** section in Control Center (`src/options/options.html`) and Popup (`src/popup/popup.html`) with **`spotifyAdBlocker`** and **`spotifyCleanUi`** toggles plus **`Spotify Ads`** KPI card in Overview & Stats.
+  - Added dynamic DNR rules (`5022`–`5027` in `src/background.js`) blocking `spclient.wg.spotify.com/ad-logic/`, `/ads/`, `/sponsored-playlists/`, `ads-fa.spotify.com`, `adeventtracker.spotify.com`, and `gabo-receiver-service.spotify.com`.
+  - Added `src/scripts/spotify-adblock-main.js` (MAIN-world `fetch` ad-endpoint neutralizer) and `src/scripts/spotify-suite.js` (auto-mute/skip for slipped ad breaks with mute-state restoration + CSS hiding of "Upgrade to Premium" buttons, billboard ads, and sponsored cards).
+
 ## [2.2.0] — 2026-12-05
 
 ### Added

@@ -220,6 +220,7 @@
       ['YouTube Ads Blocked', s.adsBlocked],
       ['Web & Search Ads', s.webAdsBlocked],
       ['Facebook Ads', s.fbAdsBlocked],
+      ['Spotify Ads', s.spotifyAdsBlocked],
       ['Shorts Hidden', s.shortsHidden],
       ['Sponsors Skipped', s.sponsorsSkipped],
       ['Paywalls & Nags', s.paywallsCleaned],

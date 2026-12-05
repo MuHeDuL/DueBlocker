@@ -14,7 +14,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>DueBlocker</h1>
-            <span class="version-badge" id="extVersion">v2.2.0</span>
+            <span class="version-badge" id="extVersion">v2.3.0</span>
           </div>
           <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
@@ -49,6 +49,10 @@
         <button class="nav-item" data-tab="facebook">
           <span class="nav-dot dot-blue"></span>
           <span>Facebook &amp; Social</span>
+        </button>
+        <button class="nav-item" data-tab="spotify">
+          <span class="nav-dot dot-emerald"></span>
+          <span>Spotify Web</span>
         </button>
         <button class="nav-item" data-tab="web">
           <span class="nav-dot dot-emerald"></span>
@@ -431,6 +435,35 @@
                   <span class="t-desc">Removes Reels shortcuts from top navigation and left sidebar</span>
                 </div>
                 <span class="switch"><input type="checkbox" id="fbHideReels" data-feature="fbHideReels" /><span class="slider"></span></span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- SPOTIFY WEB -->
+        <section class="panel-group" data-section="spotify">
+          <div class="section-head">
+            <div>
+              <h2>Spotify Web Player</h2>
+              <p>Ad-free listening on open.spotify.com: blocks audio/video ad endpoints, auto-mutes slipped ads, and hides Premium upsell banners.</p>
+            </div>
+            <span class="section-badge badge-emerald">open.spotify.com</span>
+          </div>
+          <div class="card">
+            <div class="toggle-list">
+              <label class="toggle-row" data-search="spotify ad blocker audio ads skip mute web player">
+                <div class="t-meta">
+                  <span class="t-title">Spotify Audio &amp; Ad-Break Blocker <span class="inline-chip">DNR + MAIN</span></span>
+                  <span class="t-desc">Blocks Spotify ad-logic/tracker endpoints and auto-mutes or skips ad breaks on open.spotify.com</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="spotifyAdBlocker" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="spotify clean ui upgrade premium upsell banner sponsored">
+                <div class="t-meta">
+                  <span class="t-title">Hide Premium Upsells &amp; Ad Banners</span>
+                  <span class="t-desc">Hides "Upgrade to Premium" buttons, billboard ads, and sponsored cards (note: offline downloads &amp; 320kbps remain server-side)</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="spotifyCleanUi" /><span class="slider"></span></span>
               </label>
             </div>
           </div>
