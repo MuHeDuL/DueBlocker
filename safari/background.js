@@ -1276,6 +1276,42 @@
     } catch (_) {}
   };
 
+  const recordBlockedRedirect = async (targetUrl, openerHost = '', notifyTabId = null, forceKnown = false) => {
+    queueStatIncrement('popundersBlocked', 1);
+    const targetHost = normalizeHost(targetUrl);
+    let autoLearned = false;
+    try {
+      const settings = cachedSettings || await getSettings();
+      const learnEnabled = Boolean(learner && settings && settings.features && settings.features.adaptiveLearning !== false);
+      const knownPop = forceKnown || (typeof isPopunderAdUrl === 'function' && isPopunderAdUrl(targetUrl, openerHost));
+      const safeTarget = typeof isSafeBrandHost === 'function' && isSafeBrandHost(targetHost);
+      if (learnEnabled && targetHost && !safeTarget && !targetHost.endsWith('.dueblocker.local') && targetHost !== openerHost) {
+        const riskDelta = knownPop ? 80 : 40;
+        const prevSig = buildLearnedThreatsSig(cachedLearning);
+        const updated = await mutateLearning((learning) => {
+          const res = learner.recordHostSignal(learning, targetHost, {
+            riskDelta,
+            signal: 'popunder-redirect',
+            category: 'scam',
+            reason: `Auto-learned popunder/ad-redirect domain (${openerHost ? 'blocked from ' + openerHost : 'blocked redirect'}).`,
+            countVisit: true
+          });
+          autoLearned = Boolean(res && (res.promotedThreat || (learning.learnedThreats && learning.learnedThreats[targetHost])));
+          return learning;
+        });
+        await syncLearnedRulesState(updated, prevSig);
+      }
+    } catch (_) {}
+    if (typeof notifyTabId === 'number' && api.tabs && typeof api.tabs.sendMessage === 'function') {
+      api.tabs.sendMessage(notifyTabId, {
+        type: 'wblock:popunder:alert',
+        targetHost: targetHost || String(targetUrl || '').slice(0, 60) || 'ad redirect',
+        autoLearned
+      }).catch(() => {});
+    }
+    return autoLearned;
+  };
+
   const buildWarningPageUrl = (targetUrl, category, source, reason, filename = '') => {
     const base = api.runtime.getURL('warning/blocked.html');
     const qs = new URLSearchParams({
@@ -1340,10 +1376,10 @@
         const s = cachedSettings;
         if (s && s.enabled && s.features && s.features.popunderShield !== false && !isHostInList(openerHost, s.disabledSites)) {
           if (isPopunderAdUrl(nextUrl, openerHost)) {
-            queueStatIncrement('popundersBlocked', 1);
             if (api.tabs && typeof api.tabs.remove === 'function') {
               api.tabs.remove(tabId).catch(() => {});
             }
+            recordBlockedRedirect(nextUrl, openerHost, openerTabId, true);
             return;
           }
         }
@@ -1526,6 +1562,12 @@
       case 'wblock:stat': {
         queueStatIncrement(request.key, request.delta || 1);
         return { ok: true };
+      }
+      case 'wblock:popunder:blocked': {
+        const senderTabId = sender && sender.tab && typeof sender.tab.id === 'number' ? sender.tab.id : null;
+        const openerHost = normalizeHost((sender && sender.tab && sender.tab.url) || request.pageHost || '');
+        const autoLearned = await recordBlockedRedirect(request.url || '', openerHost, senderTabId, false);
+        return { ok: true, autoLearned };
       }
       case 'wblock:syncRules': {
         await syncBrowserRules();

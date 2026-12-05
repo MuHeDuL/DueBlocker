@@ -383,10 +383,6 @@
       });
     }
 
-    document.addEventListener('wblock-popunder-blocked', () => {
-      api.runtime.sendMessage({ action: 'wblock:stat', key: 'popundersBlocked', delta: 1 }).catch(() => {});
-    });
-
     if (!settings.enabled || isHostInList(host, settings.disabledSites)) {
       revealDocument();
       return;

@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.5] — 2026-12-05
+
+### Added
+- **Self-Learning Auto-Block & On-Page Alert Toast for Redirects (`src/background.js`, `src/scripts/site-cleaner.js`, `src/scripts/security-shield.js`):**
+  - Added `recordBlockedRedirect()` in `src/background.js` wired to both `wblock:popunder:blocked` (all frames via `site-cleaner.js`) and `evaluateAndMaybeBlockTab()` (`tabs.onCreated` / `tabs.onUpdated`).
+  - Logs blocked redirect/popunder target domains into the **Self-Learning Engine** (`riskDelta: 80` for known ad/popunder patterns for instant DNR promotion, `40` for unknown third-party redirects promoting to dynamic DNR `7001`–`7060` on the 2nd attempt, excluding `SAFE_BRAND_DOMAINS` and first-party hosts).
+  - Displays a crisp dismissible on-page alert toast (`#dueblocker-redirect-toast`) showing the blocked redirect domain and Self-Learning status (`Redirect Blocked & Auto-Learned` / `Logged to Learning`), plus increments `webAdsBlocked` and `popundersBlocked` in `cleanClickLocksAndStreamAds()`.
+
 ## [2.3.4] — 2026-12-05
 
 ### Fixed

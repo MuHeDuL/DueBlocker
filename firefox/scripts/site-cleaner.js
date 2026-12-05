@@ -1018,16 +1018,107 @@
   };
 
   // --- Initialization & Listeners ---
+  let toastEl = null;
+  let toastTimer = null;
+  const showRedirectAlertToast = (targetHost, autoLearned) => {
+    if (!isTopFrame) return;
+    const parent = document.body || document.documentElement;
+    if (!parent) return;
+    if (toastEl) {
+      try { toastEl.remove(); } catch (_) {}
+      toastEl = null;
+    }
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    const toast = document.createElement('div');
+    toast.id = 'dueblocker-redirect-toast';
+    Object.assign(toast.style, {
+      position: 'fixed',
+      bottom: '18px',
+      right: '18px',
+      zIndex: '2147483647',
+      background: 'rgba(15, 23, 42, 0.96)',
+      color: '#f8fafc',
+      border: '1px solid #38bdf8',
+      borderRadius: '10px',
+      padding: '10px 14px',
+      fontFamily: 'system-ui, -apple-system, sans-serif',
+      fontSize: '12.5px',
+      lineHeight: '1.35',
+      boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+      maxWidth: '340px',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '10px'
+    });
+    const textWrap = document.createElement('div');
+    const title = document.createElement('div');
+    title.style.fontWeight = '600';
+    title.style.color = '#7dd3fc';
+    title.textContent = autoLearned
+      ? 'Redirect Blocked & Auto-Learned'
+      : 'Redirect Blocked (Logged to Learning)';
+    const sub = document.createElement('div');
+    sub.style.color = '#cbd5e1';
+    sub.textContent = targetHost ? `Target: ${targetHost}` : 'Suspicious popunder/redirect stopped';
+    textWrap.appendChild(title);
+    textWrap.appendChild(sub);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    Object.assign(closeBtn.style, {
+      background: 'transparent',
+      border: 'none',
+      color: '#94a3b8',
+      fontSize: '16px',
+      cursor: 'pointer',
+      padding: '0 4px',
+      lineHeight: '1'
+    });
+    closeBtn.addEventListener('click', () => {
+      try { toast.remove(); } catch (_) {}
+      toastEl = null;
+    });
+
+    toast.appendChild(textWrap);
+    toast.appendChild(closeBtn);
+    parent.appendChild(toast);
+    toastEl = toast;
+    toastTimer = setTimeout(() => {
+      try { toast.remove(); } catch (_) {}
+      if (toastEl === toast) toastEl = null;
+    }, 3800);
+  };
+
+  document.addEventListener('wblock-popunder-blocked', (ev) => {
+    const blockedUrl = ev && ev.detail && typeof ev.detail.url === 'string' ? ev.detail.url : '';
+    api.runtime.sendMessage({
+      action: 'wblock:popunder:blocked',
+      url: blockedUrl,
+      pageHost: host
+    }).catch(() => {});
+  });
+
   const cleanClickLocksAndStreamAds = () => {
     if (!currentSettings || !currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
 
     if (currentSettings.features.webAdBlocker) {
+      let adDelta = 0;
       for (const el of document.querySelectorAll('.na-banner-slot, .stream-native-banner, aside.stream-help-info, [data-openuri], iframe[src*="gripping-table.com"], div[class^="▶"], a[href*="imgcdnngx.com"]')) {
         try {
+          if (!countedWebAds.has(el)) {
+            countedWebAds.add(el);
+            adDelta += 1;
+          }
           el.style.setProperty('display', 'none', 'important');
           el.style.setProperty('pointer-events', 'none', 'important');
           el.remove();
         } catch (_) {}
+      }
+      if (adDelta > 0) {
+        api.runtime.sendMessage({ action: 'wblock:stat', key: 'webAdsBlocked', delta: adDelta }).catch(() => {});
       }
     }
 
@@ -1044,9 +1135,10 @@
       const vw = window.innerWidth || 0;
       const vh = window.innerHeight || 0;
       if (vw > 0 && vh > 0) {
+        let trapDelta = 0;
         for (const el of document.body.children) {
           try {
-            if (!el || el.nodeType !== 1 || el === zapperOverlay || el === zapperBanner) continue;
+            if (!el || el.nodeType !== 1 || el === zapperOverlay || el === zapperBanner || el === toastEl) continue;
             if (el.matches('nav, main, header, footer, script, style, .navbar, .na-shell')) continue;
             if (el.querySelector('video, audio, iframe[name^="video-embed"], main, article, form, input')) continue;
             const st = getComputedStyle(el);
@@ -1060,8 +1152,12 @@
             const darkOrTransparent = op <= 0.1 || bg === 'transparent' || /rgba?\(\s*\d{1,2}\s*,\s*\d{1,2}\s*,\s*\d{1,2}/.test(bg);
             if (zIdx >= 50 && (darkOrTransparent || (el.innerText || '').trim().length <= 40)) {
               el.remove();
+              trapDelta += 1;
             }
           } catch (_) {}
+        }
+        if (trapDelta > 0) {
+          api.runtime.sendMessage({ action: 'wblock:stat', key: 'popundersBlocked', delta: trapDelta }).catch(() => {});
         }
       }
     }
@@ -1140,6 +1236,8 @@
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'wblock:zapper:activate') {
       startZapper();
+    } else if (msg.type === 'wblock:popunder:alert') {
+      showRedirectAlertToast(msg.targetHost || '', Boolean(msg.autoLearned));
     }
   });
 
