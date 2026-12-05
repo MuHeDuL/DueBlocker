@@ -37,4 +37,61 @@
       }
     } catch (_) {}
   }, true);
+
+  // Popunder & unrequested third-party window.open() shield
+  const POPUNDER_OPEN_RE = /(?:popads\.net|popcash\.net|propellerads\.com|adsterra\.com|effectivegatecpm\.com|highcpmgate\.com|profitableratecpm\.com|exoclick\.com|juicyads\.com|trafficjunky\.com|clickadu\.com|hilltopads\.net|adcash\.com|monetag\.com|onclickalgo\.com|acscdn\.com|redirectvoluum\.com|ad-maven\.com|admaven\.com|\/afu\.php|[?&](?:zoneid|clickid|popunder|bannerid)=)/i;
+  const AUTH_PAY_RE = /(?:accounts\.google|appleid\.apple|login\.microsoftonline|login\.live|oauth|auth0|okta|stripe|paypal|bkash|nagad|sslcommerz|aamarpay|razorpay|payoneer|shopify|adyen|checkout\.com)/i;
+
+  let lastTrustedAnchorHref = '';
+  let lastTrustedAnchorAt = 0;
+  let lastBgClickAt = 0;
+
+  const trackGesture = (e) => {
+    try {
+      const anchor = e.target && typeof e.target.closest === 'function' ? e.target.closest('a[href], area[href]') : null;
+      if (anchor && anchor.href) {
+        lastTrustedAnchorHref = anchor.href;
+        lastTrustedAnchorAt = Date.now();
+      } else {
+        lastBgClickAt = Date.now();
+      }
+    } catch (_) {}
+  };
+  document.addEventListener('pointerdown', trackGesture, true);
+  document.addEventListener('click', trackGesture, true);
+
+  const isPopunderShieldOn = () => {
+    try {
+      const el = document.documentElement;
+      return !el || el.dataset.wblockPopunderShield !== '0';
+    } catch (_) {
+      return true;
+    }
+  };
+
+  try {
+    const origOpen = window.open.bind(window);
+    window.open = function (rawUrl, target, features) {
+      if (isPopunderShieldOn() && typeof rawUrl === 'string' && rawUrl.trim()) {
+        try {
+          const abs = new URL(rawUrl, location.href);
+          const curHost = (location.hostname || '').toLowerCase().replace(/^www\./, '');
+          const nextHost = (abs.hostname || '').toLowerCase().replace(/^www\./, '');
+          const sameSite = nextHost && curHost && (nextHost === curHost || nextHost.endsWith('.' + curHost) || curHost.endsWith('.' + nextHost));
+          if (!sameSite && !AUTH_PAY_RE.test(nextHost)) {
+            const now = Date.now();
+            const fromMatchedAnchor = (now - lastTrustedAnchorAt < 700) && lastTrustedAnchorHref === abs.href;
+            const fromNonLinkClick = (now - lastBgClickAt < 700) && !fromMatchedAnchor;
+            if (POPUNDER_OPEN_RE.test(abs.href) || fromNonLinkClick) {
+              try {
+                document.dispatchEvent(new CustomEvent('wblock-popunder-blocked', { detail: { url: abs.href } }));
+              } catch (_) {}
+              return { closed: true, focus() {}, blur() {}, close() {}, location: { href: 'about:blank' } };
+            }
+          }
+        } catch (_) {}
+      }
+      return origOpen(rawUrl, target, features);
+    };
+  } catch (_) {}
 })();

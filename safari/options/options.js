@@ -215,6 +215,7 @@
     const items = [
       ['Malware Blocked', s.malwareBlocked],
       ['Scams Blocked', s.scamsBlocked],
+      ['Popunders Blocked', s.popundersBlocked],
       ['Learned Rules', s.learnedRulesCount],
       ['YouTube Ads Blocked', s.adsBlocked],
       ['Web & Search Ads', s.webAdsBlocked],
@@ -259,12 +260,12 @@
 
     if (feedSyncStatus) {
       const feeds = learningState.syncedFeeds || {};
-      const mCount = Array.isArray(feeds.malware) ? feeds.malware.length : 0;
-      const sCount = Array.isArray(feeds.scam) ? feeds.scam.length : 0;
+      const mCount = Number(feeds.malwareCount || (Array.isArray(feeds.malware) ? feeds.malware.length : 0));
+      const sCount = Number(feeds.scamCount || (Array.isArray(feeds.scam) ? feeds.scam.length : 0));
       const lastTxt = feeds.lastSyncAt
         ? new Date(feeds.lastSyncAt).toLocaleString()
         : 'Not synced yet';
-      feedSyncStatus.textContent = `Feed Sync: ${lastTxt} · Cached ${formatNum(mCount)} malware + ${formatNum(sCount)} scam domains`;
+      feedSyncStatus.textContent = `Feed Sync: ${lastTxt} · Background Cache ${formatNum(mCount)} malware + ${formatNum(sCount)} scam domains`;
     }
 
     const clearSite = async (domain) => {

@@ -8,7 +8,7 @@
   if (!/^https?:$/i.test(location.protocol)) return;
 
   const { api, STORAGE_KEY, getSettings, mergeSettings, isHostInList } = cfg;
-  const { normalizeHost, isSafeBrandHost, inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence } = intel;
+  const { normalizeHost, isSafeBrandHost, inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence, isPopunderAdUrl } = intel;
   const host = normalizeHost(location.hostname);
 
   const syncDynamicIntel = (learningData, currentCfg) => {
@@ -113,6 +113,13 @@
             reason: 'Detected inline CoinHive / CryptoNight browser cryptojacking code.'
           };
         }
+        if (code && /(?:eval|Function)\s*\(\s*atob\s*\(/i.test(code) && /(?:powershell|mshta|location\.replace|window\.open\s*\()/i.test(code)) {
+          return {
+            category: 'malware',
+            source: 'Payload & Script Shield',
+            reason: 'Detected obfuscated Base64 script dropper / redirect payload.'
+          };
+        }
       }
     }
 
@@ -210,14 +217,19 @@
       }
     }
 
-    // 7. Invisible full-viewport clickjacking overlay targeting suspicious domains
-    for (const el of document.querySelectorAll('a[href], div[onclick], div[style*="opacity"]')) {
+    // 7. Invisible full-viewport clickjacking / popunder click-trap overlay
+    for (const el of document.querySelectorAll('a[href], div[onclick], div[style*="opacity"], div[style*="z-index"]')) {
       try {
+        if (el.closest('#movie_player, .video-js, .plyr, .jwplayer')) continue;
         const r = el.getBoundingClientRect();
-        if (r.width < window.innerWidth * 0.78 || r.height < window.innerHeight * 0.78) continue;
+        if (r.width < window.innerWidth * 0.72 || r.height < window.innerHeight * 0.72) continue;
         const st = getComputedStyle(el);
         const op = parseFloat(st.opacity || '1');
-        if ((st.position === 'fixed' || st.position === 'absolute') && (op <= 0.05 || st.color === 'transparent')) {
+        const zIdx = parseInt(st.zIndex || '0', 10) || 0;
+        const isOverlayPos = st.position === 'fixed' || st.position === 'absolute';
+        const isInvisible = op <= 0.05 || st.color === 'transparent';
+        const isEmptyTrap = isOverlayPos && zIdx >= 50 && (el.innerText || '').trim().length <= 15 && !el.querySelector('video, audio, input, form, dialog, [role="dialog"], img');
+        if (isOverlayPos && (isInvisible || isEmptyTrap)) {
           const href = el.getAttribute('href');
           if (href) {
             const abs = new URL(href, location.href).href;
@@ -226,6 +238,10 @@
               el.remove();
               return hit;
             }
+          }
+          if (settings.features.popunderShield !== false) {
+            el.remove();
+            api.runtime.sendMessage({ action: 'wblock:stat', key: 'popundersBlocked', delta: 1 }).catch(() => {});
           }
         }
       } catch (_) {}
@@ -252,7 +268,14 @@
       }
       const dlAttr = anchor.getAttribute('download') || '';
       const hit = inspectUrlThreat(absUrl) || (typeof inspectDownloadThreat === 'function' ? inspectDownloadThreat(absUrl, location.href, dlAttr) : null);
-      if (!hit) return;
+      if (!hit) {
+        if (settings.features.popunderShield !== false && typeof isPopunderAdUrl === 'function' && isPopunderAdUrl(absUrl, host)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          api.runtime.sendMessage({ action: 'wblock:stat', key: 'popundersBlocked', delta: 1 }).catch(() => {});
+        }
+        return;
+      }
       const targetHost = normalizeHost(absUrl) || host;
       const catEnabled = hit.category === 'scam'
         ? Boolean(settings.features.scamProtection) && !isHostInList(targetHost, settings.scamAllowedSites)
@@ -330,12 +353,23 @@
     ]);
     syncDynamicIntel(learningData, settings);
 
+    const syncPopunderFlag = (cfgObj) => {
+      try {
+        if (document.documentElement) {
+          const on = Boolean(cfgObj && cfgObj.enabled && !isHostInList(host, cfgObj.disabledSites) && cfgObj.features && cfgObj.features.popunderShield !== false);
+          document.documentElement.dataset.wblockPopunderShield = on ? '1' : '0';
+        }
+      } catch (_) {}
+    };
+    syncPopunderFlag(settings);
+
     if (api.storage && api.storage.onChanged) {
       api.storage.onChanged.addListener((changes, areaName) => {
         if (areaName !== 'local') return;
         if (changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
           settings = mergeSettings(changes[STORAGE_KEY].newValue);
           syncDynamicIntel(learningData, settings);
+          syncPopunderFlag(settings);
         }
         if (learner && changes[learner.LEARNING_KEY]) {
           learningData = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
@@ -343,6 +377,10 @@
         }
       });
     }
+
+    document.addEventListener('wblock-popunder-blocked', () => {
+      api.runtime.sendMessage({ action: 'wblock:stat', key: 'popundersBlocked', delta: 1 }).catch(() => {});
+    });
 
     if (!settings.enabled || isHostInList(host, settings.disabledSites)) {
       revealDocument();

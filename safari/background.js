@@ -21,8 +21,9 @@
     saveSettings,
     mergeSettings
   } = globalThis.WBlockConfig;
-  const { inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence } = globalThis.WBlockThreatIntel || {};
+  const { inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence, isPopunderAdUrl } = globalThis.WBlockThreatIntel || {};
   const learner = globalThis.WBlockLearningEngine;
+  const BG_FEEDS_KEY = 'dueblockerBgFeedsV1';
 
   const DNR_RULE_IDS = {
     GPC: 1001,
@@ -83,7 +84,9 @@
   let cachedLearning = learner ? learner.mergeLearning(null) : null;
   let learningWriteChain = Promise.resolve();
   let activeFeedSyncPromise = null;
+  let cachedBgFeeds = { malware: [], scam: [], lastSyncAt: 0 };
   const tabSafeHistory = new Map();
+  const tabHostMap = new Map();
   const recentBlockedNavs = new Map();
 
   const applyDynamicIntelFromLearning = (learning, settingsOverride = null) => {
@@ -93,11 +96,33 @@
     const masterOn = !s || s.enabled !== false;
     const useAdaptive = masterOn && feats.adaptiveLearning !== false;
     const useFeeds = masterOn && feats.threatFeedSync !== false;
+    const malList = cachedBgFeeds.malware && cachedBgFeeds.malware.length > 0
+      ? cachedBgFeeds.malware
+      : (learning.syncedFeeds ? learning.syncedFeeds.malware : []);
+    const scamList = cachedBgFeeds.scam && cachedBgFeeds.scam.length > 0
+      ? cachedBgFeeds.scam
+      : (learning.syncedFeeds ? learning.syncedFeeds.scam : []);
     setDynamicIntelligence({
-      malware: useFeeds && learning.syncedFeeds ? learning.syncedFeeds.malware : [],
-      scam: useFeeds && learning.syncedFeeds ? learning.syncedFeeds.scam : [],
+      malware: useFeeds ? malList : [],
+      scam: useFeeds ? scamList : [],
       learnedThreats: useAdaptive ? (learning.learnedThreats || {}) : {}
     });
+  };
+
+  const refreshCachedBgFeeds = async () => {
+    try {
+      const res = await api.storage.local.get(BG_FEEDS_KEY);
+      const raw = res && res[BG_FEEDS_KEY];
+      if (raw && typeof raw === 'object') {
+        cachedBgFeeds = {
+          malware: Array.isArray(raw.malware) ? raw.malware : [],
+          scam: Array.isArray(raw.scam) ? raw.scam : [],
+          lastSyncAt: Number(raw.lastSyncAt || 0)
+        };
+      }
+      applyDynamicIntelFromLearning(cachedLearning, cachedSettings);
+    } catch (_) {}
+    return cachedBgFeeds;
   };
 
   const refreshCachedSettings = async () => {
@@ -111,7 +136,11 @@
   const refreshCachedLearning = async () => {
     if (!learner) return null;
     try {
-      cachedLearning = await learner.getLearning();
+      const [learning] = await Promise.all([
+        learner.getLearning(),
+        refreshCachedBgFeeds()
+      ]);
+      cachedLearning = learning;
       applyDynamicIntelFromLearning(cachedLearning);
     } catch (_) {}
     return cachedLearning;
@@ -1018,11 +1047,13 @@
 
   const FEED_URLS = {
     urlhaus: 'https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-domains-online.txt',
+    hageziTifMini: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/tif.mini.txt',
     phishingArmy: 'https://phishing.army/download/phishing_army_blocklist.txt'
   };
   const FEED_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
+  const BG_FEED_MAX_PER_CAT = 50000;
 
-  const parseDomainBlocklist = (text, limit = 2000) => {
+  const parseDomainBlocklist = (text, limit = BG_FEED_MAX_PER_CAT) => {
     const out = [];
     const seen = new Set();
     for (const rawLine of String(text || '').split(/\r?\n/)) {
@@ -1040,7 +1071,7 @@
 
   const fetchFeedText = async (url) => {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
     try {
       const res = await fetch(url, {
         method: 'GET',
@@ -1064,38 +1095,55 @@
     activeFeedSyncPromise = (async () => {
       try {
         if (!cachedLearning) await refreshCachedLearning();
-        const lastSync = (cachedLearning && cachedLearning.syncedFeeds && cachedLearning.syncedFeeds.lastSyncAt) || 0;
+        const lastSync = cachedBgFeeds.lastSyncAt || (cachedLearning && cachedLearning.syncedFeeds && cachedLearning.syncedFeeds.lastSyncAt) || 0;
         if (!force && lastSync && (Date.now() - lastSync < FEED_SYNC_INTERVAL_MS)) {
           return { synced: false, reason: 'fresh' };
         }
 
-        const [urlhausText, phishingText] = await Promise.all([
+        const [urlhausText, hageziText, phishingText] = await Promise.all([
           fetchFeedText(FEED_URLS.urlhaus),
+          fetchFeedText(FEED_URLS.hageziTifMini),
           fetchFeedText(FEED_URLS.phishingArmy)
         ]);
-        const malwareDomains = urlhausText ? parseDomainBlocklist(urlhausText, 2000) : null;
-        const scamDomains = phishingText ? parseDomainBlocklist(phishingText, 2000) : null;
+        const urlhausList = urlhausText ? parseDomainBlocklist(urlhausText, BG_FEED_MAX_PER_CAT) : [];
+        const hageziList = hageziText ? parseDomainBlocklist(hageziText, BG_FEED_MAX_PER_CAT) : [];
+        const malwareSet = new Set();
+        for (const d of urlhausList) {
+          if (malwareSet.size >= BG_FEED_MAX_PER_CAT) break;
+          malwareSet.add(d);
+        }
+        for (const d of hageziList) {
+          if (malwareSet.size >= BG_FEED_MAX_PER_CAT) break;
+          malwareSet.add(d);
+        }
+        const malwareDomains = malwareSet.size > 0 ? Array.from(malwareSet) : null;
+        const scamDomains = phishingText ? parseDomainBlocklist(phishingText, BG_FEED_MAX_PER_CAT) : null;
 
         if (!malwareDomains && !scamDomains) {
           return { synced: false, reason: 'network' };
         }
 
         const now = Date.now();
+        cachedBgFeeds = {
+          malware: malwareDomains && malwareDomains.length > 0 ? malwareDomains : cachedBgFeeds.malware,
+          scam: scamDomains && scamDomains.length > 0 ? scamDomains : cachedBgFeeds.scam,
+          lastSyncAt: now
+        };
+        await api.storage.local.set({ [BG_FEEDS_KEY]: cachedBgFeeds }).catch(() => {});
+
         await mutateLearning((learning) => {
-          if (malwareDomains && malwareDomains.length > 0) {
-            learning.syncedFeeds.malware = malwareDomains;
-          }
-          if (scamDomains && scamDomains.length > 0) {
-            learning.syncedFeeds.scam = scamDomains;
-          }
+          learning.syncedFeeds.malware = [];
+          learning.syncedFeeds.scam = [];
+          learning.syncedFeeds.malwareCount = cachedBgFeeds.malware.length;
+          learning.syncedFeeds.scamCount = cachedBgFeeds.scam.length;
           learning.syncedFeeds.lastSyncAt = now;
           return learning;
         });
 
         return {
           synced: true,
-          malwareCount: cachedLearning && cachedLearning.syncedFeeds ? cachedLearning.syncedFeeds.malware.length : 0,
-          scamCount: cachedLearning && cachedLearning.syncedFeeds ? cachedLearning.syncedFeeds.scam.length : 0,
+          malwareCount: cachedBgFeeds.malware.length,
+          scamCount: cachedBgFeeds.scam.length,
           lastSyncAt: now
         };
       } finally {
@@ -1170,12 +1218,30 @@
     return true;
   };
 
-  const evaluateAndMaybeBlockTab = (tabId, nextUrl) => {
-    if (typeof tabId !== 'number' || !nextUrl || !/^https?:\/\//i.test(nextUrl)) return;
+  const evaluateAndMaybeBlockTab = (tabId, nextUrl, openerTabId = null) => {
+    if (typeof tabId !== 'number' || !nextUrl || !/^(?:https?:\/\/|data:text\/html)/i.test(nextUrl)) return;
     if (typeof inspectUrlThreat !== 'function') return;
 
     const threat = inspectUrlThreat(nextUrl);
     if (!threat) {
+      const nextHost = normalizeHost(nextUrl);
+      if (typeof openerTabId === 'number' && openerTabId !== tabId && typeof isPopunderAdUrl === 'function') {
+        const openerHost = tabHostMap.get(openerTabId) || '';
+        const s = cachedSettings;
+        if (s && s.enabled && s.features && s.features.popunderShield !== false && !isHostInList(openerHost, s.disabledSites)) {
+          if (isPopunderAdUrl(nextUrl, openerHost)) {
+            queueStatIncrement('popundersBlocked', 1);
+            if (api.tabs && typeof api.tabs.remove === 'function') {
+              api.tabs.remove(tabId).catch(() => {});
+            }
+            return;
+          }
+        }
+      }
+      if (nextHost) {
+        tabHostMap.set(tabId, nextHost);
+        if (tabHostMap.size > 300) tabHostMap.delete(tabHostMap.keys().next().value);
+      }
       tabSafeHistory.set(tabId, nextUrl);
       if (tabSafeHistory.size > 200) {
         tabSafeHistory.delete(tabSafeHistory.keys().next().value);
@@ -1186,12 +1252,12 @@
     const applyDecision = (settings) => {
       if (!settings) return;
       const host = normalizeHost(nextUrl);
-      if (!settings.enabled || isHostInList(host, settings.disabledSites)) return;
+      if (host && (!settings.enabled || isHostInList(host, settings.disabledSites))) return;
       const enabledForCat = threat.category === 'scam'
-        ? Boolean(settings.features.scamProtection) && !isHostInList(host, settings.scamAllowedSites)
-        : Boolean(settings.features.malwareProtection) && !isHostInList(host, settings.malwareAllowedSites);
+        ? Boolean(settings.features.scamProtection) && (!host || !isHostInList(host, settings.scamAllowedSites))
+        : Boolean(settings.features.malwareProtection) && (!host || !isHostInList(host, settings.malwareAllowedSites));
       if (!enabledForCat) return;
-      if (isSessionHostAllowedSync(host, threat.category)) return;
+      if (host && isSessionHostAllowedSync(host, threat.category)) return;
       blockTabWithWarning(tabId, nextUrl, threat);
     };
 
@@ -1210,20 +1276,21 @@
     api.tabs.onCreated.addListener((tab) => {
       if (!tab || typeof tab.id !== 'number') return;
       const nextUrl = tab.pendingUrl || tab.url;
-      if (nextUrl) evaluateAndMaybeBlockTab(tab.id, nextUrl);
+      if (nextUrl) evaluateAndMaybeBlockTab(tab.id, nextUrl, typeof tab.openerTabId === 'number' ? tab.openerTabId : null);
     });
   }
 
   if (api.tabs && api.tabs.onUpdated) {
     api.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       const nextUrl = changeInfo.url || (tab && (tab.pendingUrl || (changeInfo.status === 'loading' && tab.url)));
-      if (nextUrl) evaluateAndMaybeBlockTab(tabId, nextUrl);
+      if (nextUrl) evaluateAndMaybeBlockTab(tabId, nextUrl, tab && typeof tab.openerTabId === 'number' ? tab.openerTabId : null);
     });
   }
 
   if (api.tabs && api.tabs.onRemoved) {
     api.tabs.onRemoved.addListener((tabId) => {
       tabSafeHistory.delete(tabId);
+      tabHostMap.delete(tabId);
     });
   }
 
@@ -1442,7 +1509,9 @@
           learning.learnedThreats = {};
           learning.learnedAdRules = {};
           if (request.includeFeeds) {
-            learning.syncedFeeds = { malware: [], scam: [], lastSyncAt: 0 };
+            learning.syncedFeeds = { malware: [], scam: [], malwareCount: 0, scamCount: 0, lastSyncAt: 0 };
+            cachedBgFeeds = { malware: [], scam: [], lastSyncAt: 0 };
+            api.storage.local.remove(BG_FEEDS_KEY).catch(() => {});
           }
           return learning;
         });

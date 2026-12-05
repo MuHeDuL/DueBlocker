@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 dist/
+chromium/_metadata/
+firefox/_metadata/
+safari/_metadata/

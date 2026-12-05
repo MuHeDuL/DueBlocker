@@ -2,6 +2,18 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.1.0] — 2026-12-05
+
+### Added
+- **Popunder & Ad-Redirect Shield (`popunderShield` in `src/scripts/security-shield-main.js`, `src/scripts/security-shield.js`, `src/shared/threat-intel.js`, `src/background.js`):**
+  - Blocks unrequested third-party `window.open()` popunders, removes full-viewport invisible click-trap overlays (`zIndex >= 50` / transparent click traps, skipping video players), intercepts popunder/redirect ad links on click, and auto-closes popunder tabs via `tabs.onCreated` / `tabs.onUpdated` — while preserving legitimate OAuth logins (`Google`, `Apple`, `Microsoft`) and payment checkouts (`Stripe`, `PayPal`, `bKash`, `Nagad`, `SSLCommerz`, `Shopify`).
+- **100% On-Device Zero-Day Super Malware Upgrade (`Zero Per-Tab Bloat`):**
+  - **Zero-Day Domain AI & Levenshtein Typo Scorer (`src/shared/threat-intel.js`):** Detects brand lookalike typosquats within edit-distance 1–2 (`bkaash`, `nagaad`, `mircosoft`, `paypai`, etc.), DGA high-entropy randomized domains (`entropy >= 3.65`), and deceptive brand subdomains offline before appearing on blocklists.
+  - **Background-Only 100k Threat Feed Cache (`dueblockerBgFeedsV1` in `src/background.js`):** Syncs up to `50,000` malware domains (**URLhaus** + **HaGeZi TIF Mini**) and `50,000` scam domains (**Phishing Army**) into a background-only `Set` (`0 MB` extra per-tab RAM).
+  - **Payload & Script Dropper Guard:** Blocks `data:text/html` phishing/payload URLs and obfuscated `eval(atob(...))` / `Function(atob(...))` dropper scripts.
+- **AMO Linter Warning Cleanup & Repo Hygiene (`build.py`, `.gitignore`):**
+  - Updated Firefox `browser_specific_settings` to `strict_min_version: "140.0"` and added `gecko_android.strict_min_version: "142.0"` to eliminate `data_collection_permissions` version-mismatch AMO linter warnings; added `chromium/_metadata/` to `.gitignore`.
+
 ## [2.0.0] — 2026-12-02
 
 ### Added
