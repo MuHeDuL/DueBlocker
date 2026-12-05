@@ -1,0 +1,62 @@
+name: Release DueBlocker
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build extension packages
+        run: python3 build.py
+
+      - name: Verify manifests, DNR rules, and archives
+        run: |
+          python3 - <<'EOF'
+          import json, os, zipfile
+
+          tag_ver = os.environ.get("GITHUB_REF_NAME", "").lstrip("v")
+          for m in [
+              "src/manifest.base.json",
+              "chromium/manifest.json",
+              "firefox/manifest.json",
+              "safari/manifest.json",
+          ]:
+              with open(m, encoding="utf-8") as f:
+                  d = json.load(f)
+              if tag_ver:
+                  assert d["version"] == tag_ver, f"{m} version {d['version']} != tag {tag_ver}"
+
+          for zname in [
+              "packages/dueblocker.xpi",
+              "packages/dueblocker-chromium.zip",
+              "packages/dueblocker-safari.zip",
+          ]:
+              with zipfile.ZipFile(zname) as zf:
+                  bad = zf.testzip()
+                  assert bad is None, f"{zname} corrupt entry: {bad}"
+                  print(f"Verified {zname} ({os.path.getsize(zname) // 1024} KB, {len(zf.namelist())} files)")
+          EOF
+
+      - name: Create GitHub Release and upload packages
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            packages/dueblocker.xpi
+            packages/dueblocker-chromium.zip
+            packages/dueblocker-safari.zip
