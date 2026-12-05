@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.1] — 2026-12-05
+
+### Fixed
+- **Spotify Web Audio Ad Leak Fix (`src/scripts/spotify-adblock-main.js`, `src/scripts/spotify-suite.js`):**
+  - Hooked `HTMLMediaElement.prototype.play`, `window.Audio`, and media lifecycle events (`play`, `playing`, `loadedmetadata`, `durationchange`, `timeupdate`) in `MAIN` world to catch detached `new Audio()` instances not attached to the DOM with `0ms` delay.
+  - Added `XMLHttpRequest` interception alongside `window.fetch` for Spotify ad-logic/tracker endpoints, plus missing-track-link detection in `[data-testid="now-playing-widget"]`, automatic `playbackRate = 16` + seek-to-end + muting during ad breaks (restoring user's exact `muted` & `playbackRate` state when music resumes).
+
 ## [2.3.0] — 2026-12-05
 
 ### Added
