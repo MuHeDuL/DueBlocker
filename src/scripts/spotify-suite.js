@@ -49,7 +49,7 @@
 
   const isFeatureActive = (name) => {
     if (!settings || !settings.enabled) return false;
-    if (cfg.isSiteDisabled(settings, host)) return false;
+    if (cfg.isHostInList(host, settings.disabledSites)) return false;
     return !!(settings.features && settings.features[name]);
   };
 
@@ -127,7 +127,7 @@
     const now = Date.now();
     if (now - lastCountedAt > 2000) {
       lastCountedAt = now;
-      cfg.incrementStat('spotifyAdsBlocked', 1).catch(() => {});
+      api.runtime.sendMessage({ action: 'wblock:stat', key: 'spotifyAdsBlocked', delta: 1 }).catch(() => {});
     }
   });
 
