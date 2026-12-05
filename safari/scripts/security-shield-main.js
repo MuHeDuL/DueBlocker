@@ -39,7 +39,7 @@
   }, true);
 
   // Popunder & unrequested third-party window.open() shield
-  const POPUNDER_OPEN_RE = /(?:popads\.net|popcash\.net|propellerads\.com|adsterra\.com|effectivegatecpm\.com|highcpmgate\.com|profitableratecpm\.com|exoclick\.com|juicyads\.com|trafficjunky\.com|clickadu\.com|hilltopads\.net|adcash\.com|monetag\.com|onclickalgo\.com|acscdn\.com|redirectvoluum\.com|ad-maven\.com|admaven\.com|\/afu\.php|[?&](?:zoneid|clickid|popunder|bannerid)=)/i;
+  const POPUNDER_OPEN_RE = /(?:popads\.net|popcash\.net|propellerads\.com|adsterra\.com|effectivegatecpm\.com|highcpmgate\.com|profitableratecpm\.com|exoclick\.com|juicyads\.com|trafficjunky\.com|clickadu\.com|hilltopads\.net|adcash\.com|monetag\.com|onclickalgo\.com|acscdn\.com|redirectvoluum\.com|ad-maven\.com|admaven\.com|budgetezy\.org|gripping-table\.com|imgcdnngx\.com|rapidadexchange\.com|phojpirkmivux\.space|vmtkqtpjuitbv\.space|czernik\.org|nresystems\.com|storageimagedisplay\.com|\/afu\.php|[?&](?:zoneid|clickid|popunder|bannerid)=)/i;
   const AUTH_PAY_RE = /(?:accounts\.google|appleid\.apple|login\.microsoftonline|login\.live|oauth|auth0|okta|stripe|paypal|bkash|nagad|sslcommerz|aamarpay|razorpay|payoneer|shopify|adyen|checkout\.com)/i;
 
   let lastTrustedAnchorHref = '';
@@ -81,7 +81,8 @@
           if (!sameSite && !AUTH_PAY_RE.test(nextHost)) {
             const now = Date.now();
             const fromMatchedAnchor = (now - lastTrustedAnchorAt < 700) && lastTrustedAnchorHref === abs.href;
-            const fromNonLinkClick = (now - lastBgClickAt < 700) && !fromMatchedAnchor;
+            const recentGesture = (now - Math.max(lastBgClickAt, lastTrustedAnchorAt)) < 1200;
+            const fromNonLinkClick = recentGesture && !fromMatchedAnchor;
             if (POPUNDER_OPEN_RE.test(abs.href) || fromNonLinkClick) {
               try {
                 document.dispatchEvent(new CustomEvent('wblock-popunder-blocked', { detail: { url: abs.href } }));

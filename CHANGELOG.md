@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.3] — 2026-12-05
+
+### Fixed
+- **All-Frame Popunder Shield & `cracktv.me` Rotating Ad Block (`src/manifest.base.json`, `src/scripts/security-shield-main.js`, `src/background.js`, `src/scripts/site-cleaner.js`):**
+  - Enabled `scripts/security-shield-main.js` across **all frames (`all_frames: true`)** so embedded video player iframes (`fallafar.me`, `lonpapil.eu`, `dervlin.me`) cannot open popunder/redirect tabs via `window.open()`.
+  - Broadened hijacked gesture detection in `security-shield-main.js` (`now - Math.max(lastBgClickAt, lastTrustedAnchorAt) < 1200`) and added `budgetezy.org`, `gripping-table.com`, `imgcdnngx.com`, `rapidadexchange.com`, `phojpirkmivux.space`, `vmtkqtpjuitbv.space`, `czernik.org`, `nresystems.com`, and `storageimagedisplay.com` to `POPUNDER_OPEN_RE`.
+  - Added dynamic DNR rule `5036` (`||gripping-table.com^`) and cosmetic selectors for `[data-openuri]`, `iframe[src*="gripping-table.com"]`, and `div[class^="▶"]`.
+
 ## [2.3.2] — 2026-12-05
 
 ### Fixed

@@ -259,6 +259,9 @@
     .sponsored-content-banner,
     .stream-native-banner,
     .na-banner-slot,
+    [data-openuri],
+    iframe[src*="gripping-table.com"],
+    div[class^="▶"],
     [data-openuri*="budgetezy.org"],
     a[href*="imgcdnngx.com"],
     .wblock-hidden-ad {

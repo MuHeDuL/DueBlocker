@@ -74,6 +74,7 @@
     CRACKTV_AD_6: 5033,
     CRACKTV_AD_7: 5034,
     CRACKTV_AD_8: 5035,
+    CRACKTV_AD_9: 5036,
     SECURITY_ALLOW_INITIATOR: 6001,
     SECURITY_ALLOW_REQUEST: 6002
   };
@@ -854,6 +855,12 @@
               priority: 15,
               action: { type: 'block' },
               condition: makeCond('||imgcdnngx.com^', { excludedResourceTypes: ['main_frame'] })
+            },
+            {
+              id: DNR_RULE_IDS.CRACKTV_AD_9,
+              priority: 15,
+              action: { type: 'block' },
+              condition: makeCond('||gripping-table.com^', { excludedResourceTypes: ['main_frame'] })
             }
           );
         }
