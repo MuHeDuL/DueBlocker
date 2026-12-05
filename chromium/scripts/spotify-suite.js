@@ -38,7 +38,7 @@
   `;
 
   const UPSELL_MODAL_TEXT_RE = /(?:get\s+\d+\s+months?\s+of\s+premium|upgrade\s+to\s+premium|welcome\s+back\s+offer|miss\s+offline\s+listening|listen\s+anywhere\s+with\s+premium|try\s+premium\s+free|enjoy\s+ad-free\s+music|individual\s+plan\.\s*.*terms\s+and\s+conditions\s+apply)/i;
-  const UPSELL_BTN_TEXT_RE = /^(?:explore\s+premium|upgrade\s+to\s+premium|get\s+premium|upgrade)$/i;
+  const UPSELL_BTN_TEXT_RE = /\b(?:explore\s+premium|upgrade\s+to\s+premium|get\s+premium)\b/i;
   const DISMISS_BTN_RE = /^(?:dismiss|not now|no thanks|maybe later|close)$/i;
 
   let settings = null;
@@ -74,10 +74,16 @@
 
   const dismissPremiumModals = () => {
     if (!isFeatureActive('spotifyCleanUi')) return;
+    syncCleanUiStyle();
     for (const el of document.querySelectorAll('button, a, [role="button"]')) {
       const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
       const aria = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
-      if (UPSELL_BTN_TEXT_RE.test(txt) || UPSELL_BTN_TEXT_RE.test(aria)) {
+      const href = (el.getAttribute('href') || '').trim();
+      if (
+        (txt.length <= 50 && UPSELL_BTN_TEXT_RE.test(txt)) ||
+        (aria.length <= 60 && UPSELL_BTN_TEXT_RE.test(aria)) ||
+        /\/premium\b/i.test(href)
+      ) {
         el.setAttribute('data-dueblocker-hidden', '1');
         el.style.setProperty('display', 'none', 'important');
       }
