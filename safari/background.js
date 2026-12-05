@@ -1047,11 +1047,11 @@
 
   const FEED_URLS = {
     urlhaus: 'https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-domains-online.txt',
-    hageziTifMini: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/tif.mini.txt',
+    hageziTifMini: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.mini.txt',
     phishingArmy: 'https://phishing.army/download/phishing_army_blocklist.txt'
   };
   const FEED_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
-  const BG_FEED_MAX_PER_CAT = 50000;
+  const BG_FEED_MAX_PER_CAT = 100000;
 
   const parseDomainBlocklist = (text, limit = BG_FEED_MAX_PER_CAT) => {
     const out = [];

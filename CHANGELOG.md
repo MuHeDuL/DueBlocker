@@ -2,6 +2,19 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.2.0] — 2026-12-05
+
+### Added
+- **30,000 Built-In Offline DNR Rules (Zero Manual Setup Required):**
+  - Expanded `src/rules/adblock_rules.json` from `790` to **`8,000` rules** (preserving all `790` curated/noop/header rules + adding deduplicated **Peter Lowe** & **HaGeZi Light** domains, excluding `SAFE_BRAND_DOMAINS`).
+  - Expanded `src/rules/malware_rules.json` from `1,930` to **`11,000` rules** (**Abuse.ch URLhaus** + **HaGeZi TIF Mini**).
+  - Expanded `src/rules/scam_rules.json` from `6,000` to **`11,000` rules** (**Phishing Army** + **HaGeZi TIF Mini**).
+- **22,000 Offline Pre-Paint Threat Domains (`src/shared/threat-feeds.js`):**
+  - Bundled `11,000` malware + `11,000` scam domains directly into `WBlockThreatFeeds` for instant synchronous `tabs.onCreated`/`tabs.onUpdated` pre-DNS blocking.
+- **200,000 Background-Only Threat Cache (`src/background.js`):**
+  - Raised `BG_FEED_MAX_PER_CAT` from `50,000` to **`100,000`** (`100,000` malware + `100,000` scam = `200,000` total background-only threat domains in `dueblockerBgFeedsV1`, `0 MB` per-tab RAM).
+  - Fixed `FEED_URLS.hageziTifMini` path to `adblock/tif.mini.txt` so 24-hour background sync fetches HaGeZi TIF Mini cleanly.
+
 ## [2.1.0] — 2026-12-05
 
 ### Added
