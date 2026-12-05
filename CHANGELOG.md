@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.6] — 2026-12-05
+
+### Fixed
+- **Encoded Rotating Popunder Token Detection & Native Click-Trap Guard (`src/shared/threat-intel.js`, `src/scripts/security-shield-main.js`, `src/scripts/site-cleaner.js`, `src/background.js`):**
+  - Added `openorder.pro` (`DNR 5037`, `POPUNDER_AD_HOSTS`, `POPUNDER_OPEN_RE`) and a general obfuscated ad-token path matcher (`/^\/(?:[A-Za-z0-9]{1,4}\/)?(?=[^/]*_[^/]*_)(?=[^/]*[-.][^/]*[-.])[A-Za-z0-9_.-]{45,}/`) catching encoded rotating popunder URLs like `openorder.pro/bV3WV_0...` and `gripping-table.com/aJW-...` across any domain.
+  - Added capture-phase `<a target="_blank">` click-trap interception at `document_start` in `security-shield-main.js` and `site-cleaner.js` before page scripts or native browser navigation can open ad tabs, feeding every blocked URL directly into Self-Learning + Alert Toast.
+
 ## [2.3.5] — 2026-12-05
 
 ### Added

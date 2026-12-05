@@ -39,7 +39,7 @@
   }, true);
 
   // Popunder & unrequested third-party window.open() shield
-  const POPUNDER_OPEN_RE = /(?:popads\.net|popcash\.net|propellerads\.com|adsterra\.com|effectivegatecpm\.com|highcpmgate\.com|profitableratecpm\.com|exoclick\.com|juicyads\.com|trafficjunky\.com|clickadu\.com|hilltopads\.net|adcash\.com|monetag\.com|onclickalgo\.com|acscdn\.com|redirectvoluum\.com|ad-maven\.com|admaven\.com|budgetezy\.org|gripping-table\.com|imgcdnngx\.com|rapidadexchange\.com|phojpirkmivux\.space|vmtkqtpjuitbv\.space|czernik\.org|nresystems\.com|storageimagedisplay\.com|\/afu\.php|[?&](?:zoneid|clickid|popunder|bannerid)=)/i;
+  const POPUNDER_OPEN_RE = /(?:popads\.net|popcash\.net|propellerads\.com|adsterra\.com|effectivegatecpm\.com|highcpmgate\.com|profitableratecpm\.com|exoclick\.com|juicyads\.com|trafficjunky\.com|clickadu\.com|hilltopads\.net|adcash\.com|monetag\.com|onclickalgo\.com|acscdn\.com|redirectvoluum\.com|ad-maven\.com|admaven\.com|budgetezy\.org|gripping-table\.com|imgcdnngx\.com|openorder\.pro|rapidadexchange\.com|phojpirkmivux\.space|vmtkqtpjuitbv\.space|czernik\.org|nresystems\.com|storageimagedisplay\.com|\/afu\.php|[?&](?:zoneid|clickid|popunder|bannerid)=|\/(?:[A-Za-z0-9]{1,4}\/)?(?=[^/]*_[^/]*_)(?=[^/]*[-.][^/]*[-.])[A-Za-z0-9_.-]{45,})/i;
   const AUTH_PAY_RE = /(?:accounts\.google|appleid\.apple|login\.microsoftonline|login\.live|oauth|auth0|okta|stripe|paypal|bkash|nagad|sslcommerz|aamarpay|razorpay|payoneer|shopify|adyen|checkout\.com)/i;
 
   let lastTrustedAnchorHref = '';
@@ -62,6 +62,27 @@
   document.addEventListener('mouseup', trackGesture, true);
   document.addEventListener('touchstart', trackGesture, true);
   document.addEventListener('click', trackGesture, true);
+
+  // Stop native <a target="_blank"> click-traps pointing to popunder/encoded ad URLs before navigation
+  window.addEventListener('click', (e) => {
+    try {
+      if (!isPopunderShieldOn()) return;
+      const anchor = e.target && typeof e.target.closest === 'function' ? e.target.closest('a[href]') : null;
+      if (!anchor) return;
+      const abs = new URL(anchor.href, location.href);
+      const curHost = (location.hostname || '').toLowerCase().replace(/^www\./, '');
+      const nextHost = (abs.hostname || '').toLowerCase().replace(/^www\./, '');
+      const sameSite = nextHost && curHost && (nextHost === curHost || nextHost.endsWith('.' + curHost) || curHost.endsWith('.' + nextHost));
+      if (sameSite || AUTH_PAY_RE.test(nextHost)) return;
+      const isBodyBlankTrap = anchor.parentElement === document.body && anchor.target === '_blank' && (anchor.innerText || '').trim().length <= 2;
+      if (POPUNDER_OPEN_RE.test(abs.href) || isBodyBlankTrap) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        emitPopunderBlocked(abs.href);
+      }
+    } catch (_) {}
+  }, true);
 
   const dummyPopupWindow = () => ({ closed: true, focus() {}, blur() {}, close() {}, location: { href: 'about:blank' } });
 

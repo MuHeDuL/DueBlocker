@@ -264,6 +264,9 @@
     aside.stream-help-info,
     [data-openuri],
     iframe[src*="gripping-table.com"],
+    iframe[src*="openorder.pro"],
+    a[href*="openorder.pro"],
+    body > a[target="_blank"]:empty,
     div[class^="▶"],
     [data-openuri*="budgetezy.org"],
     a[href*="imgcdnngx.com"],
@@ -1168,12 +1171,20 @@
     if (zapperActive || !currentSettings || !currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
     if (currentSettings.features.popunderShield === false && !currentSettings.features.webAdBlocker) return;
     const trap = e.target && typeof e.target.closest === 'function'
-      ? e.target.closest('[data-openuri], .na-banner-slot, .stream-native-banner, a[href*="imgcdnngx.com"], a[href="//"][target="_blank"]')
+      ? e.target.closest('[data-openuri], .na-banner-slot, .stream-native-banner, a[href*="imgcdnngx.com"], a[href*="openorder.pro"], a[href="//"][target="_blank"]')
       : null;
     if (trap) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
+      const targetUrl = trap.getAttribute('data-openuri') || trap.getAttribute('href') || '';
+      if (targetUrl && targetUrl !== '//') {
+        try {
+          document.dispatchEvent(new CustomEvent('wblock-popunder-blocked', {
+            detail: { url: new URL(targetUrl, location.href).href }
+          }));
+        } catch (_) {}
+      }
     }
   };
   window.addEventListener('pointerdown', blockAdTrapClicks, true);
