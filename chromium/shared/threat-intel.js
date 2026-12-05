@@ -609,9 +609,12 @@
     'exoclick.com', 'juicyads.com', 'trafficjunky.com', 'clickadu.com',
     'hilltopads.net', 'adcash.com', 'monetag.com', 'onclickalgo.com',
     'acscdn.com', 'redirectvoluum.com', 'doubleclick.net', 'mgid.com',
-    'revcontent.com', 'ad-maven.com', 'admaven.com', 'ero-advertising.com'
+    'revcontent.com', 'ad-maven.com', 'admaven.com', 'ero-advertising.com',
+    'budgetezy.org', 'gripping-table.com', 'imgcdnngx.com',
+    'rapidadexchange.com', 'phojpirkmivux.space', 'vmtkqtpjuitbv.space',
+    'czernik.org', 'nresystems.com', 'storageimagedisplay.com'
   ];
-  const POPUNDER_URL_RE = /(?:\/afu\.php|[?&](?:zoneid|clickid|popunder|bannerid|adurl|utm_term=pop)=|\/popunder\b)/i;
+  const POPUNDER_URL_RE = /(?:\/afu\.php|[?&](?:zoneid|clickid|popunder|bannerid|adurl|utm_term=pop)=|\/popunder\b|^\/\d\/[a-f0-9]{16,}|^\/b\/3BV\.)/i;
   const AUTH_OR_PAYMENT_HOST_RE = /(?:accounts\.google|appleid\.apple|login\.microsoftonline|login\.live|oauth|auth0|okta|stripe|paypal|bkash|nagad|sslcommerz|aamarpay|razorpay|payoneer|shopify|adyen|checkout\.com)/i;
 
   const isPopunderAdUrl = (rawUrl, openerHost = '') => {

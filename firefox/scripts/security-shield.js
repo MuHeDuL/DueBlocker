@@ -217,18 +217,23 @@
       }
     }
 
-    // 7. Invisible full-viewport clickjacking / popunder click-trap overlay
-    for (const el of document.querySelectorAll('a[href], div[onclick], div[style*="opacity"], div[style*="z-index"]')) {
+    // 7. Invisible / dark full-viewport clickjacking / popunder click-trap overlay
+    const overlayCandidates = new Set([
+      ...document.querySelectorAll('a[href], div[onclick], div[style*="opacity"], div[style*="z-index"]'),
+      ...(document.body ? document.body.children : [])
+    ]);
+    for (const el of overlayCandidates) {
       try {
-        if (el.closest('#movie_player, .video-js, .plyr, .jwplayer')) continue;
+        if (!el || el.nodeType !== 1) continue;
+        if (el.closest('#movie_player, .video-js, .plyr, .jwplayer, .stream-player, main, article')) continue;
         const r = el.getBoundingClientRect();
-        if (r.width < window.innerWidth * 0.72 || r.height < window.innerHeight * 0.72) continue;
+        if (r.width < window.innerWidth * 0.65 || r.height < window.innerHeight * 0.65) continue;
         const st = getComputedStyle(el);
         const op = parseFloat(st.opacity || '1');
         const zIdx = parseInt(st.zIndex || '0', 10) || 0;
         const isOverlayPos = st.position === 'fixed' || st.position === 'absolute';
-        const isInvisible = op <= 0.05 || st.color === 'transparent';
-        const isEmptyTrap = isOverlayPos && zIdx >= 50 && (el.innerText || '').trim().length <= 15 && !el.querySelector('video, audio, input, form, dialog, [role="dialog"], img');
+        const isInvisible = op <= 0.08 || st.color === 'transparent';
+        const isEmptyTrap = isOverlayPos && zIdx >= 50 && (el.innerText || '').trim().length <= 20 && !el.querySelector('video, audio, input, form, dialog, [role="dialog"], img');
         if (isOverlayPos && (isInvisible || isEmptyTrap)) {
           const href = el.getAttribute('href');
           if (href) {

@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.4] — 2026-12-05
+
+### Fixed
+- **Click-Lock, Black Overlay & Synthetic Popunder Shield (`src/scripts/security-shield-main.js`, `src/scripts/security-shield.js`, `src/scripts/site-cleaner.js`, `src/shared/threat-intel.js`):**
+  - Blocked empty/`about:blank` `window.open()` popunders and hooked `HTMLAnchorElement.prototype.click` to stop detached or third-party `<a target="_blank">.click()` redirects during user gestures.
+  - Added all-frame `cleanClickLocksAndStreamAds()` + `blockAdTrapClicks()` in `src/scripts/site-cleaner.js` to unlock `pointer-events: none`, remove full-screen dark/transparent click-trap overlays in both top pages and embed iframes, strip `.na-banner-slot` / `.stream-native-banner` / `aside.stream-help-info` / `[data-openuri]` / `iframe[src*="gripping-table.com"]` / `div[class^="▶"]`, and suppress `[data-openuri]` / `imgcdnngx.com` clicks in capture phase.
+  - Added `cracktv.me` rotating ad/redirect domains and path patterns (`^/\d/[a-f0-9]{16,}`, `^/b/3BV\.`) to `POPUNDER_AD_HOSTS` / `POPUNDER_URL_RE` in `src/shared/threat-intel.js` so background tab guard auto-closes any slipped popunder tab.
+
 ## [2.3.3] — 2026-12-05
 
 ### Fixed

@@ -58,41 +58,68 @@
     } catch (_) {}
   };
   document.addEventListener('pointerdown', trackGesture, true);
+  document.addEventListener('mousedown', trackGesture, true);
+  document.addEventListener('mouseup', trackGesture, true);
+  document.addEventListener('touchstart', trackGesture, true);
   document.addEventListener('click', trackGesture, true);
 
-  const isPopunderShieldOn = () => {
+  const dummyPopupWindow = () => ({ closed: true, focus() {}, blur() {}, close() {}, location: { href: 'about:blank' } });
+
+  const emitPopunderBlocked = (url) => {
     try {
-      const el = document.documentElement;
-      return !el || el.dataset.wblockPopunderShield !== '0';
-    } catch (_) {
-      return true;
+      document.dispatchEvent(new CustomEvent('wblock-popunder-blocked', { detail: { url: url || '' } }));
+    } catch (_) {}
+  };
+
+  const shouldBlockThirdPartyPopup = (rawUrl, syntheticAnchorClick = false) => {
+    if (!isPopunderShieldOn()) return false;
+    const strUrl = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    const now = Date.now();
+    const recentGesture = (now - Math.max(lastBgClickAt, lastTrustedAnchorAt)) < 1500;
+    if (!strUrl || /^about:blank$/i.test(strUrl) || /^javascript:/i.test(strUrl)) {
+      return recentGesture || syntheticAnchorClick;
     }
+    try {
+      const abs = new URL(strUrl, location.href);
+      if (abs.protocol !== 'http:' && abs.protocol !== 'https:') return false;
+      const curHost = (location.hostname || '').toLowerCase().replace(/^www\./, '');
+      const nextHost = (abs.hostname || '').toLowerCase().replace(/^www\./, '');
+      const sameSite = nextHost && curHost && (nextHost === curHost || nextHost.endsWith('.' + curHost) || curHost.endsWith('.' + nextHost));
+      if (sameSite || AUTH_PAY_RE.test(nextHost)) return false;
+
+      if (POPUNDER_OPEN_RE.test(abs.href)) return true;
+      const fromMatchedAnchor = (now - lastTrustedAnchorAt < 800) && lastTrustedAnchorHref === abs.href;
+      if (syntheticAnchorClick && !fromMatchedAnchor) return true;
+      if (recentGesture && !fromMatchedAnchor) return true;
+    } catch (_) {}
+    return false;
   };
 
   try {
     const origOpen = window.open.bind(window);
     window.open = function (rawUrl, target, features) {
-      if (isPopunderShieldOn() && typeof rawUrl === 'string' && rawUrl.trim()) {
-        try {
-          const abs = new URL(rawUrl, location.href);
-          const curHost = (location.hostname || '').toLowerCase().replace(/^www\./, '');
-          const nextHost = (abs.hostname || '').toLowerCase().replace(/^www\./, '');
-          const sameSite = nextHost && curHost && (nextHost === curHost || nextHost.endsWith('.' + curHost) || curHost.endsWith('.' + nextHost));
-          if (!sameSite && !AUTH_PAY_RE.test(nextHost)) {
-            const now = Date.now();
-            const fromMatchedAnchor = (now - lastTrustedAnchorAt < 700) && lastTrustedAnchorHref === abs.href;
-            const recentGesture = (now - Math.max(lastBgClickAt, lastTrustedAnchorAt)) < 1200;
-            const fromNonLinkClick = recentGesture && !fromMatchedAnchor;
-            if (POPUNDER_OPEN_RE.test(abs.href) || fromNonLinkClick) {
-              try {
-                document.dispatchEvent(new CustomEvent('wblock-popunder-blocked', { detail: { url: abs.href } }));
-              } catch (_) {}
-              return { closed: true, focus() {}, blur() {}, close() {}, location: { href: 'about:blank' } };
-            }
-          }
-        } catch (_) {}
+      if (shouldBlockThirdPartyPopup(rawUrl, false)) {
+        emitPopunderBlocked(rawUrl);
+        return dummyPopupWindow();
       }
       return origOpen(rawUrl, target, features);
     };
+  } catch (_) {}
+
+  try {
+    const origAnchorClick = HTMLAnchorElement.prototype.click;
+    if (typeof origAnchorClick === 'function') {
+      HTMLAnchorElement.prototype.click = function () {
+        try {
+          const href = this.getAttribute('href') || this.href || '';
+          const detached = !document.documentElement || !document.documentElement.contains(this);
+          if ((detached || this.target === '_blank' || POPUNDER_OPEN_RE.test(href)) && shouldBlockThirdPartyPopup(href, true)) {
+            emitPopunderBlocked(href);
+            return;
+          }
+        } catch (_) {}
+        return origAnchorClick.apply(this, arguments);
+      };
+    }
   } catch (_) {}
 })();

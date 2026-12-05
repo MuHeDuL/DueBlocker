@@ -259,11 +259,15 @@
     .sponsored-content-banner,
     .stream-native-banner,
     .na-banner-slot,
+    aside.na-banner-slot,
+    .crack-stream-col-2.na-banner-slot,
+    aside.stream-help-info,
     [data-openuri],
     iframe[src*="gripping-table.com"],
     div[class^="▶"],
     [data-openuri*="budgetezy.org"],
     a[href*="imgcdnngx.com"],
+    a[href="//"][target="_blank"],
     .wblock-hidden-ad {
       display: none !important;
       height: 0 !important;
@@ -1014,10 +1018,76 @@
   };
 
   // --- Initialization & Listeners ---
+  const cleanClickLocksAndStreamAds = () => {
+    if (!currentSettings || !currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
+
+    if (currentSettings.features.webAdBlocker) {
+      for (const el of document.querySelectorAll('.na-banner-slot, .stream-native-banner, aside.stream-help-info, [data-openuri], iframe[src*="gripping-table.com"], div[class^="▶"], a[href*="imgcdnngx.com"]')) {
+        try {
+          el.style.setProperty('display', 'none', 'important');
+          el.style.setProperty('pointer-events', 'none', 'important');
+          el.remove();
+        } catch (_) {}
+      }
+    }
+
+    if (currentSettings.features.popunderShield !== false && document.body) {
+      try {
+        if (document.documentElement.style.pointerEvents === 'none') {
+          document.documentElement.style.pointerEvents = '';
+        }
+        if (document.body.style.pointerEvents === 'none') {
+          document.body.style.pointerEvents = '';
+        }
+      } catch (_) {}
+
+      const vw = window.innerWidth || 0;
+      const vh = window.innerHeight || 0;
+      if (vw > 0 && vh > 0) {
+        for (const el of document.body.children) {
+          try {
+            if (!el || el.nodeType !== 1 || el === zapperOverlay || el === zapperBanner) continue;
+            if (el.matches('nav, main, header, footer, script, style, .navbar, .na-shell')) continue;
+            if (el.querySelector('video, audio, iframe[name^="video-embed"], main, article, form, input')) continue;
+            const st = getComputedStyle(el);
+            const zIdx = parseInt(st.zIndex || '0', 10) || 0;
+            if (st.position !== 'fixed' && st.position !== 'absolute') continue;
+            const r = el.getBoundingClientRect();
+            const coversMost = r.width >= vw * 0.65 && r.height >= vh * 0.65;
+            if (!coversMost) continue;
+            const op = parseFloat(st.opacity || '1');
+            const bg = st.backgroundColor || '';
+            const darkOrTransparent = op <= 0.1 || bg === 'transparent' || /rgba?\(\s*\d{1,2}\s*,\s*\d{1,2}\s*,\s*\d{1,2}/.test(bg);
+            if (zIdx >= 50 && (darkOrTransparent || (el.innerText || '').trim().length <= 40)) {
+              el.remove();
+            }
+          } catch (_) {}
+        }
+      }
+    }
+  };
+
+  // Capture clicks on [data-openuri] / native banner links before page scripts trigger openPop
+  const blockAdTrapClicks = (e) => {
+    if (zapperActive || !currentSettings || !currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
+    if (currentSettings.features.popunderShield === false && !currentSettings.features.webAdBlocker) return;
+    const trap = e.target && typeof e.target.closest === 'function'
+      ? e.target.closest('[data-openuri], .na-banner-slot, .stream-native-banner, a[href*="imgcdnngx.com"], a[href="//"][target="_blank"]')
+      : null;
+    if (trap) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    }
+  };
+  window.addEventListener('pointerdown', blockAdTrapClicks, true);
+  window.addEventListener('click', blockAdTrapClicks, true);
+
   const runAllCleaners = () => {
     applyStyles();
     runPaywallCleanup();
     runWebAdCleanup();
+    cleanClickLocksAndStreamAds();
   };
 
   const init = async () => {
@@ -1045,25 +1115,25 @@
     };
     window.addEventListener('popstate', onUrlChange);
     window.addEventListener('hashchange', onUrlChange);
+  }
 
-    if (!isYouTubeHost && !isFacebookHost) {
-      let observerTimer = null;
-      const observerDelay = isPmcHost ? 16 : 300;
-      const observer = new MutationObserver(() => {
-        if (observerTimer !== null) return;
-        observerTimer = setTimeout(() => {
-          observerTimer = null;
-          runAllCleaners();
-        }, observerDelay);
-      });
-      const startObs = () => {
-        if (document.documentElement) {
-          observer.observe(document.documentElement, { childList: true, subtree: true });
-        }
-      };
-      if (document.documentElement) startObs();
-      else document.addEventListener('DOMContentLoaded', startObs, { once: true });
-    }
+  if (!isYouTubeHost && !isFacebookHost) {
+    let observerTimer = null;
+    const observerDelay = isPmcHost ? 16 : 300;
+    const observer = new MutationObserver(() => {
+      if (observerTimer !== null) return;
+      observerTimer = setTimeout(() => {
+        observerTimer = null;
+        runAllCleaners();
+      }, observerDelay);
+    });
+    const startObs = () => {
+      if (document.documentElement) {
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+      }
+    };
+    if (document.documentElement) startObs();
+    else document.addEventListener('DOMContentLoaded', startObs, { once: true });
   }
 
   api.runtime.onMessage.addListener((msg) => {
