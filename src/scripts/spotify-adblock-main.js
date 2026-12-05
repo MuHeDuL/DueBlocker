@@ -11,6 +11,7 @@
   // Track ALL media elements (including detached `new Audio()` instances not in DOM)
   const trackedMedia = new Set();
   const savedState = new WeakMap();
+  const seekedAds = new WeakSet();
   let shieldMuted = false;
   let lastAdNotifyAt = 0;
 
@@ -79,14 +80,20 @@
       notifyAdBlocked();
       for (const el of trackedMedia) {
         if (!savedState.has(el)) {
-          savedState.set(el, { muted: !!el.muted, rate: el.playbackRate || 1 });
+          savedState.set(el, {
+            muted: !!el.muted,
+            volume: typeof el.volume === 'number' ? el.volume : 1,
+            rate: el.playbackRate || 1
+          });
         }
         el.muted = true;
+        try { el.volume = 0; } catch (_) {}
         try {
           if (el.playbackRate < 16) el.playbackRate = 16;
         } catch (_) {}
-        if (Number.isFinite(el.duration) && el.duration > 1 && el.currentTime < el.duration - 0.15) {
-          try { el.currentTime = el.duration - 0.05; } catch (_) {}
+        if (!seekedAds.has(el) && Number.isFinite(el.duration) && el.duration > 1 && el.currentTime < el.duration - 0.3) {
+          seekedAds.add(el);
+          try { el.currentTime = el.duration - 0.2; } catch (_) {}
         }
       }
     } else if (shieldMuted) {
@@ -95,6 +102,7 @@
         if (savedState.has(el)) {
           const prev = savedState.get(el);
           el.muted = prev.muted;
+          try { el.volume = prev.volume; } catch (_) {}
           try { el.playbackRate = prev.rate || 1; } catch (_) {}
           savedState.delete(el);
         }

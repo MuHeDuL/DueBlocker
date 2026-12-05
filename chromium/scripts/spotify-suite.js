@@ -38,6 +38,7 @@
   `;
 
   const UPSELL_MODAL_TEXT_RE = /(?:get\s+\d+\s+months?\s+of\s+premium|upgrade\s+to\s+premium|welcome\s+back\s+offer|miss\s+offline\s+listening|listen\s+anywhere\s+with\s+premium|try\s+premium\s+free|enjoy\s+ad-free\s+music|individual\s+plan\.\s*.*terms\s+and\s+conditions\s+apply)/i;
+  const AD_PANEL_TEXT_RE = /(?:your\s+music\s+will\s+continue\s+after\s+the\s+break|advertisement\s*[·•]\s*\d+\s+of\s+\d+)/i;
   const UPSELL_BTN_TEXT_RE = /\b(?:explore\s+premium|upgrade\s+to\s+premium|get\s+premium)\b/i;
   const DISMISS_BTN_RE = /^(?:dismiss|not now|no thanks|maybe later|close)$/i;
 
@@ -86,6 +87,13 @@
       ) {
         el.setAttribute('data-dueblocker-hidden', '1');
         el.style.setProperty('display', 'none', 'important');
+      }
+    }
+    for (const panel of document.querySelectorAll('aside, [aria-label*="Now playing" i]')) {
+      const ptxt = (panel.textContent || '').trim();
+      if (ptxt && AD_PANEL_TEXT_RE.test(ptxt)) {
+        panel.setAttribute('data-dueblocker-hidden', '1');
+        panel.style.setProperty('display', 'none', 'important');
       }
     }
     const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"], [data-testid="modal-container"], .ReactModal__Overlay');
@@ -154,6 +162,14 @@
         dismissPremiumModals();
       }
     });
+  }
+
+  // Inject clean-UI CSS immediately at document_start; init() removes it if disabled
+  if (document.documentElement && !document.getElementById(STYLE_ID)) {
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = CLEAN_UI_CSS;
+    (document.head || document.documentElement).appendChild(style);
   }
 
   init().catch(() => {});
