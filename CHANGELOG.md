@@ -2,6 +2,12 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.3.7] — 2026-12-05
+
+### Fixed
+- **Same-Origin Link Anti-Hijack Shield for `cracktv.me` (`src/scripts/security-shield-main.js`):**
+  - Prevented client-side JS click interceptors on `cracktv.me` from hijacking clean same-origin schedule links (such as `/motorsports/sky-sports-f1-sky-f1-online`) and redirecting users to `/home` by stopping event propagation on `pointerdown`, `mousedown`, `mouseup`, `touchstart`, and `click` in `window` capture phase at `document_start` while preserving native `<a href>` navigation.
+
 ## [2.3.6] — 2026-12-05
 
 ### Fixed

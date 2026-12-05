@@ -63,7 +63,31 @@
   document.addEventListener('touchstart', trackGesture, true);
   document.addEventListener('click', trackGesture, true);
 
-  // Stop native <a target="_blank"> click-traps pointing to popunder/encoded ad URLs before navigation
+  // Stop native <a target="_blank"> click-traps pointing to popunder/encoded ad URLs before navigation,
+  // and shield clean same-origin route links on ad-heavy streaming hosts from /home JS hijacking.
+  const shieldCrackTvAnchor = (e) => {
+    try {
+      if (!isPopunderShieldOn()) return;
+      const curHost = (location.hostname || '').toLowerCase().replace(/^www\./, '');
+      if (curHost !== 'cracktv.me' && !curHost.endsWith('.cracktv.me')) return;
+      const anchor = e.target && typeof e.target.closest === 'function' ? e.target.closest('a[href]') : null;
+      if (!anchor) return;
+      const rawHref = (anchor.getAttribute('href') || '').trim();
+      if (!rawHref || rawHref.startsWith('#') || /^javascript:/i.test(rawHref)) return;
+      if (anchor.hasAttribute('data-openuri') || anchor.hasAttribute('data-bs-toggle')) return;
+      if (anchor.closest('.na-banner-slot, .stream-native-banner')) return;
+      const abs = new URL(rawHref, location.href);
+      if (abs.origin !== location.origin) return;
+      lastTrustedAnchorHref = abs.href;
+      lastTrustedAnchorAt = Date.now();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    } catch (_) {}
+  };
+  for (const evt of ['pointerdown', 'mousedown', 'mouseup', 'touchstart', 'click']) {
+    window.addEventListener(evt, shieldCrackTvAnchor, true);
+  }
+
   window.addEventListener('click', (e) => {
     try {
       if (!isPopunderShieldOn()) return;
