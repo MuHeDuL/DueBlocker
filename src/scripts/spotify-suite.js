@@ -7,6 +7,7 @@
 
   const STYLE_ID = 'dueblocker-spotify-clean-ui';
   const CLEAN_UI_CSS = `
+    [data-dueblocker-hidden="1"],
     [data-testid="upgrade-button"],
     [data-testid="explore-premium-button"],
     header a[href*="/premium"],
@@ -28,11 +29,16 @@
     [data-testid="in-app-message"],
     .main-topBar-UpgradeButton {
       display: none !important;
+      visibility: hidden !important;
+      width: 0 !important;
+      height: 0 !important;
+      overflow: hidden !important;
+      pointer-events: none !important;
     }
   `;
 
   const UPSELL_MODAL_TEXT_RE = /(?:get\s+\d+\s+months?\s+of\s+premium|upgrade\s+to\s+premium|welcome\s+back\s+offer|miss\s+offline\s+listening|listen\s+anywhere\s+with\s+premium|try\s+premium\s+free|enjoy\s+ad-free\s+music|individual\s+plan\.\s*.*terms\s+and\s+conditions\s+apply)/i;
-  const UPSELL_BTN_TEXT_RE = /^(?:explore\s+premium|upgrade\s+to\s+premium|get\s+premium)$/i;
+  const UPSELL_BTN_TEXT_RE = /^(?:explore\s+premium|upgrade\s+to\s+premium|get\s+premium|upgrade)$/i;
   const DISMISS_BTN_RE = /^(?:dismiss|not now|no thanks|maybe later|close)$/i;
 
   let settings = null;
@@ -68,9 +74,11 @@
 
   const dismissPremiumModals = () => {
     if (!isFeatureActive('spotifyCleanUi')) return;
-    for (const el of document.querySelectorAll('button, a')) {
-      const txt = (el.textContent || '').trim();
-      if (UPSELL_BTN_TEXT_RE.test(txt)) {
+    for (const el of document.querySelectorAll('button, a, [role="button"]')) {
+      const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+      const aria = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
+      if (UPSELL_BTN_TEXT_RE.test(txt) || UPSELL_BTN_TEXT_RE.test(aria)) {
+        el.setAttribute('data-dueblocker-hidden', '1');
         el.style.setProperty('display', 'none', 'important');
       }
     }
@@ -80,9 +88,11 @@
       if (!text || !UPSELL_MODAL_TEXT_RE.test(text)) continue;
 
       // Hide immediately to avoid visual flash
+      dialog.setAttribute('data-dueblocker-hidden', '1');
       dialog.style.setProperty('display', 'none', 'important');
       const overlay = dialog.closest('.ReactModal__Overlay, [data-testid="modal-container"]');
       if (overlay && overlay !== dialog) {
+        overlay.setAttribute('data-dueblocker-hidden', '1');
         overlay.style.setProperty('display', 'none', 'important');
       }
 
@@ -125,6 +135,7 @@
       observer = new MutationObserver(scheduleModalCheck);
       observer.observe(document.documentElement, { childList: true, subtree: true });
     }
+    setInterval(dismissPremiumModals, 1000);
   };
 
   if (api.storage && api.storage.onChanged) {
