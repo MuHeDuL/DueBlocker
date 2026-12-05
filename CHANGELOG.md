@@ -5,9 +5,12 @@ All notable changes to **DueBlocker** are documented in this file.
 ## [2.3.1] — 2026-12-05
 
 ### Fixed
-- **Spotify Web Audio Ad Leak Fix (`src/scripts/spotify-adblock-main.js`, `src/scripts/spotify-suite.js`):**
+- **Spotify Web Audio Ad Leak & `0:30` MSE Stall Fix (`src/scripts/spotify-adblock-main.js`):**
   - Hooked `HTMLMediaElement.prototype.play`, `window.Audio`, and media lifecycle events (`play`, `playing`, `loadedmetadata`, `durationchange`, `timeupdate`) in `MAIN` world to catch detached `new Audio()` instances not attached to the DOM with `0ms` delay.
-  - Added `XMLHttpRequest` interception alongside `window.fetch` for Spotify ad-logic/tracker endpoints, plus missing-track-link detection in `[data-testid="now-playing-widget"]`, automatic `playbackRate = 16` + seek-to-end + muting during ad breaks (restoring user's exact `muted` & `playbackRate` state when music resumes).
+  - Added `XMLHttpRequest` interception alongside `window.fetch` for Spotify ad-logic/tracker endpoints, missing-track-link detection in `[data-testid="now-playing-widget"]`, `volume = 0` + `muted = true` + `playbackRate = 16`, and single-seek guard (`seekedAds`) to prevent `0:30 / 0:30` MSE stalls while restoring user's exact `muted`, `volume`, and `playbackRate` when music resumes.
+- **Spotify Clean UI, Modal Auto-Dismiss & Script Reliability (`src/scripts/spotify-suite.js`):**
+  - Fixed `cfg.isHostInList` and `api.runtime.sendMessage({ action: 'wblock:stat', key: 'spotifyAdsBlocked', delta: 1 })` calls so `init()` runs cleanly without silent errors.
+  - Added synchronous `0ms` CSS injection at `document_start`, React-proof `[data-dueblocker-hidden="1"]` hiding for `Explore Premium` / `Upgrade to Premium` buttons, auto-dismissal of Premium offer modals (`"Get 2 months of Premium"` / `"Welcome back offer"`), and hiding of `"Your music will continue after the break"` / `"Advertisement · X of Y"` right-sidebar ad panels.
 
 ## [2.3.0] — 2026-12-05
 
