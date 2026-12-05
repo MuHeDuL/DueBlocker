@@ -1065,3 +1065,118 @@ textarea {
 .bpc-search-input:focus {
   border-color: var(--accent);
 }
+
+/* uBO Categorized Catalog & Userscripts */
+.ubo-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ubo-group {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ubo-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  user-select: none;
+  list-style: none;
+}
+
+.ubo-group summary::-webkit-details-marker { display: none; }
+
+.ubo-group summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.ubo-group[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.ubo-group-title {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.ubo-group-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ubo-group-count.has-active {
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.4);
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.ubo-group-body {
+  border-top: 1px solid var(--border);
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ubo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.ubo-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  flex: 1;
+  cursor: pointer;
+}
+
+.ubo-row-left input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ubo-row-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ubo-row-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ubo-status-tag {
+  font-size: 11px;
+  color: var(--muted);
+}

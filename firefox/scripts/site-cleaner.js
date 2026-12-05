@@ -1104,6 +1104,25 @@
     }).catch(() => {});
   });
 
+  // Forward sandboxed Userscript GM_xmlhttpRequest calls to background service worker
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window || !ev.data || ev.data.__dbUsBridge !== 'req') return;
+    const { id, kind, payload } = ev.data;
+    if (!currentSettings || !currentSettings.enabled || (currentSettings.features && currentSettings.features.userscriptsEnabled === false)) {
+      window.postMessage({ __dbUsBridge: 'res', id, error: 'Userscripts disabled' }, '*');
+      return;
+    }
+    if (kind === 'xhr' && payload && payload.url) {
+      api.runtime.sendMessage({ action: 'wblock:gm:xhr', ...payload })
+        .then((res) => {
+          window.postMessage({ __dbUsBridge: 'res', id, ...(res || { error: 'Empty response' }) }, '*');
+        })
+        .catch((err) => {
+          window.postMessage({ __dbUsBridge: 'res', id, error: String(err && err.message ? err.message : err) }, '*');
+        });
+    }
+  });
+
   const cleanClickLocksAndStreamAds = () => {
     if (!currentSettings || !currentSettings.enabled || isHostInList(host, currentSettings.disabledSites)) return;
 

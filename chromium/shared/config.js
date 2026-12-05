@@ -39,6 +39,7 @@
       spotifyCleanUi: true,
       webAdBlocker: true,
       customFiltersEnabled: true,
+      userscriptsEnabled: true,
       noAutoplay: false,
       paywallCleaner: true,
       bpcPaywallBypass: true,

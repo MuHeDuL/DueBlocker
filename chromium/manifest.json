@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "2.3.7",
-  "description": "Unified privacy, security & power suite: Malware/Scam Shield, Self-Learning Engine, Custom Filters, BPC v4.4.9.2 Paywall Bypass, YouTube/FB Adblock, SponsorBlock & DeArrow.",
+  "version": "2.4.0",
+  "description": "Unified privacy, security & power suite: 30k DNR rules, Malware/Scam/Popunder Shield, Self-Learning, uBO Catalog, Userscripts, BPC v4.4.9.2, YouTube/FB/Spotify.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -29,6 +29,9 @@
     "contextMenus",
     "downloads",
     "cookies"
+  ],
+  "optional_permissions": [
+    "userScripts"
   ],
   "host_permissions": [
     "<all_urls>"

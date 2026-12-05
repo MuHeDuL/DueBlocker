@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.0] — 2026-12-05
+
+### Added
+- **uBlock Origin Categorized Filter Catalog (`src/shared/ubo-catalog.js`, `src/options/`):**
+  - Added expandable, searchable catalog of official uBlock Origin, EasyList, AdGuard, Cookie Notices, Social Widgets, Annoyances, HaGeZi, and Regional filter lists with one-click **Enable uBO Defaults**, per-list active status badges, and **`+ Import All uBlock Lists`** preset.
+- **Userscripts Manager & `GM_*` API Engine (`src/shared/userscript-engine.js`, `src/background.js`, `src/scripts/site-cleaner.js`, `src/options/`, `src/popup/`):**
+  - Added a dedicated **Userscripts** tab in Control Center and `Userscripts Engine` toggle in Popup powered by optional MV3 `userScripts` permission (`build.py` updated for Firefox & Safari too).
+  - Supports `.user.js` drag-and-drop import, direct URL & auto-resolved GreasyFork/SleazyFork script installation, `+ Anti-AdBlocker Off` quick install, full `==UserScript==` code editor, backup/restore integration, and SSRF-hardened `GM_xmlhttpRequest` (`isPrivateOrLocalHost` block + `8 MB` cap + `credentials: 'omit'`).
+
 ## [2.3.7] — 2026-12-05
 
 ### Fixed

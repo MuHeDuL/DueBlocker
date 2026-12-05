@@ -7,6 +7,7 @@
     if (!globalThis.WBlockThreatIntel) importScripts('shared/threat-intel.js');
     if (!globalThis.WBlockLearningEngine) importScripts('shared/learning-engine.js');
     if (!globalThis.WBlockFilters) importScripts('shared/filter-engine.js');
+    if (!globalThis.WBlockUserscripts) importScripts('shared/userscript-engine.js');
     if (!globalThis.defaultSites) importScripts('bpc/sites.js');
   }
 
@@ -465,6 +466,62 @@
       return { ok: true, text };
     } catch (err) {
       return { ok: false, error: String(err && err.message ? err.message : err) };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  // SSRF-hardened GM_xmlhttpRequest executor for Userscript Engine
+  const fetchGmXhr = async (request) => {
+    const rawUrl = request && request.url;
+    if (!rawUrl || typeof rawUrl !== 'string') {
+      return { error: 'Invalid URL' };
+    }
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch (_) {
+      return { error: 'Malformed URL' };
+    }
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || isPrivateOrLocalHost(parsed.hostname)) {
+      return { error: 'Blocked private or unsupported URL protocol' };
+    }
+    const method = String((request && request.method) || 'GET').toUpperCase();
+    const headers = (request && request.headers && typeof request.headers === 'object') ? request.headers : {};
+    const timeout = typeof request.timeout === 'number' && request.timeout > 0 ? Math.min(request.timeout, 30000) : 15000;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+    try {
+      const fetchOpts = {
+        method,
+        headers,
+        credentials: 'omit'
+      };
+      if (controller) fetchOpts.signal = controller.signal;
+      if (request && request.data !== null && request.data !== undefined && method !== 'GET' && method !== 'HEAD') {
+        fetchOpts.body = request.data;
+      }
+      const res = await fetch(parsed.href, fetchOpts);
+      const responseText = await res.text();
+      if (responseText.length > MAX_FILTER_LIST_BYTES) {
+        return { error: 'Response exceeds 8 MB safety limit' };
+      }
+      let responseHeaders = '';
+      try {
+        const pairs = [];
+        res.headers.forEach((v, k) => pairs.push(`${k}: ${v}`));
+        responseHeaders = pairs.join('\r\n');
+      } catch (_) {}
+      return {
+        status: res.status,
+        statusText: res.statusText || '',
+        responseText,
+        finalUrl: res.url || parsed.href,
+        responseHeaders
+      };
+    } catch (err) {
+      if (err && err.name === 'AbortError') return { error: 'timeout' };
+      return { error: String(err && err.message ? err.message : err) };
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -1159,8 +1216,66 @@
       if (areaName === 'local' && filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
         syncCustomFilterDnrRules();
       }
+      const usApi = globalThis.WBlockUserscripts;
+      if (areaName === 'local' && usApi && changes[usApi.USERSCRIPTS_STORAGE_KEY]) {
+        syncImportedUserscripts();
+      }
+      if (areaName === 'local' && changes[STORAGE_KEY]) {
+        const ch2 = changes[STORAGE_KEY];
+        if (!ch2.oldValue || !ch2.newValue || ch2.oldValue.enabled !== ch2.newValue.enabled ||
+            Boolean(ch2.oldValue.features && ch2.oldValue.features.userscriptsEnabled) !== Boolean(ch2.newValue.features && ch2.newValue.features.userscriptsEnabled) ||
+            JSON.stringify(ch2.oldValue.disabledSites) !== JSON.stringify(ch2.newValue.disabledSites)) {
+          syncImportedUserscripts();
+        }
+      }
     });
   }
+
+  let userscriptSyncQueue = Promise.resolve();
+  const syncImportedUserscripts = () => {
+    userscriptSyncQueue = userscriptSyncQueue.then(async () => {
+      const usApi = globalThis.WBlockUserscripts;
+      const us = api.userScripts;
+      if (!usApi || !us || typeof us.register !== 'function') {
+        return { activeScripts: 0, permissionMissing: true };
+      }
+      const hasPerm = api.permissions && typeof api.permissions.contains === 'function'
+        ? await api.permissions.contains({ permissions: ['userScripts'] }).catch(() => false)
+        : true;
+      if (!hasPerm) {
+        return { activeScripts: 0, permissionMissing: true };
+      }
+      try {
+        const existing = typeof us.getScripts === 'function' ? await us.getScripts().catch(() => []) : [];
+        const oldIds = existing
+          .map((s) => s && s.id)
+          .filter((id) => id && String(id).startsWith('dueblocker-us-'));
+        if (oldIds.length > 0 && typeof us.unregister === 'function') {
+          await us.unregister({ ids: oldIds }).catch(() => {});
+        }
+      } catch (_) {}
+
+      const settings = cachedSettings || await getSettings();
+      if (!settings.enabled || settings.features.userscriptsEnabled === false) {
+        return { activeScripts: 0 };
+      }
+      const store = await usApi.getUserscriptsStore();
+      const enabledScripts = (store.scripts || []).filter((s) => s && s.enabled !== false && s.code);
+      let activeCount = 0;
+      for (const script of enabledScripts) {
+        const desc = usApi.buildRegistrationDescriptor(script, settings.disabledSites || []);
+        if (!desc) continue;
+        try {
+          await us.register([desc]);
+          activeCount++;
+        } catch (err) {
+          console.warn('[DueBlocker] Failed to register userscript:', desc.id, err);
+        }
+      }
+      return { activeScripts: activeCount };
+    }).catch(() => ({ activeScripts: 0 }));
+    return userscriptSyncQueue;
+  };
 
   const FEED_URLS = {
     urlhaus: 'https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-domains-online.txt',
@@ -1581,6 +1696,27 @@
         maybeAutoSyncThreatFeeds();
         return { ok: true };
       }
+      case 'wblock:gm:xhr': {
+        return fetchGmXhr(request);
+      }
+      case 'wblock:userscripts:sync': {
+        const res = await syncImportedUserscripts();
+        return { ok: true, ...res };
+      }
+      case 'wblock:userscripts:status': {
+        const hasPerm = api.permissions && typeof api.permissions.contains === 'function'
+          ? await api.permissions.contains({ permissions: ['userScripts'] }).catch(() => false)
+          : Boolean(api.userScripts);
+        const registered = (hasPerm && api.userScripts && typeof api.userScripts.getScripts === 'function')
+          ? await api.userScripts.getScripts().catch(() => [])
+          : [];
+        return {
+          ok: true,
+          supported: Boolean(api.userScripts || (api.permissions && api.permissions.request)),
+          granted: Boolean(hasPerm),
+          registeredCount: registered.filter((s) => s && String(s.id || '').startsWith('dueblocker-us-')).length
+        };
+      }
       case 'wblock:learn:get': {
         if (!learner) return { ok: false };
         await refreshCachedLearning();
@@ -1695,6 +1831,7 @@
   // Initial sync on worker/script start
   setupContextMenu();
   syncBrowserRules();
+  syncImportedUserscripts();
   maybeAutoSyncThreatFeeds();
 
   // In Chromium MV3 service worker, load full BPC v4.4.9.2 background after DueBlocker handlers register

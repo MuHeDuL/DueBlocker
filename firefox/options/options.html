@@ -14,7 +14,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>DueBlocker</h1>
-            <span class="version-badge" id="extVersion">v2.3.7</span>
+            <span class="version-badge" id="extVersion">v2.4.0</span>
           </div>
           <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
@@ -63,6 +63,11 @@
           <span>Filter Lists &amp; Import</span>
           <span class="nav-count" id="customFiltersBadge">0</span>
         </button>
+        <button class="nav-item" data-tab="userscripts">
+          <span class="nav-dot dot-teal"></span>
+          <span>Userscripts</span>
+          <span class="nav-count" id="userscriptsBadge">0</span>
+        </button>
         <button class="nav-item" data-tab="paywall">
           <span class="nav-dot dot-amber"></span>
           <span>Paywall &amp; Popups</span>
@@ -81,7 +86,7 @@
       <div class="sidebar-foot">
         <div class="foot-pill">
           <span class="pulse-dot"></span>
-          <span>30,000+ DNR · BPC v4.4.9.2</span>
+          <span>30,000+ DNR · uBO · Userscripts</span>
         </div>
         <div class="foot-note">Zero telemetry · All settings stay on your device</div>
       </div>
@@ -539,6 +544,21 @@
             <div class="summary-chip"><span>Imported Lists</span><strong id="sumListCount">0</strong></div>
           </div>
 
+          <div class="card" data-search="ublock origin filter catalog easylist adguard hagezi cookie notices annoyances">
+            <div class="card-head-row">
+              <div>
+                <h3>uBlock Origin Filter Catalog</h3>
+                <p class="desc">Check any official uBlock Origin, EasyList, AdGuard, Cookie Notice, or HaGeZi list to fetch and activate it automatically.</p>
+              </div>
+              <div class="preset-buttons">
+                <input type="search" id="uboCatalogSearch" class="bpc-search-input" placeholder="Search filter lists..." />
+                <button id="uboDefaultsBtn" class="btn btn-sm btn-primary">Enable uBO Defaults</button>
+                <button id="uboExpandAllBtn" class="btn btn-sm btn-outline">Expand All</button>
+              </div>
+            </div>
+            <div id="uboCatalogContainer" class="ubo-catalog"></div>
+          </div>
+
           <div class="two-col">
             <div class="card" data-search="import filter file drop txt list hosts json">
               <h3>Import Filter File</h3>
@@ -559,6 +579,14 @@
               <div class="domain-adder">
                 <input type="url" id="filterUrlInput" placeholder="https://example.com/filters.txt" autocomplete="off" />
                 <button id="importUrlBtn" class="btn btn-sm btn-primary">Fetch &amp; Import</button>
+              </div>
+              <div class="preset-row">
+                <span class="preset-label">uBlock Origin:</span>
+                <button id="importUboBundleBtn" class="chip-btn" style="border-color:#3b82f6;color:#93c5fd;font-weight:600;">+ Import All uBlock Lists</button>
+                <button class="chip-btn" data-preset-name="uBlock filters – Ads" data-preset-url="https://ublockorigin.github.io/uAssets/filters/filters.txt">uBO Ads</button>
+                <button class="chip-btn" data-preset-name="uBlock filters – Quick fixes" data-preset-url="https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt">uBO Quick Fixes</button>
+                <button class="chip-btn" data-preset-name="uBlock filters – Privacy" data-preset-url="https://ublockorigin.github.io/uAssets/filters/privacy.txt">uBO Privacy</button>
+                <button class="chip-btn" data-preset-name="uBlock filters – Annoyances" data-preset-url="https://ublockorigin.github.io/uAssets/filters/annoyances.txt">uBO Annoyances</button>
               </div>
               <div class="preset-row">
                 <span class="preset-label">Quick fill:</span>
@@ -592,6 +620,88 @@
               </div>
             </div>
             <textarea id="myFiltersTextarea" class="code-area" rows="8" placeholder="! Example rules:&#10;||ads.example.com^&#10;@@||allowed.example.com^&#10;example.com##.promo-banner&#10;0.0.0.0 tracker.example.net"></textarea>
+          </div>
+        </section>
+
+        <!-- USERSCRIPTS MANAGER -->
+        <section class="panel-group" data-section="userscripts">
+          <div class="section-head">
+            <div>
+              <h2>Userscripts Manager</h2>
+              <p>Import <code>.user.js</code> scripts from file, URL, GreasyFork, or editor. Stored in <code>storage.local</code> and executed via the sandboxed MV3 <code>userScripts</code> API.</p>
+            </div>
+            <div class="preset-buttons">
+              <button id="usGrantPermBtn" class="btn btn-sm btn-primary" hidden>Enable Userscripts Engine</button>
+              <button id="usUpdateAllBtn" class="btn btn-sm btn-outline">Update URL Scripts</button>
+              <button id="usSyncBtn" class="btn btn-sm btn-outline">Re-Sync Scripts</button>
+            </div>
+          </div>
+
+          <div class="filter-summary-bar">
+            <div class="summary-chip"><span>Userscripts API</span><strong id="usPermStatus">Checking...</strong></div>
+            <div class="summary-chip"><span>Installed Scripts</span><strong id="usInstalledCount">0</strong></div>
+            <div class="summary-chip"><span>Active Registered</span><strong id="usRegisteredCount">0</strong></div>
+          </div>
+
+          <div class="card">
+            <div class="toggle-list">
+              <label class="toggle-row" data-search="userscripts engine user.js greasyfork tampermonkey gm">
+                <div class="t-meta">
+                  <span class="t-title">Enable Userscripts Execution</span>
+                  <span class="t-desc">Runs enabled .user.js scripts with @match, @include, @exclude, @run-at, GM_addStyle, GM_getValue/setValue, and SSRF-guarded GM_xmlhttpRequest</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="userscriptsEnabled" /><span class="slider"></span></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="card" data-search="import userscript file user.js">
+              <h3>Import <code>.user.js</code> File</h3>
+              <p class="desc">Drop or select any Tampermonkey / Violentmonkey userscript (<code>.user.js</code> or <code>.js</code>).</p>
+              <div id="usDropZone" class="drop-zone">
+                <div class="drop-title">Drop .user.js file here or click to browse</div>
+                <div class="drop-sub">Supports @match, @include, @exclude, @run-at, @noframes &amp; GM_* APIs</div>
+                <input type="file" id="usFileInput" accept=".js,.user.js,text/javascript,application/javascript" hidden />
+              </div>
+            </div>
+
+            <div class="card" data-search="import userscript url greasyfork github">
+              <h3>Import Userscript from URL</h3>
+              <p class="desc">Fetch a raw <code>.user.js</code> URL or GreasyFork/SleazyFork script page.</p>
+              <div class="domain-adder" style="margin-bottom: 8px;">
+                <input type="url" id="usUrlInput" placeholder="https://raw.githubusercontent.com/.../script.user.js" autocomplete="off" />
+                <button id="usImportUrlBtn" class="btn btn-sm btn-primary">Fetch &amp; Install</button>
+              </div>
+              <div class="preset-row">
+                <span class="preset-label">Quick install:</span>
+                <button id="usPresetAntiAdblockBtn" class="chip-btn" style="border-color:#3b82f6;color:#93c5fd;font-weight:600;">+ Anti-AdBlocker Off (GreasyFork #397070)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" data-search="installed userscripts toggle edit remove">
+            <div class="card-head-row">
+              <div>
+                <h3>Installed Userscripts</h3>
+                <p class="desc">Toggle, edit, update from source URL, or remove installed userscripts.</p>
+              </div>
+            </div>
+            <div id="usListContainer" class="list-stack"></div>
+          </div>
+
+          <div class="card" data-search="create edit userscript code editor">
+            <div class="card-head-row">
+              <div>
+                <h3 id="usEditorHeading">Create / Edit Userscript</h3>
+                <p class="desc">Paste or edit full <code>==UserScript==</code> source code below.</p>
+              </div>
+              <div class="preset-buttons">
+                <button id="usNewBtn" class="btn btn-sm btn-ghost">New Script</button>
+                <button id="usSaveEditorBtn" class="btn btn-sm btn-primary">Save &amp; Enable Script</button>
+              </div>
+            </div>
+            <textarea id="usEditorTextarea" class="code-area" rows="10" placeholder="// ==UserScript==&#10;// @name         My Custom Script&#10;// @match        *://*.example.com/*&#10;// @grant        GM_addStyle&#10;// ==/UserScript==&#10;&#10;GM_addStyle('body { outline: 1px solid lime; }');"></textarea>
           </div>
         </section>
 
@@ -793,6 +903,8 @@
   <script src="../shared/config.js"></script>
   <script src="../shared/learning-engine.js"></script>
   <script src="../shared/filter-engine.js"></script>
+  <script src="../shared/ubo-catalog.js"></script>
+  <script src="../shared/userscript-engine.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

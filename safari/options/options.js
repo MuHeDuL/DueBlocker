@@ -4,6 +4,7 @@
   const { api, STORAGE_KEY, getSettings, saveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
   const learner = globalThis.WBlockLearningEngine;
   const filtersApi = globalThis.WBlockFilters || null;
+  const usApi = globalThis.WBlockUserscripts || null;
 
   const statusMsg = document.getElementById('statusMsg');
   const extVersion = document.getElementById('extVersion');
@@ -58,6 +59,8 @@
   const syncFeedsNowBtn = document.getElementById('syncFeedsNowBtn');
   const clearAllLearningBtn = document.getElementById('clearAllLearningBtn');
   const learnedThreatsList = document.getElementById('learnedThreatsList');
+  let userscriptsStore = { scripts: [] };
+  let editingUserscriptId = null;
   const learnedAdRulesList = document.getElementById('learnedAdRulesList');
   const reputationList = document.getElementById('reputationList');
   const customFiltersBadge = document.getElementById('customFiltersBadge');
@@ -423,6 +426,7 @@
 
     installedListsContainer.innerHTML = '';
     const lists = filterStore.lists || [];
+    renderUboCatalog();
     if (!lists.length) {
       const empty = document.createElement('div');
       empty.className = 'desc';
@@ -541,6 +545,229 @@
       installedListsContainer.appendChild(row);
     }
   };
+
+  // --- uBlock Origin Categorized Filter Catalog ---
+  const uboCatalogContainer = document.getElementById('uboCatalogContainer');
+  const uboCatalogSearch = document.getElementById('uboCatalogSearch');
+  const uboDefaultsBtn = document.getElementById('uboDefaultsBtn');
+  const uboExpandAllBtn = document.getElementById('uboExpandAllBtn');
+  const importUboBundleBtn = document.getElementById('importUboBundleBtn');
+  const uboCatalogData = Array.isArray(globalThis.UBO_FILTER_CATALOG) ? globalThis.UBO_FILTER_CATALOG : [];
+  let uboAllExpanded = false;
+
+  const findStoredListByUrl = (url) => (filterStore.lists || []).find((l) => l.sourceUrl === url) || null;
+
+  const fetchAndEnableCatalogItem = async (item) => {
+    const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: item.url }).catch(() => null);
+    if (!res || !res.ok || !res.text) {
+      throw new Error((res && res.error) || 'Network error');
+    }
+    const parsed = filtersApi.parseFilterText(res.text);
+    const totalValid = parsed.stats.networkBlock + parsed.stats.networkAllow + parsed.stats.cosmetic;
+    if (totalValid === 0) {
+      throw new Error('No supported rules found');
+    }
+    const existingIdx = (filterStore.lists || []).findIndex((l) => l.sourceUrl === item.url);
+    const entry = {
+      id: existingIdx >= 0 ? filterStore.lists[existingIdx].id : `ubo_${item.id}`,
+      name: item.name,
+      sourceType: 'url',
+      sourceUrl: item.url,
+      enabled: true,
+      rawText: res.text,
+      updatedAt: Date.now(),
+      stats: parsed.stats
+    };
+    if (!Array.isArray(filterStore.lists)) filterStore.lists = [];
+    if (existingIdx >= 0) filterStore.lists[existingIdx] = entry;
+    else filterStore.lists.push(entry);
+    return entry;
+  };
+
+  function renderUboCatalog() {
+    if (!uboCatalogContainer || !filtersApi) return;
+    const q = (uboCatalogSearch ? uboCatalogSearch.value : '').trim().toLowerCase();
+    uboCatalogContainer.innerHTML = '';
+
+    for (const group of uboCatalogData) {
+      const matching = group.lists.filter((item) => {
+        if (!q) return true;
+        return item.name.toLowerCase().includes(q) || group.title.toLowerCase().includes(q) || item.url.toLowerCase().includes(q);
+      });
+      if (matching.length === 0) continue;
+
+      let activeInGroup = 0;
+      for (const item of group.lists) {
+        const st = findStoredListByUrl(item.url);
+        if (st && st.enabled !== false) activeInGroup++;
+      }
+
+      const details = document.createElement('details');
+      details.className = 'ubo-group';
+      if (q || uboAllExpanded || group.open || activeInGroup > 0) details.open = true;
+
+      const summary = document.createElement('summary');
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'ubo-group-title';
+      titleSpan.textContent = group.title;
+      const countSpan = document.createElement('span');
+      countSpan.className = 'ubo-group-count' + (activeInGroup > 0 ? ' has-active' : '');
+      countSpan.textContent = `${activeInGroup}/${group.lists.length} active`;
+      summary.appendChild(titleSpan);
+      summary.appendChild(countSpan);
+      details.appendChild(summary);
+
+      const body = document.createElement('div');
+      body.className = 'ubo-group-body';
+
+      for (const item of matching) {
+        const stored = findStoredListByUrl(item.url);
+        const row = document.createElement('div');
+        row.className = 'ubo-row';
+
+        const left = document.createElement('label');
+        left.className = 'ubo-row-left';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = Boolean(stored && stored.enabled !== false);
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'ubo-row-name';
+        nameSpan.textContent = item.name;
+        left.appendChild(cb);
+        left.appendChild(nameSpan);
+
+        const right = document.createElement('div');
+        right.className = 'ubo-row-right';
+        const statusTag = document.createElement('span');
+        statusTag.className = 'ubo-status-tag';
+        if (stored && stored.stats) {
+          const net = (stored.stats.networkBlock || 0) + (stored.stats.networkAllow || 0);
+          statusTag.textContent = `${formatNum(net)} net · ${formatNum(stored.stats.cosmetic || 0)} cos`;
+          right.appendChild(statusTag);
+        } else if (item.defaultOn) {
+          statusTag.textContent = 'uBO Default';
+          right.appendChild(statusTag);
+        }
+
+        if (stored) {
+          const refBtn = document.createElement('button');
+          refBtn.type = 'button';
+          refBtn.className = 'btn btn-xs btn-outline';
+          refBtn.textContent = 'Update';
+          refBtn.addEventListener('click', async () => {
+            refBtn.disabled = true;
+            refBtn.textContent = '...';
+            try {
+              await fetchAndEnableCatalogItem(item);
+              filterStore = await filtersApi.saveFilterStore(filterStore);
+              await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+              renderFilters();
+              showStatus(`Updated "${item.name}".`);
+            } catch (err) {
+              showStatus(`Failed to update "${item.name}": ${err.message}`, true);
+              refBtn.disabled = false;
+              refBtn.textContent = 'Update';
+            }
+          });
+          right.appendChild(refBtn);
+        }
+
+        cb.addEventListener('change', async () => {
+          const current = findStoredListByUrl(item.url);
+          if (cb.checked) {
+            if (current) {
+              current.enabled = true;
+              filterStore = await filtersApi.saveFilterStore(filterStore);
+              const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
+              renderFilters();
+              const active = syncRes && typeof syncRes.activeRules === 'number' ? ` (${formatNum(syncRes.activeRules)} DNR active)` : '';
+              showStatus(`Enabled "${item.name}"${active}.`);
+            } else {
+              cb.disabled = true;
+              statusTag.textContent = 'Fetching...';
+              if (!statusTag.isConnected) right.appendChild(statusTag);
+              try {
+                const entry = await fetchAndEnableCatalogItem(item);
+                filterStore = await filtersApi.saveFilterStore(filterStore);
+                const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
+                renderFilters();
+                const net = (entry.stats.networkBlock || 0) + (entry.stats.networkAllow || 0);
+                showStatus(`Enabled "${item.name}" (${formatNum(net)} net, ${formatNum(entry.stats.cosmetic || 0)} cos${syncRes && typeof syncRes.activeRules === 'number' ? ` · ${formatNum(syncRes.activeRules)} DNR` : ''}).`);
+              } catch (err) {
+                cb.checked = false;
+                cb.disabled = false;
+                statusTag.textContent = 'Failed';
+                showStatus(`Could not load "${item.name}": ${err.message}`, true);
+              }
+            }
+          } else if (current) {
+            current.enabled = false;
+            filterStore = await filtersApi.saveFilterStore(filterStore);
+            await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+            renderFilters();
+            showStatus(`Disabled "${item.name}".`);
+          }
+        });
+
+        row.appendChild(left);
+        row.appendChild(right);
+        body.appendChild(row);
+      }
+
+      details.appendChild(body);
+      uboCatalogContainer.appendChild(details);
+    }
+  }
+
+  if (uboCatalogSearch) uboCatalogSearch.addEventListener('input', renderUboCatalog);
+  if (uboExpandAllBtn) {
+    uboExpandAllBtn.addEventListener('click', () => {
+      uboAllExpanded = !uboAllExpanded;
+      uboExpandAllBtn.textContent = uboAllExpanded ? 'Collapse All' : 'Expand All';
+      renderUboCatalog();
+    });
+  }
+  const enableCatalogListsBatch = async (listsToLoad, btnEl) => {
+    if (!filtersApi || !listsToLoad.length) return;
+    if (btnEl) btnEl.disabled = true;
+    const orig = btnEl ? btnEl.textContent : '';
+    let okCount = 0;
+    const CONCURRENCY = 4;
+    for (let i = 0; i < listsToLoad.length; i += CONCURRENCY) {
+      const batch = listsToLoad.slice(i, i + CONCURRENCY);
+      if (btnEl) btnEl.textContent = `Loading ${Math.min(i + batch.length, listsToLoad.length)}/${listsToLoad.length}...`;
+      await Promise.all(batch.map(async (item) => {
+        const existing = findStoredListByUrl(item.url);
+        if (existing) {
+          existing.enabled = true;
+          okCount++;
+        } else {
+          try {
+            await fetchAndEnableCatalogItem(item);
+            okCount++;
+          } catch (_) {}
+        }
+      }));
+    }
+    filterStore = await filtersApi.saveFilterStore(filterStore);
+    const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
+    renderFilters();
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = orig;
+    }
+    const active = syncRes && typeof syncRes.activeRules === 'number' ? ` · ${formatNum(syncRes.activeRules)} DNR rules active` : '';
+    showStatus(`Enabled ${okCount}/${listsToLoad.length} uBlock lists${active}.`);
+  };
+  if (uboDefaultsBtn) {
+    uboDefaultsBtn.addEventListener('click', () => enableCatalogListsBatch(uboCatalogData.flatMap((g) => g.lists).filter((l) => l.defaultOn), uboDefaultsBtn));
+  }
+  if (importUboBundleBtn) {
+    importUboBundleBtn.addEventListener('click', () => {
+      const coreGroup = uboCatalogData.find((g) => g.id === 'builtin');
+      if (coreGroup) enableCatalogListsBatch(coreGroup.lists, importUboBundleBtn);
+    });
+  }
 
   const addFilterList = async ({ name, rawText, sourceType, sourceUrl = '' }) => {
     if (!filtersApi) return;
@@ -1014,6 +1241,7 @@
       schemaVersion: settings.schemaVersion || 2,
       settings,
       customFilters: filterStore,
+      userscripts: userscriptsStore,
       bpc: bpcRes && bpcRes.ok ? {
         sitesCustom: bpcRes.sitesCustom || {},
         sitesExcluded: bpcRes.sitesExcluded || []
@@ -1041,6 +1269,10 @@
         if (filtersApi && parsed.customFilters) {
           filterStore = await filtersApi.saveFilterStore(parsed.customFilters);
           await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
+        }
+        if (usApi && parsed.userscripts) {
+          userscriptsStore = await usApi.saveUserscriptsStore(parsed.userscripts);
+          await api.runtime.sendMessage({ action: 'wblock:userscripts:sync' }).catch(() => {});
         }
         if (parsed.bpc) {
           if (parsed.bpc.sitesCustom) {
@@ -1331,17 +1563,291 @@
         renderFilters();
       });
     }
+    if (area === 'local' && usApi && changes[usApi.USERSCRIPTS_STORAGE_KEY]) {
+      usApi.getUserscriptsStore().then((next) => {
+        userscriptsStore = next;
+        renderUserscripts();
+        refreshUserscriptsStatus();
+      });
+    }
   });
 
+  // --- Userscripts Manager ---
+  const usGrantPermBtn = document.getElementById('usGrantPermBtn');
+  const usUpdateAllBtn = document.getElementById('usUpdateAllBtn');
+  const usSyncBtn = document.getElementById('usSyncBtn');
+  const usPermStatus = document.getElementById('usPermStatus');
+  const usInstalledCount = document.getElementById('usInstalledCount');
+  const usRegisteredCount = document.getElementById('usRegisteredCount');
+  const userscriptsBadge = document.getElementById('userscriptsBadge');
+  const usDropZone = document.getElementById('usDropZone');
+  const usFileInput = document.getElementById('usFileInput');
+  const usUrlInput = document.getElementById('usUrlInput');
+  const usImportUrlBtn = document.getElementById('usImportUrlBtn');
+  const usPresetAntiAdblockBtn = document.getElementById('usPresetAntiAdblockBtn');
+  const usListContainer = document.getElementById('usListContainer');
+  const usEditorHeading = document.getElementById('usEditorHeading');
+  const usEditorTextarea = document.getElementById('usEditorTextarea');
+  const usNewBtn = document.getElementById('usNewBtn');
+  const usSaveEditorBtn = document.getElementById('usSaveEditorBtn');
+
+  async function refreshUserscriptsStatus() {
+    const res = await api.runtime.sendMessage({ action: 'wblock:userscripts:status' }).catch(() => null);
+    if (usInstalledCount) usInstalledCount.textContent = String((userscriptsStore.scripts || []).length);
+    if (userscriptsBadge) userscriptsBadge.textContent = String((userscriptsStore.scripts || []).length);
+    if (usRegisteredCount) usRegisteredCount.textContent = String((res && res.registeredCount) || 0);
+    if (usPermStatus) {
+      if (!res || !res.supported) usPermStatus.textContent = 'Unavailable in browser';
+      else usPermStatus.textContent = res.granted ? 'Granted (Active)' : 'Permission Needed';
+    }
+    if (usGrantPermBtn) {
+      usGrantPermBtn.hidden = Boolean(!res || !res.supported || res.granted);
+    }
+  }
+
+  function renderUserscripts() {
+    if (!usListContainer || !usApi) return;
+    usListContainer.innerHTML = '';
+    const list = userscriptsStore.scripts || [];
+    if (usInstalledCount) usInstalledCount.textContent = String(list.length);
+    if (userscriptsBadge) userscriptsBadge.textContent = String(list.length);
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'desc';
+      empty.style.marginBottom = '0';
+      empty.textContent = 'No userscripts installed yet. Drop a .user.js file above, fetch from GreasyFork/URL, or write one below.';
+      usListContainer.appendChild(empty);
+      return;
+    }
+
+    for (const script of list) {
+      const row = document.createElement('div');
+      row.className = 'list-item-row';
+
+      const toggleLabel = document.createElement('label');
+      toggleLabel.className = 'switch';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = script.enabled !== false;
+      const slider = document.createElement('span');
+      slider.className = 'slider';
+      toggleLabel.appendChild(cb);
+      toggleLabel.appendChild(slider);
+
+      cb.addEventListener('change', async () => {
+        script.enabled = cb.checked;
+        userscriptsStore = await usApi.saveUserscriptsStore(userscriptsStore);
+        await api.runtime.sendMessage({ action: 'wblock:userscripts:sync' }).catch(() => {});
+        renderUserscripts();
+        refreshUserscriptsStatus();
+        showStatus(`${cb.checked ? 'Enabled' : 'Disabled'} userscript "${script.name}".`);
+      });
+
+      const meta = document.createElement('div');
+      meta.className = 'item-meta';
+      const title = document.createElement('div');
+      title.className = 'item-title';
+      title.textContent = `${script.name || 'Untitled'} ${script.version ? `v${script.version}` : ''}`.trim();
+      const sub = document.createElement('div');
+      sub.className = 'item-sub';
+      const matchesTxt = Array.isArray(script.matches) && script.matches.length ? script.matches.slice(0, 2).join(', ') : '*://*/*';
+      sub.textContent = `${matchesTxt}${script.sourceUrl ? ' · ' + script.sourceUrl : ''}`;
+      meta.appendChild(title);
+      meta.appendChild(sub);
+
+      const actions = document.createElement('div');
+      actions.className = 'item-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'btn btn-xs btn-outline';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => {
+        editingUserscriptId = script.id;
+        if (usEditorHeading) usEditorHeading.textContent = `Editing: ${script.name}`;
+        if (usEditorTextarea) usEditorTextarea.value = script.code || '';
+      });
+      actions.appendChild(editBtn);
+
+      if (script.sourceUrl) {
+        const upBtn = document.createElement('button');
+        upBtn.className = 'btn btn-xs btn-outline';
+        upBtn.textContent = 'Update';
+        upBtn.addEventListener('click', async () => {
+          upBtn.disabled = true;
+          const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: script.sourceUrl }).catch(() => null);
+          upBtn.disabled = false;
+          if (!res || !res.ok || !res.text) {
+            showStatus(`Failed to update "${script.name}".`, true);
+            return;
+          }
+          await upsertUserscript({ code: res.text, fallbackName: script.name, sourceUrl: script.sourceUrl, existingId: script.id });
+        });
+        actions.appendChild(upBtn);
+      }
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-xs btn-danger-outline';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', async () => {
+        userscriptsStore.scripts = userscriptsStore.scripts.filter((s) => s.id !== script.id);
+        if (editingUserscriptId === script.id) {
+          editingUserscriptId = null;
+          if (usEditorHeading) usEditorHeading.textContent = 'Create / Edit Userscript';
+          if (usEditorTextarea) usEditorTextarea.value = '';
+        }
+        userscriptsStore = await usApi.saveUserscriptsStore(userscriptsStore);
+        await api.runtime.sendMessage({ action: 'wblock:userscripts:sync' }).catch(() => {});
+        renderUserscripts();
+        refreshUserscriptsStatus();
+        showStatus(`Removed userscript "${script.name}".`);
+      });
+      actions.appendChild(delBtn);
+
+      row.appendChild(toggleLabel);
+      row.appendChild(meta);
+      row.appendChild(actions);
+      usListContainer.appendChild(row);
+    }
+  }
+
+  async function upsertUserscript({ code, fallbackName, sourceUrl = '', existingId = null }) {
+    if (!usApi) return;
+    if (!String(code || '').trim()) {
+      showStatus('Userscript code cannot be empty.', true);
+      return;
+    }
+    const meta = usApi.parseUserscriptMetadata(code, fallbackName || 'Custom Userscript');
+    let idx = existingId ? userscriptsStore.scripts.findIndex((s) => s.id === existingId) : -1;
+    if (idx < 0 && sourceUrl) idx = userscriptsStore.scripts.findIndex((s) => s.sourceUrl === sourceUrl);
+    if (idx < 0) idx = userscriptsStore.scripts.findIndex((s) => s.name === meta.name);
+    const entry = {
+      id: idx >= 0 ? userscriptsStore.scripts[idx].id : `us_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: meta.name,
+      version: meta.version,
+      description: meta.description,
+      matches: meta.matches,
+      sourceUrl: sourceUrl || (idx >= 0 ? userscriptsStore.scripts[idx].sourceUrl || '' : ''),
+      enabled: idx >= 0 ? userscriptsStore.scripts[idx].enabled !== false : true,
+      code,
+      updatedAt: Date.now()
+    };
+    if (idx >= 0) userscriptsStore.scripts[idx] = entry;
+    else userscriptsStore.scripts.unshift(entry);
+    userscriptsStore = await usApi.saveUserscriptsStore(userscriptsStore);
+    const syncRes = await api.runtime.sendMessage({ action: 'wblock:userscripts:sync' }).catch(() => null);
+    renderUserscripts();
+    await refreshUserscriptsStatus();
+    if (syncRes && syncRes.permissionMissing) {
+      showStatus(`Saved "${entry.name}". Click "Enable Userscripts Engine" above to activate execution.`);
+    } else {
+      showStatus(`Saved "${entry.name}" (${(syncRes && syncRes.activeScripts) || 0} active).`);
+    }
+  }
+
+  if (usGrantPermBtn) {
+    usGrantPermBtn.addEventListener('click', async () => {
+      try {
+        const granted = await api.permissions.request({ permissions: ['userScripts'] });
+        if (granted) {
+          const syncRes = await api.runtime.sendMessage({ action: 'wblock:userscripts:sync' }).catch(() => null);
+          await refreshUserscriptsStatus();
+          showStatus(`Userscripts engine enabled (${(syncRes && syncRes.activeScripts) || 0} script(s) active).`);
+        } else {
+          showStatus('Userscripts permission was not granted.', true);
+        }
+      } catch (err) {
+        showStatus('Could not request userScripts permission: ' + (err && err.message ? err.message : err), true);
+      }
+    });
+  }
+  if (usDropZone && usFileInput) {
+    usDropZone.addEventListener('click', () => usFileInput.click());
+    usDropZone.addEventListener('dragover', (e) => { e.preventDefault(); usDropZone.classList.add('drag-over'); });
+    usDropZone.addEventListener('dragleave', () => usDropZone.classList.remove('drag-over'));
+    usDropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      usDropZone.classList.remove('drag-over');
+      for (const file of e.dataTransfer.files || []) {
+        await upsertUserscript({ code: await file.text(), fallbackName: file.name.replace(/\.user\.js$|\.js$/i, '') });
+      }
+    });
+    usFileInput.addEventListener('change', async () => {
+      for (const file of usFileInput.files || []) {
+        await upsertUserscript({ code: await file.text(), fallbackName: file.name.replace(/\.user\.js$|\.js$/i, '') });
+      }
+      usFileInput.value = '';
+    });
+  }
+  const importUserscriptFromUrl = async (rawUrl) => {
+    const url = usApi && usApi.resolveUserscriptUrl ? usApi.resolveUserscriptUrl(rawUrl) : rawUrl;
+    if (!url) { showStatus('Enter a userscript URL first.', true); return; }
+    const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url }).catch(() => null);
+    if (!res || !res.ok || !res.text) {
+      showStatus(`Failed to fetch userscript: ${(res && res.error) || 'Network error'}`, true);
+      return;
+    }
+    await upsertUserscript({ code: res.text, fallbackName: url.split('/').pop(), sourceUrl: url });
+  };
+  if (usImportUrlBtn && usUrlInput) {
+    usImportUrlBtn.addEventListener('click', () => importUserscriptFromUrl(usUrlInput.value.trim()));
+  }
+  if (usPresetAntiAdblockBtn) {
+    usPresetAntiAdblockBtn.addEventListener('click', () => importUserscriptFromUrl('https://greasyfork.org/en/scripts/397070'));
+  }
+  if (usNewBtn) {
+    usNewBtn.addEventListener('click', () => {
+      editingUserscriptId = null;
+      if (usEditorHeading) usEditorHeading.textContent = 'Create / Edit Userscript';
+      if (usEditorTextarea) usEditorTextarea.value = '';
+    });
+  }
+  if (usSaveEditorBtn && usEditorTextarea) {
+    usSaveEditorBtn.addEventListener('click', () => upsertUserscript({ code: usEditorTextarea.value, existingId: editingUserscriptId }));
+  }
+  if (usSyncBtn) {
+    usSyncBtn.addEventListener('click', async () => {
+      const syncRes = await api.runtime.sendMessage({ action: 'wblock:userscripts:sync' }).catch(() => null);
+      await refreshUserscriptsStatus();
+      showStatus(`Userscripts synced (${(syncRes && syncRes.activeScripts) || 0} active).`);
+    });
+  }
+  if (usUpdateAllBtn) {
+    usUpdateAllBtn.addEventListener('click', async () => {
+      const urlScripts = (userscriptsStore.scripts || []).filter((s) => s.sourceUrl);
+      if (!urlScripts.length) { showStatus('No URL-based userscripts to update.'); return; }
+      let count = 0;
+      for (const s of urlScripts) {
+        const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: s.sourceUrl }).catch(() => null);
+        if (res && res.ok && res.text) {
+          const parsed = usApi.parseUserscriptMetadata(res.text, s.name);
+          s.code = res.text;
+          s.name = parsed.name;
+          s.version = parsed.version;
+          s.matches = parsed.matches;
+          s.updatedAt = Date.now();
+          count++;
+        }
+      }
+      userscriptsStore = await usApi.saveUserscriptsStore(userscriptsStore);
+      await api.runtime.sendMessage({ action: 'wblock:userscripts:sync' }).catch(() => {});
+      renderUserscripts();
+      refreshUserscriptsStatus();
+      showStatus(`Updated ${count}/${urlScripts.length} userscript(s).`);
+    });
+  }
+
   (async () => {
-    [settings, learningState, filterStore] = await Promise.all([
+    [settings, learningState, filterStore, userscriptsStore] = await Promise.all([
       getSettings(),
       learner ? learner.getLearning() : Promise.resolve(null),
-      filtersApi ? filtersApi.getFilterStore() : Promise.resolve({ lists: [], myFilters: '' })
+      filtersApi ? filtersApi.getFilterStore() : Promise.resolve({ lists: [], myFilters: '' }),
+      usApi ? usApi.getUserscriptsStore() : Promise.resolve({ scripts: [] })
     ]);
     render();
     renderLearning();
     renderFilters();
+    renderUserscripts();
+    refreshUserscriptsStatus();
     loadBpcState();
   })();
 })();
