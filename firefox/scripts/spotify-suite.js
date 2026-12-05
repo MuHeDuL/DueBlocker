@@ -11,7 +11,12 @@
     [data-testid="explore-premium-button"],
     header a[href*="/premium"],
     nav a[href*="/premium"],
+    a[href*="spotify.com/premium"],
     button[aria-label*="Upgrade to Premium" i],
+    button[aria-label*="Explore Premium" i],
+    a[aria-label*="Explore Premium" i],
+    button[title*="Upgrade to Premium" i],
+    button[title*="Explore Premium" i],
     [data-testid="billboard-ad"],
     [data-testid="ad-slot-container"],
     [data-testid="hpto-ad-container"],
@@ -27,6 +32,7 @@
   `;
 
   const UPSELL_MODAL_TEXT_RE = /(?:get\s+\d+\s+months?\s+of\s+premium|upgrade\s+to\s+premium|welcome\s+back\s+offer|miss\s+offline\s+listening|listen\s+anywhere\s+with\s+premium|try\s+premium\s+free|enjoy\s+ad-free\s+music|individual\s+plan\.\s*.*terms\s+and\s+conditions\s+apply)/i;
+  const UPSELL_BTN_TEXT_RE = /^(?:explore\s+premium|upgrade\s+to\s+premium|get\s+premium)$/i;
   const DISMISS_BTN_RE = /^(?:dismiss|not now|no thanks|maybe later|close)$/i;
 
   let settings = null;
@@ -62,6 +68,12 @@
 
   const dismissPremiumModals = () => {
     if (!isFeatureActive('spotifyCleanUi')) return;
+    for (const el of document.querySelectorAll('button, a')) {
+      const txt = (el.textContent || '').trim();
+      if (UPSELL_BTN_TEXT_RE.test(txt)) {
+        el.style.setProperty('display', 'none', 'important');
+      }
+    }
     const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"], [data-testid="modal-container"], .ReactModal__Overlay');
     for (const dialog of dialogs) {
       const text = (dialog.textContent || '').trim();
