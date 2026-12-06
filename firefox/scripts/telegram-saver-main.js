@@ -119,20 +119,13 @@
     };
   }
 
-  // --- 2. Right-click, Selection & Restricted Content Unlock ---
-  const STOP_BLOCKERS = ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart'];
-  for (const evtName of STOP_BLOCKERS) {
+  // --- 2. Right-click & Copy Unlock (never touch selectstart/dragstart/click so single-click open works) ---
+  for (const evtName of ['contextmenu', 'copy', 'cut']) {
     window.addEventListener(evtName, (e) => {
       if (!isUnlockEnabled()) return;
-      // Only unlock event propagation where restricted classes block native menu/copy
       const target = e.target && e.target.nodeType === 1 ? e.target : null;
       if (!target) return;
-      if (
-        evtName === 'contextmenu' ||
-        evtName === 'copy' ||
-        evtName === 'selectstart' ||
-        evtName === 'dragstart'
-      ) {
+      if (target.closest('.no-forwards, .no-selection, .media-viewer-whole, #MediaViewer, .bubble, .Message')) {
         e.stopPropagation();
       }
     }, true);
@@ -144,19 +137,6 @@
     if (mediaEl.hasAttribute('controlsList')) mediaEl.removeAttribute('controlsList');
     if (mediaEl.hasAttribute('disablePictureInPicture')) mediaEl.removeAttribute('disablePictureInPicture');
   };
-
-  if (typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype) {
-    const origSetAttr = Element.prototype.setAttribute;
-    Element.prototype.setAttribute = function (name, value) {
-      if (isUnlockEnabled() && (this.tagName === 'VIDEO' || this.tagName === 'AUDIO')) {
-        const lower = String(name || '').toLowerCase();
-        if (lower === 'controlslist' || lower === 'disablepictureinpicture') {
-          return;
-        }
-      }
-      return origSetAttr.apply(this, arguments);
-    };
-  }
 
   // --- 3. Filename, MIME & Stream Resolution Helpers ---
   const extFromMime = (mime) => {
@@ -262,8 +242,10 @@
       if (ct && !ct.includes('octet-stream')) mime = ct;
       const cr = resp.headers.get('content-range');
       if (cr) {
-        const m = cr.match(/\/(\d+)\s*$/);
-        if (m) totalSize = Number(m[1]) || totalSize;
+        const m = cr.match(/bytes\s+\d+-(\d+)\/(\d+|\*)/i);
+        if (m && m[2] && m[2] !== '*') {
+          totalSize = Number(m[2]) || totalSize;
+        }
       }
 
       const buf = await resp.arrayBuffer();
@@ -276,7 +258,8 @@
         if (offset >= totalSize) break;
       } else {
         emitProgress(requestId, Math.min(95, Math.round((offset / (offset + CHUNK * 2)) * 100)), 'Downloading');
-        if (resp.status === 200 || buf.byteLength < CHUNK) break;
+        // Never break early on 206 Partial Content when server returns smaller chunks (<512 KB) without totalSize
+        if (resp.status === 200 && !cr) break;
       }
     }
 
@@ -398,76 +381,148 @@
     }, 30000);
   };
 
+  const resolveSingleContainerMedia = async (containerEl, requestId, fallbackName = '', explicitUrl = '') => {
+    if (!containerEl && !explicitUrl) return { resolved: null, unbufferedVideo: false };
+    const video = containerEl ? (containerEl.matches('video') ? containerEl : containerEl.querySelector('video')) : null;
+    const hasVideoElem = Boolean(video);
+    const isVideoPlaceholder = Boolean(
+      containerEl &&
+      !hasVideoElem &&
+      !(explicitUrl && (explicitUrl.includes('/k/stream/') || explicitUrl.includes('/a/progressive/'))) &&
+      containerEl.querySelector('.video-time, .btn-icon.video-play, .icon-play')
+    );
+
+    let resolved = null;
+    if (explicitUrl && !isVideoPlaceholder) {
+      resolved = await resolveBlobFromUrl(explicitUrl, requestId, fallbackName);
+    }
+
+    if (!resolved && video) {
+      stripMediaLocks(video);
+      const vSrc = video.currentSrc || video.src || (video.querySelector('source') && video.querySelector('source').src) || '';
+      if (vSrc) resolved = await resolveBlobFromUrl(vSrc, requestId, fallbackName);
+    }
+
+    if (!resolved && containerEl) {
+      const audio = containerEl.matches('audio') ? containerEl : containerEl.querySelector('audio');
+      if (audio) {
+        stripMediaLocks(audio);
+        const aSrc = audio.currentSrc || audio.src || '';
+        if (aSrc) resolved = await resolveBlobFromUrl(aSrc, requestId, fallbackName || 'telegram_audio');
+      }
+    }
+
+    if (!resolved && containerEl && !isVideoPlaceholder) {
+      const imgs = Array.from(containerEl.matches('img') ? [containerEl] : containerEl.querySelectorAll('img'));
+      for (const img of imgs) {
+        if (!img || img.classList.contains('emoji') || img.closest('.avatar') || (img.naturalWidth > 0 && img.naturalWidth <= 48 && !containerEl.classList.contains('media-sticker-wrapper'))) continue;
+        const iSrc = img.currentSrc || img.src || '';
+        if (iSrc && !iSrc.startsWith('data:image/svg')) {
+          resolved = await resolveBlobFromUrl(iSrc, requestId, fallbackName || 'telegram_photo');
+          if (resolved) break;
+        }
+      }
+    }
+
+    if (!resolved && containerEl && !isVideoPlaceholder) {
+      const canvas = containerEl.matches('canvas') ? containerEl : containerEl.querySelector('canvas:not(.emoji)');
+      if (canvas && canvas.width > 40 && canvas.height > 40) {
+        const cb = await canvasToBlob(canvas);
+        if (cb && cb.size > 0) {
+          resolved = { blob: cb, fileName: sanitizeFilename(fallbackName, 'telegram_image', 'image/png') };
+        }
+      }
+    }
+
+    if (!resolved && containerEl) {
+      const link = containerEl.querySelector('a[href^="blob:"], a[href*="/k/stream/"], a[href*="/a/progressive/"]');
+      if (link && link.href) {
+        resolved = await resolveBlobFromUrl(link.href, requestId, fallbackName || link.download);
+      }
+    }
+
+    return { resolved, unbufferedVideo: Boolean(!resolved && isVideoPlaceholder) };
+  };
+
+  const getAlbumSlots = (rootEl) => {
+    if (!rootEl) return [];
+    const directAlbum = Array.from(rootEl.querySelectorAll('.album-item, .grouped-item, .GroupedMedia .media-inner, .Album .media-inner'));
+    if (directAlbum.length >= 2) return directAlbum;
+    // Also detect multiple independent photo/video attachments in a single message bubble
+    const multiMedia = Array.from(rootEl.querySelectorAll('.media-container-aspecter, .media-container')).filter((el, _, arr) =>
+      !arr.some((other) => other !== el && other.contains(el))
+    );
+    return multiMedia.length >= 2 ? multiMedia : [];
+  };
+
   const handleRequest = async (detail) => {
     const { requestId, action, targetToken, mediaUrl, fileName, textContent } = detail || {};
     const respond = (payload) => emitRes({ requestId, ...payload });
 
     try {
       const rootEl = targetToken ? document.querySelector(`[data-db-tg-token="${CSS.escape(targetToken)}"]`) : null;
-      let resolved = null;
+      const slots = getAlbumSlots(rootEl);
 
-      const hasVideoElem = rootEl ? Boolean(rootEl.matches('video') || rootEl.querySelector('video')) : false;
-      const isVideoPlaceholder = Boolean(
-        rootEl &&
-        !hasVideoElem &&
-        !mediaUrl.includes('/k/stream/') &&
-        !mediaUrl.includes('/a/progressive/') &&
-        rootEl.querySelector('.video-time, .btn-icon.video-play, .icon-play')
-      );
+      // Batch / Album resolution (1-click all photos & videos in a message)
+      if (slots.length >= 2) {
+        const batchResults = [];
+        const seenNames = new Set();
+        let unbufferedVideos = 0;
 
-      // Priority 1: explicit URL (video / audio / img / link)
-      if (mediaUrl && !isVideoPlaceholder) {
-        resolved = await resolveBlobFromUrl(mediaUrl, requestId, fileName);
-      }
-
-      // Priority 2: inspect target container DOM for video / audio / img / canvas
-      if (!resolved && rootEl) {
-        const video = rootEl.matches('video') ? rootEl : rootEl.querySelector('video');
-        if (video) {
-          stripMediaLocks(video);
-          const vSrc = video.currentSrc || video.src || (video.querySelector('source') && video.querySelector('source').src) || '';
-          if (vSrc) resolved = await resolveBlobFromUrl(vSrc, requestId, fileName);
-        }
-      }
-
-      if (!resolved && rootEl) {
-        const audio = rootEl.matches('audio') ? rootEl : rootEl.querySelector('audio');
-        if (audio) {
-          stripMediaLocks(audio);
-          const aSrc = audio.currentSrc || audio.src || '';
-          if (aSrc) resolved = await resolveBlobFromUrl(aSrc, requestId, fileName || 'telegram_audio');
-        }
-      }
-
-      if (!resolved && rootEl && !isVideoPlaceholder) {
-        const imgs = Array.from(rootEl.matches('img') ? [rootEl] : rootEl.querySelectorAll('img'));
-        for (const img of imgs) {
-          if (!img || img.classList.contains('emoji') || (img.naturalWidth > 0 && img.naturalWidth <= 48 && !rootEl.classList.contains('media-sticker-wrapper'))) continue;
-          const iSrc = img.currentSrc || img.src || '';
-          if (iSrc && !iSrc.startsWith('data:image/svg')) {
-            resolved = await resolveBlobFromUrl(iSrc, requestId, fileName || 'telegram_photo');
-            if (resolved) break;
+        for (let i = 0; i < slots.length; i++) {
+          emitProgress(requestId, Math.round(((i + 1) / slots.length) * 100), `Preparing ${i + 1}/${slots.length}`);
+          const baseName = fileName ? `${fileName}_${i + 1}` : `telegram_album_${i + 1}`;
+          const res = await resolveSingleContainerMedia(slots[i], requestId, baseName, '');
+          if (res.resolved && res.resolved.blob) {
+            let finalName = res.resolved.fileName;
+            if (seenNames.has(finalName)) {
+              finalName = finalName.replace(/(\.[a-z0-9]+)?$/i, `_${i + 1}$1`);
+            }
+            seenNames.add(finalName);
+            batchResults.push({ blob: res.resolved.blob, fileName: finalName });
+          } else if (res.unbufferedVideo) {
+            unbufferedVideos++;
           }
         }
-      }
 
-      if (!resolved && rootEl && !isVideoPlaceholder) {
-        const canvas = rootEl.matches('canvas') ? rootEl : rootEl.querySelector('canvas:not(.emoji)');
-        if (canvas && canvas.width > 40 && canvas.height > 40) {
-          const cb = await canvasToBlob(canvas);
-          if (cb && cb.size > 0) {
-            resolved = { blob: cb, fileName: sanitizeFilename(fileName, 'telegram_image', 'image/png') };
+        if (batchResults.length === 0) {
+          respond({
+            ok: false,
+            error: unbufferedVideos > 0
+              ? 'Open/play the video(s) inside this album once so Telegram buffers them, then try again.'
+              : 'Could not find buffered album items yet. Scroll or tap once and retry.'
+          });
+          return;
+        }
+
+        if (action === 'share' && navigator.canShare && navigator.share) {
+          const files = batchResults.map((r) => new File([r.blob], r.fileName, { type: r.blob.type || 'application/octet-stream' }));
+          if (navigator.canShare({ files })) {
+            await navigator.share({ files, text: textContent || undefined });
+            respond({ ok: true, mode: 'web-share-batch', count: files.length, unbufferedVideos });
+            return;
           }
         }
+
+        for (let i = 0; i < batchResults.length; i++) {
+          triggerBrowserSave(batchResults[i].blob, batchResults[i].fileName);
+          if (i < batchResults.length - 1) {
+            await new Promise((r) => setTimeout(r, 260));
+          }
+        }
+        respond({
+          ok: true,
+          mode: action === 'share' ? 'downloaded-batch-fallback' : 'downloaded-batch',
+          count: batchResults.length,
+          unbufferedVideos
+        });
+        return;
       }
 
-      // Priority 3: Check nested <a href="blob:..."> or matching named blob in registry
-      if (!resolved && rootEl) {
-        const link = rootEl.querySelector('a[href^="blob:"], a[href*="/k/stream/"], a[href*="/a/progressive/"]');
-        if (link && link.href) {
-          resolved = await resolveBlobFromUrl(link.href, requestId, fileName || link.download);
-        }
-      }
+      // Single media / Media Viewer / message resolution
+      const single = await resolveSingleContainerMedia(rootEl, requestId, fileName, mediaUrl);
+      const resolved = single.resolved;
+      const isVideoPlaceholder = single.unbufferedVideo;
 
       if (!resolved && isVideoPlaceholder) {
         respond({

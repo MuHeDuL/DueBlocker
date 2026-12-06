@@ -25,26 +25,36 @@
   const pendingReqs = new Map();
 
   const UNLOCK_CSS = `
-    .no-forwards,
-    .no-forwards *,
-    .no-selection,
-    .no-selection *,
-    .bubble,
-    .bubble *,
-    .Message,
-    .Message *,
-    .media-viewer-whole,
-    .media-viewer-whole *,
-    #MediaViewer,
-    #MediaViewer *,
-    .message {
+    .no-forwards .message,
+    .no-forwards .translatable-message,
+    .no-forwards .text-content,
+    .no-forwards .document-name,
+    .no-forwards .reply-subtitle,
+    .no-forwards .quote,
+    .no-selection .text-content,
+    .Message .text-content,
+    .media-viewer-caption {
       user-select: text !important;
       -webkit-user-select: text !important;
       -moz-user-select: text !important;
     }
+    .bubble img,
+    .bubble video,
+    .bubble .media-container,
+    .bubble .album-item,
+    .Message img,
+    .Message video,
+    .Message .media-inner,
+    .Message .album-item {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
   `;
 
   const UI_CSS = `
+    .db-tg-rel {
+      position: relative !important;
+    }
     .db-tg-msg-actions {
       display: inline-flex;
       align-items: center;
@@ -55,12 +65,15 @@
       z-index: 35;
       padding: 2px 4px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.86);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid rgba(56, 189, 248, 0.35);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
       opacity: 0;
       transition: opacity 0.14s ease;
-      pointer-events: auto;
+      pointer-events: none;
+    }
+    .db-tg-msg-actions .db-tg-btn {
+      pointer-events: none;
     }
     .bubble:hover > .db-tg-msg-actions,
     .bubble-content:hover > .db-tg-msg-actions,
@@ -70,6 +83,15 @@
     .db-tg-msg-actions:hover,
     .db-tg-msg-actions.is-always {
       opacity: 1;
+    }
+    .bubble:hover > .db-tg-msg-actions .db-tg-btn,
+    .bubble-content:hover > .db-tg-msg-actions .db-tg-btn,
+    .Message:hover .db-tg-msg-actions .db-tg-btn,
+    .document-container:hover .db-tg-msg-actions .db-tg-btn,
+    .Document:hover .db-tg-msg-actions .db-tg-btn,
+    .db-tg-msg-actions:hover .db-tg-btn,
+    .db-tg-msg-actions.is-always .db-tg-btn {
+      pointer-events: auto;
     }
     .db-tg-btn {
       appearance: none;
@@ -267,7 +289,13 @@
   };
 
   const extractMessageMeta = (container) => {
-    if (!container) return { mediaUrl: '', fileName: '', textContent: '', hasMedia: false };
+    if (!container) return { mediaUrl: '', fileName: '', textContent: '', hasMedia: false, mediaCount: 0 };
+    const albumSlots = container.querySelectorAll('.album-item, .grouped-item, .GroupedMedia .media-inner, .Album .media-inner');
+    const mediaContainers = Array.from(container.querySelectorAll('.media-container-aspecter, .media-container')).filter((el, _, arr) =>
+      !arr.some((other) => other !== el && other.contains(el))
+    );
+    const mediaCount = albumSlots.length >= 2 ? albumSlots.length : (mediaContainers.length >= 2 ? mediaContainers.length : 1);
+
     const video = container.querySelector('video');
     const audio = container.querySelector('audio');
     const docNameEl = container.querySelector('.document-name, .file-title, .title, [data-test-id="file-name"]');
@@ -278,14 +306,18 @@
     const textEl = container.querySelector('.message, .translatable-message, .text-content');
 
     const mediaUrl =
-      (video && (video.currentSrc || video.src)) ||
-      (audio && (audio.currentSrc || audio.src)) ||
-      (img && (img.currentSrc || img.src)) ||
-      '';
+      mediaCount > 1
+        ? ''
+        : (
+          (video && (video.currentSrc || video.src)) ||
+          (audio && (audio.currentSrc || audio.src)) ||
+          (img && (img.currentSrc || img.src)) ||
+          ''
+        );
     const fileName = docNameEl ? (docNameEl.textContent || '').trim() : '';
     const textContent = textEl ? (textEl.innerText || textEl.textContent || '').trim() : '';
-    const hasMedia = Boolean(video || audio || img || canvas || docNameEl || container.querySelector('.media-container, .attachment, .document-container, .Document, .Audio'));
-    return { mediaUrl, fileName, textContent, hasMedia };
+    const hasMedia = Boolean(video || audio || img || canvas || docNameEl || albumSlots.length > 0 || mediaContainers.length > 0 || container.querySelector('.attachment, .document-container, .Document, .Audio'));
+    return { mediaUrl, fileName, textContent, hasMedia, mediaCount: hasMedia ? mediaCount : 0 };
   };
 
   const runActionWithFeedback = async ({ action, targetEl, mediaUrl, fileName, textContent }) => {
@@ -300,7 +332,10 @@
       return;
     }
     incrementSavedStat();
-    if (res.mode === 'clipboard-text') {
+    if (res.mode === 'downloaded-batch' || res.mode === 'downloaded-batch-fallback' || res.mode === 'web-share-batch') {
+      const skippedNote = res.unbufferedVideos > 0 ? ` (${res.unbufferedVideos} video needed play/open first)` : '';
+      showToast(`${res.mode === 'web-share-batch' ? 'Shared' : 'Saved'} ${res.count || 0} item(s)!${skippedNote}`, false, 4200);
+    } else if (res.mode === 'clipboard-text') {
       showToast('Message text copied to clipboard!');
     } else if (res.mode === 'clipboard-image') {
       showToast(`Copied image (${res.fileName || 'photo'}) to clipboard!`);
@@ -401,7 +436,7 @@
 
       box.setAttribute(ATTR_DONE, '1');
       if (getComputedStyle(box).position === 'static') {
-        box.style.position = 'relative';
+        box.classList.add('db-tg-rel');
       }
 
       const actions = document.createElement('div');
@@ -414,8 +449,8 @@
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
         saveBtn.className = 'db-tg-btn';
-        saveBtn.textContent = '⬇ Save';
-        saveBtn.title = 'Save video, photo, audio, or file';
+        saveBtn.textContent = meta.mediaCount > 1 ? `⬇ All (${meta.mediaCount})` : '⬇ Save';
+        saveBtn.title = meta.mediaCount > 1 ? `Download all ${meta.mediaCount} items in this message` : 'Save video, photo, audio, or file';
         saveBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();

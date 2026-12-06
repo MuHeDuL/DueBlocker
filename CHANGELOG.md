@@ -2,6 +2,14 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.7] — 2026-12-06
+
+### Fixed
+- **Telegram Web Single-Click Open, Full Video Range Fetch & 1-Click Album Batch Save (`src/scripts/telegram-saver-main.js`, `src/scripts/telegram-suite.js`):**
+  - Restored single-click media viewer opening by removing `selectstart` / `dragstart` event interception and `Element.prototype.setAttribute` override, restricting `user-select: text !important` exclusively to text elements (leaving `<img>`, `<video>`, `.media-container`, `.album-item` untouched), and keeping unhovered `.db-tg-msg-actions` `pointer-events: none`.
+  - Fixed truncated partial/"demo" video downloads caused by `206 Partial Content` responses returning chunks smaller than `512 KB` breaking early when `Content-Range` total length wasn't pre-parsed.
+  - Added 1-click **Batch / Album Save (`⬇ All (N)`)** and multi-file **Share** support (`getAlbumSlots`) for grouped photo & video messages on both Telegram Web K and Web A with `260ms` inter-download pacing.
+
 ## [2.4.6] — 2026-12-06
 
 ### Fixed
