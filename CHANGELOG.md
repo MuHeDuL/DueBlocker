@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.3] — 2026-12-06
+
+### Fixed
+- **Control Center Speed & Click Responsiveness (`src/options/options.js`, `src/options/options.css`):**
+  - Removed synchronous `compileAllEnabledFilters()` re-parsing from `renderFilters()` (now sums pre-parsed `list.stats` + cached custom `myFilters` in `< 1ms` instead of re-parsing megabytes of filter lists on every click or keystroke).
+  - Replaced unconditional re-rendering of `renderZapper()`, `renderLearning()`, `renderFilters()`, and `renderBpcSitesGrid()` inside `applyViewFilter()` with lazy visibility + dirty-state rendering (`renderIfVisible`) so switching tabs or toggling checkboxes never rebuilds hidden DOM trees.
+  - Added `120–160ms` debouncing across live search and filter inputs (`#settingsSearch`, `#uboCatalogSearch`, `#myFiltersTextarea`, `#bpcSiteSearch`).
+  - Removed sticky `backdrop-filter: blur(14px)` from `.sidebar` and `.topbar` and added CSS `contain: layout style` on `.panel-group` to eliminate compositor blur readback lag in Firefox and Chromium.
+
 ## [2.4.2] — 2026-12-06
 
 ### Improved

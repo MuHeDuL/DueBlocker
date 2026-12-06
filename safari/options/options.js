@@ -125,6 +125,69 @@
   let activeTab = getInitialActiveTab();
   let toastTimer = null;
 
+  const dirtySections = new Set(['sites', 'learning', 'filters', 'paywall', 'userscripts']);
+  const renderedQueries = { sites: null, learning: null, filters: null, paywall: null };
+  let myFiltersCache = { text: null, net: 0, cos: 0 };
+
+  const debounce = (fn, wait = 130) => {
+    let timer = null;
+    return (...args) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        fn(...args);
+      }, wait);
+    };
+  };
+
+  const getMyFiltersStats = (rawText) => {
+    const txt = String(rawText || '');
+    if (myFiltersCache.text === txt) return myFiltersCache;
+    if (!filtersApi || !txt.trim()) {
+      myFiltersCache = { text: txt, net: 0, cos: 0 };
+      return myFiltersCache;
+    }
+    const parsed = filtersApi.parseFilterText(txt);
+    myFiltersCache = {
+      text: txt,
+      net: (parsed.stats.networkBlock || 0) + (parsed.stats.networkAllow || 0),
+      cos: parsed.stats.cosmetic || 0
+    };
+    return myFiltersCache;
+  };
+
+  const updateQuickBadges = () => {
+    if (zapperBadge && settings) {
+      let totalZapper = 0;
+      for (const list of Object.values(settings.zapperRules || {})) {
+        if (Array.isArray(list)) totalZapper += list.length;
+      }
+      zapperBadge.textContent = String(totalZapper);
+    }
+    if (learnedBadge && learningState) {
+      const threatCount = Object.keys(learningState.learnedThreats || {}).length;
+      let adSelCount = 0;
+      for (const sels of Object.values(learningState.learnedAdRules || {})) {
+        if (Array.isArray(sels)) adSelCount += sels.length;
+      }
+      const totalLearned = threatCount + adSelCount;
+      learnedBadge.textContent = String(totalLearned);
+      if (learnedRulesPill) learnedRulesPill.textContent = String(totalLearned);
+      if (reputationCountPill) reputationCountPill.textContent = String(Object.keys(learningState.reputation || {}).length);
+    }
+    if (customFiltersBadge && filterStore) {
+      const lists = filterStore.lists || [];
+      customFiltersBadge.textContent = String(lists.length);
+      if (sumListCount) sumListCount.textContent = String(lists.length);
+    }
+    if (userscriptsBadge && userscriptsStore) {
+      const scripts = userscriptsStore.scripts || [];
+      userscriptsBadge.textContent = String(scripts.length);
+      if (usInstalledCount) usInstalledCount.textContent = String(scripts.length);
+    }
+    renderOverviewHub();
+  };
+
   const showStatus = (msg) => {
     statusMsg.textContent = msg;
     statusMsg.hidden = false;
@@ -456,20 +519,29 @@
 
   const updateMyFiltersPreview = () => {
     if (!filtersApi || !myFiltersTextarea || !myFiltersPreview) return;
-    const parsed = filtersApi.parseFilterText(myFiltersTextarea.value);
-    const net = parsed.stats.networkBlock + parsed.stats.networkAllow;
-    myFiltersPreview.textContent = `${net} network · ${parsed.stats.cosmetic} cosmetic`;
+    const st = getMyFiltersStats(myFiltersTextarea.value);
+    myFiltersPreview.textContent = `${st.net} network · ${st.cos} cosmetic`;
   };
 
   const renderFilters = () => {
     if (!filtersApi || !installedListsContainer) return;
-    const compiled = filtersApi.compileAllEnabledFilters(filterStore);
-    const netCount = compiled.stats.networkBlock + compiled.stats.networkAllow;
-    const cosCount = compiled.stats.cosmetic;
+    const lists = filterStore.lists || [];
+    let netCount = 0;
+    let cosCount = 0;
+    for (const list of lists) {
+      if (list.enabled === false) continue;
+      const st = list.stats || {};
+      netCount += (st.networkBlock || 0) + (st.networkAllow || 0);
+      cosCount += st.cosmetic || 0;
+    }
+    const mySt = getMyFiltersStats(filterStore.myFilters || '');
+    netCount += mySt.net;
+    cosCount += mySt.cos;
+
     if (sumNetRules) sumNetRules.textContent = formatNum(netCount);
     if (sumCosmeticRules) sumCosmeticRules.textContent = formatNum(cosCount);
-    if (sumListCount) sumListCount.textContent = String((filterStore.lists || []).length);
-    if (customFiltersBadge) customFiltersBadge.textContent = String((filterStore.lists || []).length);
+    if (sumListCount) sumListCount.textContent = String(lists.length);
+    if (customFiltersBadge) customFiltersBadge.textContent = String(lists.length);
 
     if (myFiltersTextarea && document.activeElement !== myFiltersTextarea) {
       myFiltersTextarea.value = filterStore.myFilters || '';
@@ -477,7 +549,6 @@
     updateMyFiltersPreview();
 
     installedListsContainer.innerHTML = '';
-    const lists = filterStore.lists || [];
     renderUboCatalog();
     if (!lists.length) {
       const empty = document.createElement('div');
@@ -485,6 +556,7 @@
       empty.style.marginBottom = '0';
       empty.textContent = 'No external filter lists imported yet. Drop a filter file above or import one from an HTTPS URL.';
       installedListsContainer.appendChild(empty);
+      renderOverviewHub();
       return;
     }
 
@@ -772,7 +844,7 @@
     }
   }
 
-  if (uboCatalogSearch) uboCatalogSearch.addEventListener('input', renderUboCatalog);
+  if (uboCatalogSearch) uboCatalogSearch.addEventListener('input', debounce(renderUboCatalog, 120));
   if (uboExpandAllBtn) {
     uboExpandAllBtn.addEventListener('click', () => {
       uboAllExpanded = !uboAllExpanded;
@@ -934,8 +1006,15 @@
     if (bpcCustomJson && document.activeElement !== bpcCustomJson) {
       bpcCustomJson.value = JSON.stringify(res.sitesCustom || {}, null, 2);
     }
-    renderBpcSitesGrid();
+    dirtySections.add('paywall');
+    renderedQueries.paywall = null;
     renderOverviewHub();
+    const paywallGroup = panelsContainer.querySelector('.panel-group[data-section="paywall"]');
+    if (paywallGroup && !paywallGroup.hidden) {
+      renderBpcSitesGrid();
+      dirtySections.delete('paywall');
+      renderedQueries.paywall = (settingsSearch.value || '').trim().toLowerCase();
+    }
   };
 
   const setActiveTab = (tabName, { save = true, clearSearch = true } = {}) => {
@@ -1031,10 +1110,20 @@
       searchEmptyState.hidden = !(q && visibleGroups === 0);
       if (searchEmptyQuery) searchEmptyQuery.textContent = `"${rawSearch}"`;
     }
-    renderZapper();
-    renderLearning();
-    renderFilters();
-    renderBpcSitesGrid();
+    const renderIfVisible = (secName, fn) => {
+      const grp = panelsContainer.querySelector(`.panel-group[data-section="${secName}"]`);
+      if (!grp || grp.hidden) return;
+      if (dirtySections.has(secName) || (secName in renderedQueries && renderedQueries[secName] !== q)) {
+        fn();
+        dirtySections.delete(secName);
+        if (secName in renderedQueries) renderedQueries[secName] = q;
+      }
+    };
+    renderIfVisible('sites', renderZapper);
+    renderIfVisible('learning', renderLearning);
+    renderIfVisible('filters', renderFilters);
+    renderIfVisible('paywall', renderBpcSitesGrid);
+    renderIfVisible('userscripts', renderUserscripts);
   };
 
   const render = () => {
@@ -1165,7 +1254,8 @@
     });
   }
 
-  settingsSearch.addEventListener('input', applyViewFilter);
+  const debouncedApplyViewFilter = debounce(applyViewFilter, 130);
+  settingsSearch.addEventListener('input', debouncedApplyViewFilter);
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && document.activeElement !== settingsSearch && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
       e.preventDefault();
@@ -1188,6 +1278,7 @@
       settings.features[featKey] = target.checked;
       settings = await saveSettings(settings);
       if (featKey === 'bpcPaywallBypass') loadBpcState();
+      else renderOverviewHub();
       showStatus('Preference saved.');
       return;
     }
@@ -1389,8 +1480,12 @@
       } else {
         settings = await saveSettings(mergeSettings(parsed));
       }
+      dirtySections.add('sites');
+      dirtySections.add('learning');
+      dirtySections.add('filters');
+      dirtySections.add('userscripts');
+      updateQuickBadges();
       render();
-      renderFilters();
       showStatus('Backup restored successfully.');
     } catch (_) {
       showStatus('Invalid JSON settings file.');
@@ -1416,8 +1511,10 @@
       sponsorCategories: [...DEFAULT_SETTINGS.sponsorCategories],
       zapperRules: {}
     }));
+    dirtySections.add('sites');
+    dirtySections.add('learning');
+    updateQuickBadges();
     render();
-    renderLearning();
     showStatus('Factory defaults restored.');
   });
 
@@ -1553,7 +1650,7 @@
   }
 
   if (myFiltersTextarea) {
-    myFiltersTextarea.addEventListener('input', updateMyFiltersPreview);
+    myFiltersTextarea.addEventListener('input', debounce(updateMyFiltersPreview, 160));
   }
   if (saveMyFiltersBtn && filtersApi && myFiltersTextarea) {
     saveMyFiltersBtn.addEventListener('click', async () => {
@@ -1565,7 +1662,7 @@
     });
   }
 
-  if (bpcSiteSearch) bpcSiteSearch.addEventListener('input', renderBpcSitesGrid);
+  if (bpcSiteSearch) bpcSiteSearch.addEventListener('input', debounce(renderBpcSitesGrid, 120));
   if (bpcEnableAllBtn) {
     bpcEnableAllBtn.addEventListener('click', () => {
       if (!bpcState) return;
@@ -1948,10 +2045,8 @@
       usApi ? usApi.getUserscriptsStore() : Promise.resolve({ scripts: [] })
     ]);
     render();
+    updateQuickBadges();
     setActiveTab(activeTab, { save: false, clearSearch: false });
-    renderLearning();
-    renderFilters();
-    renderUserscripts();
     refreshUserscriptsStatus();
     loadBpcState();
   })();
