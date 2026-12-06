@@ -381,26 +381,100 @@
     }, 30000);
   };
 
+  const VIDEO_HINT_SELECTOR = 'video, .video-time, .video-duration, .media-video-duration, .video-play, .btn-icon.video-play, .tgico-play, .icon-play, .media-play-button, .VideoPlayer, [class*="video-time"], [class*="video-duration"]';
+
+  const findVisibleMediaViewer = () => {
+    const viewers = [
+      ...document.querySelectorAll('.media-viewer-whole'),
+      ...document.querySelectorAll('#MediaViewer')
+    ];
+    for (const v of viewers) {
+      if (!v) continue;
+      const cs = getComputedStyle(v);
+      if (cs.display !== 'none' && cs.visibility !== 'hidden') return v;
+    }
+    return null;
+  };
+
+  const getViewerVideoSrc = () => {
+    const viewer = findVisibleMediaViewer();
+    if (!viewer) return '';
+    const v = viewer.querySelector('video');
+    return v ? (v.currentSrc || v.src || (v.querySelector('source') && v.querySelector('source').src) || '') : '';
+  };
+
+  const autoOpenAndCaptureVideoSlot = async (slotEl, requestId, fallbackName = '') => {
+    if (!slotEl) return null;
+    const prevViewer = findVisibleMediaViewer();
+    const prevSrc = getViewerVideoSrc();
+    const trigger =
+      slotEl.querySelector('.video-play, .btn-icon.video-play, .media-play-button, .media-container, img, canvas') ||
+      slotEl;
+
+    if (typeof trigger.click === 'function') {
+      trigger.click();
+    } else {
+      trigger.dispatchEvent(new MouseEvent('click', { view: window, bubbles: true, cancelable: true }));
+    }
+
+    let capturedSrc = '';
+    const deadline = Date.now() + 5500;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 120));
+      const inlineVid = slotEl.matches('video') ? slotEl : slotEl.querySelector('video');
+      const inlineSrc = inlineVid ? (inlineVid.currentSrc || inlineVid.src || (inlineVid.querySelector('source') && inlineVid.querySelector('source').src) || '') : '';
+      if (inlineSrc) {
+        capturedSrc = inlineSrc;
+        break;
+      }
+      const viewerSrc = getViewerVideoSrc();
+      if (viewerSrc && viewerSrc !== prevSrc) {
+        capturedSrc = viewerSrc;
+        break;
+      }
+    }
+
+    let result = null;
+    if (capturedSrc) {
+      result = await resolveBlobFromUrl(capturedSrc, requestId, fallbackName);
+    }
+
+    const nowViewer = findVisibleMediaViewer();
+    if (!prevViewer && nowViewer) {
+      const closeBtn = nowViewer.querySelector('.media-viewer-close, .tgico-close, button[aria-label="Close" i], button[title="Close" i]');
+      if (closeBtn && typeof closeBtn.click === 'function') {
+        closeBtn.click();
+      } else {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      }
+      await new Promise((r) => setTimeout(r, 180));
+    }
+    return result;
+  };
+
   const resolveSingleContainerMedia = async (containerEl, requestId, fallbackName = '', explicitUrl = '') => {
     if (!containerEl && !explicitUrl) return { resolved: null, unbufferedVideo: false };
     const video = containerEl ? (containerEl.matches('video') ? containerEl : containerEl.querySelector('video')) : null;
-    const hasVideoElem = Boolean(video);
-    const isVideoPlaceholder = Boolean(
-      containerEl &&
-      !hasVideoElem &&
-      !(explicitUrl && (explicitUrl.includes('/k/stream/') || explicitUrl.includes('/a/progressive/'))) &&
-      containerEl.querySelector('.video-time, .btn-icon.video-play, .icon-play')
+    const vSrcInitial = video ? (video.currentSrc || video.src || (video.querySelector('source') && video.querySelector('source').src) || '') : '';
+    const hasActiveVideoSrc = Boolean(
+      vSrcInitial ||
+      (explicitUrl && (explicitUrl.includes('/k/stream/') || explicitUrl.includes('/a/progressive/')))
     );
+    const hasVideoHint = Boolean(containerEl && (containerEl.matches(VIDEO_HINT_SELECTOR) || containerEl.querySelector(VIDEO_HINT_SELECTOR)));
+    const isVideoSlot = Boolean(hasActiveVideoSrc || hasVideoHint);
 
     let resolved = null;
-    if (explicitUrl && !isVideoPlaceholder) {
+    if (explicitUrl && (!hasVideoHint || explicitUrl.includes('/k/stream/') || explicitUrl.includes('/a/progressive/'))) {
       resolved = await resolveBlobFromUrl(explicitUrl, requestId, fallbackName);
     }
 
-    if (!resolved && video) {
+    if (!resolved && video && vSrcInitial) {
       stripMediaLocks(video);
-      const vSrc = video.currentSrc || video.src || (video.querySelector('source') && video.querySelector('source').src) || '';
-      if (vSrc) resolved = await resolveBlobFromUrl(vSrc, requestId, fallbackName);
+      resolved = await resolveBlobFromUrl(vSrcInitial, requestId, fallbackName);
+    }
+
+    if (!resolved && isVideoSlot && containerEl) {
+      resolved = await autoOpenAndCaptureVideoSlot(containerEl, requestId, fallbackName);
     }
 
     if (!resolved && containerEl) {
@@ -412,7 +486,8 @@
       }
     }
 
-    if (!resolved && containerEl && !isVideoPlaceholder) {
+    // Never fall back to poster/thumbnail JPG for a video slot
+    if (!resolved && containerEl && !isVideoSlot) {
       const imgs = Array.from(containerEl.matches('img') ? [containerEl] : containerEl.querySelectorAll('img'));
       for (const img of imgs) {
         if (!img || img.classList.contains('emoji') || img.closest('.avatar') || (img.naturalWidth > 0 && img.naturalWidth <= 48 && !containerEl.classList.contains('media-sticker-wrapper'))) continue;
@@ -424,7 +499,7 @@
       }
     }
 
-    if (!resolved && containerEl && !isVideoPlaceholder) {
+    if (!resolved && containerEl && !isVideoSlot) {
       const canvas = containerEl.matches('canvas') ? containerEl : containerEl.querySelector('canvas:not(.emoji)');
       if (canvas && canvas.width > 40 && canvas.height > 40) {
         const cb = await canvasToBlob(canvas);
@@ -441,15 +516,16 @@
       }
     }
 
-    return { resolved, unbufferedVideo: Boolean(!resolved && isVideoPlaceholder) };
+    return { resolved, unbufferedVideo: Boolean(!resolved && isVideoSlot) };
   };
 
   const getAlbumSlots = (rootEl) => {
     if (!rootEl) return [];
-    const directAlbum = Array.from(rootEl.querySelectorAll('.album-item, .grouped-item, .GroupedMedia .media-inner, .Album .media-inner'));
-    if (directAlbum.length >= 2) return directAlbum;
+    const directAlbum = Array.from(rootEl.querySelectorAll('.album-item, .grouped-item, .GroupedMedia .media-inner, .Album .media-inner, .Album > div'));
+    const topDirect = directAlbum.filter((el, _, arr) => !arr.some((other) => other !== el && other.contains(el)));
+    if (topDirect.length >= 2) return topDirect;
     // Also detect multiple independent photo/video attachments in a single message bubble
-    const multiMedia = Array.from(rootEl.querySelectorAll('.media-container-aspecter, .media-container')).filter((el, _, arr) =>
+    const multiMedia = Array.from(rootEl.querySelectorAll('.media-container-aspecter, .media-container, .media-inner')).filter((el, _, arr) =>
       !arr.some((other) => other !== el && other.contains(el))
     );
     return multiMedia.length >= 2 ? multiMedia : [];

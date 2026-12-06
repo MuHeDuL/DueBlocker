@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.8] — 2026-12-06
+
+### Fixed
+- **Mixed JPG + Video Album Batch Download in Telegram Web (`src/scripts/telegram-saver-main.js`, `src/scripts/telegram-suite.js`):**
+  - Strictly blocked video slots (`video`, `.video-time`, `.video-duration`, `.media-video-duration`, `.video-play`, `.icon-play`, `.media-play-button`) from ever falling back to their `.jpg` cover thumbnail.
+  - Added `autoOpenAndCaptureVideoSlot()` so mixed JPG + Video album slots automatically trigger Telegram's stream viewer when a video slot is unbuffered, capture its real `/k/stream/` or `video` URL, download the full MP4 alongside every JPG photo in 1 click, and close the transient viewer cleanly.
+
 ## [2.4.7] — 2026-12-06
 
 ### Fixed

@@ -290,8 +290,9 @@
 
   const extractMessageMeta = (container) => {
     if (!container) return { mediaUrl: '', fileName: '', textContent: '', hasMedia: false, mediaCount: 0 };
-    const albumSlots = container.querySelectorAll('.album-item, .grouped-item, .GroupedMedia .media-inner, .Album .media-inner');
-    const mediaContainers = Array.from(container.querySelectorAll('.media-container-aspecter, .media-container')).filter((el, _, arr) =>
+    const albumSlots = Array.from(container.querySelectorAll('.album-item, .grouped-item, .GroupedMedia .media-inner, .Album .media-inner, .Album > div'))
+      .filter((el, _, arr) => !arr.some((other) => other !== el && other.contains(el)));
+    const mediaContainers = Array.from(container.querySelectorAll('.media-container-aspecter, .media-container, .media-inner')).filter((el, _, arr) =>
       !arr.some((other) => other !== el && other.contains(el))
     );
     const mediaCount = albumSlots.length >= 2 ? albumSlots.length : (mediaContainers.length >= 2 ? mediaContainers.length : 1);
