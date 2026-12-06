@@ -48,7 +48,7 @@
     {
       id: 'ads',
       title: 'Ads',
-      open: true,
+      open: false,
       lists: [
         {
           id: 'easylist',
@@ -73,7 +73,7 @@
     {
       id: 'privacy',
       title: 'Privacy',
-      open: true,
+      open: false,
       lists: [
         {
           id: 'easyprivacy',
@@ -104,7 +104,7 @@
     {
       id: 'malware',
       title: 'Malware protect & Security',
-      open: true,
+      open: false,
       lists: [
         {
           id: 'urlhaus-1',
@@ -129,7 +129,7 @@
     {
       id: 'multipurpose',
       title: 'Multipurpose',
-      open: true,
+      open: false,
       lists: [
         {
           id: 'plowe-0',
@@ -139,16 +139,22 @@
         },
         {
           id: 'hagezi-light',
-          name: 'HaGeZi – Multi (strict ads/trackers)',
-          url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/multi.txt',
+          name: 'HaGeZi – Light (recommended ads/trackers)',
+          url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/light.txt',
           defaultOn: true
+        },
+        {
+          id: 'hagezi-multi',
+          name: 'HaGeZi – Multi (pro / heavy list)',
+          url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/multi.txt',
+          defaultOn: false
         }
       ]
     },
     {
       id: 'cookies',
       title: 'Cookie Notices',
-      open: true,
+      open: false,
       lists: [
         {
           id: 'easylist-cookies',
@@ -198,7 +204,7 @@
     {
       id: 'annoyances',
       title: 'Annoyances',
-      open: true,
+      open: false,
       lists: [
         {
           id: 'ublock-annoyances',

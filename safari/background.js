@@ -549,7 +549,12 @@
   };
 
   let customDnrSyncQueue = Promise.resolve();
+  let customFilterSyncTimer = null;
   const syncCustomFilterDnrRules = () => {
+    if (customFilterSyncTimer) {
+      clearTimeout(customFilterSyncTimer);
+      customFilterSyncTimer = null;
+    }
     customDnrSyncQueue = customDnrSyncQueue.then(async () => {
       const filtersApi = globalThis.WBlockFilters;
       const dnr = api.declarativeNetRequest;
@@ -577,7 +582,12 @@
       }
 
       const store = await filtersApi.getFilterStore();
-      const compiled = filtersApi.compileAllEnabledFilters(store);
+      const compiled = filtersApi.compileAllEnabledFilters(store, {
+        maxNetworkRules: filtersApi.CUSTOM_DNR_MAX_RULES + 500,
+        maxExceptions: 1200,
+        maxGlobalCosmetic: 3500,
+        maxDomainCosmetic: 15000
+      });
       await filtersApi.saveCosmeticCache(compiled);
       const excluded = (settings.disabledSites || [])
         .map((s) => normalizeHost(s))
@@ -1216,7 +1226,11 @@
       }
       const filtersApi = globalThis.WBlockFilters;
       if (areaName === 'local' && filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
-        syncCustomFilterDnrRules();
+        if (customFilterSyncTimer) clearTimeout(customFilterSyncTimer);
+        customFilterSyncTimer = setTimeout(() => {
+          customFilterSyncTimer = null;
+          syncCustomFilterDnrRules();
+        }, 350);
       }
       const usApi = globalThis.WBlockUserscripts;
       if (areaName === 'local' && usApi && changes[usApi.USERSCRIPTS_STORAGE_KEY]) {

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, STORAGE_KEY, getSettings, saveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
+  const { api, STORAGE_KEY, getSettings, saveSettings: rawSaveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
   const learner = globalThis.WBlockLearningEngine;
   const filtersApi = globalThis.WBlockFilters || null;
   const usApi = globalThis.WBlockUserscripts || null;
@@ -128,6 +128,19 @@
   const dirtySections = new Set(['sites', 'learning', 'filters', 'paywall', 'userscripts']);
   const renderedQueries = { sites: null, learning: null, filters: null, paywall: null };
   let myFiltersCache = { text: null, net: 0, cos: 0 };
+  let suppressSettingsOnChangedUntil = 0;
+  let suppressFiltersOnChangedUntil = 0;
+
+  const saveSettings = async (nextSettings) => {
+    suppressSettingsOnChangedUntil = Date.now() + 1500;
+    return rawSaveSettings(nextSettings);
+  };
+
+  const persistFilterStore = async (nextStore) => {
+    if (!filtersApi) return nextStore;
+    suppressFiltersOnChangedUntil = Date.now() + 2000;
+    return filtersApi.saveFilterStore(nextStore);
+  };
 
   const debounce = (fn, wait = 130) => {
     let timer = null;
@@ -147,7 +160,7 @@
       myFiltersCache = { text: txt, net: 0, cos: 0 };
       return myFiltersCache;
     }
-    const parsed = filtersApi.parseFilterText(txt);
+    const parsed = filtersApi.parseFilterText(txt, { statsOnly: true });
     myFiltersCache = {
       text: txt,
       net: (parsed.stats.networkBlock || 0) + (parsed.stats.networkAllow || 0),
@@ -575,7 +588,7 @@
       cb.checked = list.enabled !== false;
       cb.addEventListener('change', async () => {
         list.enabled = cb.checked;
-        filterStore = await filtersApi.saveFilterStore(filterStore);
+        filterStore = await persistFilterStore(filterStore);
         await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
         renderFilters();
         showStatus(`${list.name} ${list.enabled ? 'enabled' : 'disabled'}.`);
@@ -625,11 +638,11 @@
             showStatus(`Failed updating ${list.name}: ${(res && res.error) || 'Network error'}`);
             return;
           }
-          const parsed = filtersApi.parseFilterText(res.text);
+          const parsed = filtersApi.parseFilterText(res.text, { statsOnly: true });
           list.rawText = res.text;
           list.stats = parsed.stats;
           list.updatedAt = Date.now();
-          filterStore = await filtersApi.saveFilterStore(filterStore);
+          filterStore = await persistFilterStore(filterStore);
           await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
           renderFilters();
           showStatus(`Updated "${list.name}".`);
@@ -656,7 +669,7 @@
       delBtn.textContent = 'Delete';
       delBtn.addEventListener('click', async () => {
         filterStore.lists = filterStore.lists.filter((item) => item.id !== list.id);
-        filterStore = await filtersApi.saveFilterStore(filterStore);
+        filterStore = await persistFilterStore(filterStore);
         await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
         renderFilters();
         showStatus(`Removed "${list.name}".`);
@@ -687,7 +700,7 @@
     if (!res || !res.ok || !res.text) {
       throw new Error((res && res.error) || 'Network error');
     }
-    const parsed = filtersApi.parseFilterText(res.text);
+    const parsed = filtersApi.parseFilterText(res.text, { statsOnly: true });
     const totalValid = parsed.stats.networkBlock + parsed.stats.networkAllow + parsed.stats.cosmetic;
     if (totalValid === 0) {
       throw new Error('No supported rules found');
@@ -784,7 +797,7 @@
             refBtn.textContent = '...';
             try {
               await fetchAndEnableCatalogItem(item);
-              filterStore = await filtersApi.saveFilterStore(filterStore);
+              filterStore = await persistFilterStore(filterStore);
               await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
               renderFilters();
               showStatus(`Updated "${item.name}".`);
@@ -802,7 +815,7 @@
           if (cb.checked) {
             if (current) {
               current.enabled = true;
-              filterStore = await filtersApi.saveFilterStore(filterStore);
+              filterStore = await persistFilterStore(filterStore);
               const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
               renderFilters();
               const active = syncRes && typeof syncRes.activeRules === 'number' ? ` (${formatNum(syncRes.activeRules)} DNR active)` : '';
@@ -813,7 +826,7 @@
               if (!statusTag.isConnected) right.appendChild(statusTag);
               try {
                 const entry = await fetchAndEnableCatalogItem(item);
-                filterStore = await filtersApi.saveFilterStore(filterStore);
+                filterStore = await persistFilterStore(filterStore);
                 const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
                 renderFilters();
                 const net = (entry.stats.networkBlock || 0) + (entry.stats.networkAllow || 0);
@@ -827,7 +840,7 @@
             }
           } else if (current) {
             current.enabled = false;
-            filterStore = await filtersApi.saveFilterStore(filterStore);
+            filterStore = await persistFilterStore(filterStore);
             await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
             renderFilters();
             showStatus(`Disabled "${item.name}".`);
@@ -857,7 +870,7 @@
     if (btnEl) btnEl.disabled = true;
     const orig = btnEl ? btnEl.textContent : '';
     let okCount = 0;
-    const CONCURRENCY = 4;
+    const CONCURRENCY = 2;
     for (let i = 0; i < listsToLoad.length; i += CONCURRENCY) {
       const batch = listsToLoad.slice(i, i + CONCURRENCY);
       if (btnEl) btnEl.textContent = `Loading ${Math.min(i + batch.length, listsToLoad.length)}/${listsToLoad.length}...`;
@@ -873,8 +886,9 @@
           } catch (_) {}
         }
       }));
+      await new Promise((r) => setTimeout(r, 35));
     }
-    filterStore = await filtersApi.saveFilterStore(filterStore);
+    filterStore = await persistFilterStore(filterStore);
     const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
     renderFilters();
     if (btnEl) {
@@ -896,7 +910,7 @@
 
   const addFilterList = async ({ name, rawText, sourceType, sourceUrl = '' }) => {
     if (!filtersApi) return;
-    const parsed = filtersApi.parseFilterText(rawText);
+    const parsed = filtersApi.parseFilterText(rawText, { statsOnly: true });
     const totalValid = parsed.stats.networkBlock + parsed.stats.networkAllow + parsed.stats.cosmetic;
     if (totalValid === 0) {
       showStatus('No valid filter rules found in that source.');
@@ -920,7 +934,7 @@
     } else {
       filterStore.lists.unshift(entry);
     }
-    filterStore = await filtersApi.saveFilterStore(filterStore);
+    filterStore = await persistFilterStore(filterStore);
     const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
     renderFilters();
     const activeDnr = syncRes && typeof syncRes.activeRules === 'number' ? ` (${syncRes.activeRules} DNR rules active)` : '';
@@ -1461,7 +1475,7 @@
       if (parsed && parsed.settings && typeof parsed.settings === 'object') {
         settings = await saveSettings(mergeSettings(parsed.settings));
         if (filtersApi && parsed.customFilters) {
-          filterStore = await filtersApi.saveFilterStore(parsed.customFilters);
+          filterStore = await persistFilterStore(parsed.customFilters);
           await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
         }
         if (usApi && parsed.userscripts) {
@@ -1628,12 +1642,12 @@
         const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: list.sourceUrl }).catch(() => null);
         if (res && res.ok) {
           list.rawText = res.text;
-          list.stats = filtersApi.parseFilterText(res.text).stats;
+          list.stats = filtersApi.parseFilterText(res.text, { statsOnly: true }).stats;
           list.updatedAt = Date.now();
           updated++;
         }
       }
-      filterStore = await filtersApi.saveFilterStore(filterStore);
+      filterStore = await persistFilterStore(filterStore);
       await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
       updateAllListsBtn.disabled = false;
       updateAllListsBtn.textContent = 'Update URL Lists';
@@ -1655,7 +1669,7 @@
   if (saveMyFiltersBtn && filtersApi && myFiltersTextarea) {
     saveMyFiltersBtn.addEventListener('click', async () => {
       filterStore.myFilters = myFiltersTextarea.value;
-      filterStore = await filtersApi.saveFilterStore(filterStore);
+      filterStore = await persistFilterStore(filterStore);
       const res = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
       renderFilters();
       showStatus(`Custom filters saved (${res && typeof res.activeRules === 'number' ? res.activeRules : 0} DNR rules active).`);
@@ -1748,25 +1762,59 @@
   }
 
   api.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
-      settings = mergeSettings(changes[STORAGE_KEY].newValue);
-      render();
-      loadBpcState();
+    if (area !== 'local') return;
+    const now = Date.now();
+    if (changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
+      const prevStatsSig = settings ? JSON.stringify(settings.stats || {}) : '';
+      const nextMerged = mergeSettings(changes[STORAGE_KEY].newValue);
+      settings = nextMerged;
+      if (now < suppressSettingsOnChangedUntil) return;
+      const nextStatsSig = JSON.stringify(settings.stats || {});
+      // If only live counters changed in background, just refresh overview stats/hub without rebuilding panels
+      const ov = panelsContainer.querySelector('.panel-group[data-section="overview"]');
+      if (ov && !ov.hidden && prevStatsSig !== nextStatsSig) {
+        renderStats();
+      }
+      if (prevStatsSig === nextStatsSig) {
+        render();
+        loadBpcState();
+      }
     }
-    if (area === 'local' && learner && changes[learner.LEARNING_KEY] && changes[learner.LEARNING_KEY].newValue) {
+    if (learner && changes[learner.LEARNING_KEY] && changes[learner.LEARNING_KEY].newValue) {
       learningState = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
-      renderLearning();
+      dirtySections.add('learning');
+      renderedQueries.learning = null;
+      updateQuickBadges();
+      const grp = panelsContainer.querySelector('.panel-group[data-section="learning"]');
+      if (grp && !grp.hidden) {
+        renderLearning();
+        dirtySections.delete('learning');
+      }
     }
-    if (area === 'local' && filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
+    if (filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
+      if (now < suppressFiltersOnChangedUntil) return;
       filtersApi.getFilterStore().then((next) => {
         filterStore = next;
-        renderFilters();
+        dirtySections.add('filters');
+        renderedQueries.filters = null;
+        updateQuickBadges();
+        const grp = panelsContainer.querySelector('.panel-group[data-section="filters"]');
+        if (grp && !grp.hidden) {
+          renderFilters();
+          dirtySections.delete('filters');
+        }
       });
     }
-    if (area === 'local' && usApi && changes[usApi.USERSCRIPTS_STORAGE_KEY]) {
+    if (usApi && changes[usApi.USERSCRIPTS_STORAGE_KEY]) {
       usApi.getUserscriptsStore().then((next) => {
         userscriptsStore = next;
-        renderUserscripts();
+        dirtySections.add('userscripts');
+        updateQuickBadges();
+        const grp = panelsContainer.querySelector('.panel-group[data-section="userscripts"]');
+        if (grp && !grp.hidden) {
+          renderUserscripts();
+          dirtySections.delete('userscripts');
+        }
         refreshUserscriptsStatus();
       });
     }

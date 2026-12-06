@@ -122,26 +122,36 @@
     };
   };
 
-  const parseFilterText = (rawText) => {
+  const parseFilterText = (rawSources, options = {}) => {
     const networkBlock = [];
     const networkAllow = [];
     const globalCosmetic = [];
+    const globalCosmeticSeen = new Set();
     const domainCosmetic = Object.create(null); // domain -> Set(selector)
     const domainCosmeticExclude = Object.create(null); // domain -> Set(selector)
     const seenNetwork = new Set();
 
+    const statsOnly = Boolean(options.statsOnly);
+    const maxNetworkRules = Number.isFinite(options.maxNetworkRules) ? options.maxNetworkRules : Infinity;
+    const maxExceptions = Number.isFinite(options.maxExceptions) ? options.maxExceptions : Infinity;
+    const maxGlobalCosmetic = Number.isFinite(options.maxGlobalCosmetic) ? options.maxGlobalCosmetic : Infinity;
+    const maxDomainCosmetic = Number.isFinite(options.maxDomainCosmetic) ? options.maxDomainCosmetic : Infinity;
+
     let totalLines = 0;
     let ignored = 0;
+    let netBlockCount = 0;
+    let netAllowCount = 0;
+    let domainCosmeticCount = 0;
+    let cosmeticExceptionCount = 0;
 
-    const lines = String(rawText || '').split(/\r?\n/);
-    for (let raw of lines) {
+    const processLine = (raw) => {
       const line = raw.trim();
-      if (!line) continue;
+      if (!line) return;
       totalLines++;
 
       // Comments and metadata headers
       if (line.startsWith('!') || line.startsWith('[Adblock')) {
-        continue;
+        return;
       }
 
       // Cosmetic exception: domain#@#selector
@@ -150,21 +160,22 @@
         const domainsPart = line.slice(0, excCosmIdx).trim();
         const selector = line.slice(excCosmIdx + 3).trim();
         if (selector && !selector.startsWith('^') && !selector.includes(':has-text(') && !selector.includes('+js(')) {
-          if (!domainsPart) {
-            // Global exception not commonly needed, ignore safely
-          } else {
+          if (domainsPart) {
             for (const d of domainsPart.split(',')) {
               const clean = normalizeDomain(d.replace(/^~/, ''));
               if (clean) {
-                if (!domainCosmeticExclude[clean]) domainCosmeticExclude[clean] = new Set();
-                domainCosmeticExclude[clean].add(selector);
+                cosmeticExceptionCount++;
+                if (!statsOnly) {
+                  if (!domainCosmeticExclude[clean]) domainCosmeticExclude[clean] = new Set();
+                  domainCosmeticExclude[clean].add(selector);
+                }
               }
             }
           }
-          continue;
+          return;
         }
         ignored++;
-        continue;
+        return;
       }
 
       // Cosmetic hiding: ##selector or domain1,domain2##selector
@@ -180,122 +191,201 @@
           /:(?:has-text|matches-css|upward|xpath|min-text-length|style|remove|watch-attr)\(/i.test(selector)
         ) {
           ignored++;
-          continue;
+          return;
         }
         if (!domainsPart) {
-          globalCosmetic.push(selector);
+          if (globalCosmeticSeen.size < maxGlobalCosmetic && !globalCosmeticSeen.has(selector)) {
+            globalCosmeticSeen.add(selector);
+            if (!statsOnly) globalCosmetic.push(selector);
+          }
         } else {
-          const domTokens = domainsPart.split(',').map((s) => s.trim()).filter(Boolean);
-          const includes = domTokens.filter((d) => !d.startsWith('~'));
-          const excludes = domTokens.filter((d) => d.startsWith('~'));
-          if (includes.length === 0 && excludes.length > 0) {
-            globalCosmetic.push(selector);
-            for (const ex of excludes) {
-              const clean = normalizeDomain(ex.slice(1));
-              if (clean) {
-                if (!domainCosmeticExclude[clean]) domainCosmeticExclude[clean] = new Set();
-                domainCosmeticExclude[clean].add(selector);
+          const domTokens = domainsPart.split(',');
+          let hasIncludes = false;
+          for (let t = 0; t < domTokens.length; t++) {
+            const tok = domTokens[t].trim();
+            if (tok && !tok.startsWith('~')) {
+              hasIncludes = true;
+              break;
+            }
+          }
+          if (!hasIncludes) {
+            if (globalCosmeticSeen.size < maxGlobalCosmetic && !globalCosmeticSeen.has(selector)) {
+              globalCosmeticSeen.add(selector);
+              if (!statsOnly) globalCosmetic.push(selector);
+            }
+            if (!statsOnly) {
+              for (let t = 0; t < domTokens.length; t++) {
+                const tok = domTokens[t].trim();
+                if (!tok.startsWith('~')) continue;
+                const clean = normalizeDomain(tok.slice(1));
+                if (clean) {
+                  if (!domainCosmeticExclude[clean]) domainCosmeticExclude[clean] = new Set();
+                  domainCosmeticExclude[clean].add(selector);
+                }
               }
             }
           } else {
-            for (const inc of includes) {
-              const clean = normalizeDomain(inc);
-              if (clean) {
-                if (!domainCosmetic[clean]) domainCosmetic[clean] = new Set();
-                domainCosmetic[clean].add(selector);
+            for (let t = 0; t < domTokens.length; t++) {
+              const tok = domTokens[t].trim();
+              if (!tok || tok.startsWith('~')) continue;
+              const clean = normalizeDomain(tok);
+              if (clean && domainCosmeticCount < maxDomainCosmetic) {
+                if (statsOnly) {
+                  domainCosmeticCount++;
+                } else {
+                  if (!domainCosmetic[clean]) domainCosmetic[clean] = new Set();
+                  if (!domainCosmetic[clean].has(selector)) {
+                    domainCosmetic[clean].add(selector);
+                    domainCosmeticCount++;
+                  }
+                }
               }
             }
           }
         }
-        continue;
+        return;
       }
 
       // Skip hash comments (hosts-file comments)
       if (line.startsWith('#')) {
-        continue;
+        return;
       }
 
       // Strip inline hosts comment
-      const cleanedLine = line.replace(/\s+#.*$/, '').trim();
-      if (!cleanedLine) continue;
+      const hashIdx = line.indexOf(' #');
+      const cleanedLine = (hashIdx !== -1 ? line.slice(0, hashIdx) : line).trim();
+      if (!cleanedLine) return;
+
+      const blockCapReached = !statsOnly && networkBlock.length >= maxNetworkRules;
+      const allowCapReached = !statsOnly && networkAllow.length >= maxExceptions;
 
       // Hosts file format: 0.0.0.0 example.com or 127.0.0.1 example.com
-      const hostsMatch = cleanedLine.match(/^(?:0\.0\.0\.0|127\.0\.0\.1|::1?)\s+([^\s]+)$/);
-      if (hostsMatch) {
-        const host = normalizeDomain(hostsMatch[1]);
-        if (host && host !== 'localhost' && host !== 'localhost.localdomain' && DOMAIN_RE.test(host)) {
+      if (
+        cleanedLine.startsWith('0.0.0.0') ||
+        cleanedLine.startsWith('127.0.0.1') ||
+        cleanedLine.startsWith('::')
+      ) {
+        const hostsMatch = cleanedLine.match(/^(?:0\.0\.0\.0|127\.0\.0\.1|::1?)\s+([^\s]+)$/);
+        if (hostsMatch) {
+          const host = normalizeDomain(hostsMatch[1]);
+          if (host && host !== 'localhost' && host !== 'localhost.localdomain' && DOMAIN_RE.test(host)) {
+            if (statsOnly) {
+              netBlockCount++;
+            } else if (!blockCapReached) {
+              const rule = parseNetworkRule(`||${host}^`, false);
+              if (rule && !seenNetwork.has(rule.key)) {
+                seenNetwork.add(rule.key);
+                networkBlock.push(rule);
+                netBlockCount++;
+              }
+            }
+            return;
+          }
+          ignored++;
+          return;
+        }
+      }
+
+      // Plain domain per line
+      if (!cleanedLine.includes('/') && !cleanedLine.includes('$') && !cleanedLine.includes('*') && DOMAIN_RE.test(cleanedLine)) {
+        if (statsOnly) {
+          netBlockCount++;
+        } else if (!blockCapReached) {
+          const host = normalizeDomain(cleanedLine);
           const rule = parseNetworkRule(`||${host}^`, false);
           if (rule && !seenNetwork.has(rule.key)) {
             seenNetwork.add(rule.key);
             networkBlock.push(rule);
+            netBlockCount++;
           }
-          continue;
         }
-        ignored++;
-        continue;
-      }
-
-      // Plain domain per line
-      if (DOMAIN_RE.test(cleanedLine)) {
-        const host = normalizeDomain(cleanedLine);
-        const rule = parseNetworkRule(`||${host}^`, false);
-        if (rule && !seenNetwork.has(rule.key)) {
-          seenNetwork.add(rule.key);
-          networkBlock.push(rule);
-        }
-        continue;
+        return;
       }
 
       // Network exception rule: @@...
       if (cleanedLine.startsWith('@@')) {
-        const rule = parseNetworkRule(cleanedLine, true);
-        if (rule && !seenNetwork.has(rule.key)) {
-          seenNetwork.add(rule.key);
-          networkAllow.push(rule);
-        } else {
-          ignored++;
+        if (statsOnly) {
+          if (parseNetworkRule(cleanedLine, true)) netAllowCount++;
+          else ignored++;
+        } else if (!allowCapReached) {
+          const rule = parseNetworkRule(cleanedLine, true);
+          if (rule && !seenNetwork.has(rule.key)) {
+            seenNetwork.add(rule.key);
+            networkAllow.push(rule);
+            netAllowCount++;
+          } else {
+            ignored++;
+          }
         }
-        continue;
+        return;
       }
 
       // Standard ABP/uBO network block rule
+      if (blockCapReached) return;
       const rule = parseNetworkRule(cleanedLine, false);
-      if (rule && !seenNetwork.has(rule.key)) {
-        seenNetwork.add(rule.key);
-        networkBlock.push(rule);
+      if (rule) {
+        if (statsOnly) {
+          netBlockCount++;
+        } else if (!seenNetwork.has(rule.key)) {
+          seenNetwork.add(rule.key);
+          networkBlock.push(rule);
+          netBlockCount++;
+        }
       } else {
         ignored++;
+      }
+    };
+
+    const sources = Array.isArray(rawSources) ? rawSources : [rawSources];
+    for (let s = 0; s < sources.length; s++) {
+      const text = typeof sources[s] === 'string' ? sources[s] : '';
+      if (!text) continue;
+      let start = 0;
+      const len = text.length;
+      while (start < len) {
+        let end = text.indexOf('\n', start);
+        if (end === -1) end = len;
+        let slice = text.slice(start, end);
+        if (slice.endsWith('\r')) slice = slice.slice(0, -1);
+        processLine(slice);
+        start = end + 1;
       }
     }
 
     const domainCosmeticObj = {};
-    let domainCosmeticCount = 0;
-    for (const [dom, set] of Object.entries(domainCosmetic)) {
-      domainCosmeticObj[dom] = Array.from(set);
-      domainCosmeticCount += domainCosmeticObj[dom].length;
+    let finalDomCount = 0;
+    if (!statsOnly) {
+      for (const [dom, set] of Object.entries(domainCosmetic)) {
+        domainCosmeticObj[dom] = Array.from(set);
+        finalDomCount += domainCosmeticObj[dom].length;
+      }
+    } else {
+      finalDomCount = domainCosmeticCount;
     }
 
     const domainExcludeObj = {};
-    let cosmeticExceptionCount = 0;
-    for (const [dom, set] of Object.entries(domainCosmeticExclude)) {
-      domainExcludeObj[dom] = Array.from(set);
-      cosmeticExceptionCount += domainExcludeObj[dom].length;
+    let finalExcCount = 0;
+    if (!statsOnly) {
+      for (const [dom, set] of Object.entries(domainCosmeticExclude)) {
+        domainExcludeObj[dom] = Array.from(set);
+        finalExcCount += domainExcludeObj[dom].length;
+      }
+    } else {
+      finalExcCount = cosmeticExceptionCount;
     }
-
-    const uniqueGlobalCosmetic = [...new Set(globalCosmetic)];
 
     return {
       networkBlock,
       networkAllow,
-      globalCosmetic: uniqueGlobalCosmetic,
+      globalCosmetic,
       domainCosmetic: domainCosmeticObj,
       domainCosmeticExclude: domainExcludeObj,
       stats: {
         totalLines,
-        networkBlock: networkBlock.length,
-        networkAllow: networkAllow.length,
-        cosmetic: uniqueGlobalCosmetic.length + domainCosmeticCount,
-        cosmeticException: cosmeticExceptionCount,
+        networkBlock: statsOnly ? netBlockCount : networkBlock.length,
+        networkAllow: statsOnly ? netAllowCount : networkAllow.length,
+        cosmetic: globalCosmeticSeen.size + finalDomCount,
+        cosmeticException: finalExcCount,
         ignored
       }
     };
@@ -345,8 +435,12 @@
     return null;
   };
 
-  const compileAllEnabledFilters = (store) => {
+  const compileAllEnabledFilters = (store, options = {}) => {
     const chunks = [];
+    // Parse user custom rules first so personal rules are never crowded out by caps
+    if (store && typeof store.myFilters === 'string' && store.myFilters.trim()) {
+      chunks.push(store.myFilters);
+    }
     if (store && Array.isArray(store.lists)) {
       for (const list of store.lists) {
         if (list && list.enabled !== false && typeof list.rawText === 'string' && list.rawText.trim()) {
@@ -354,10 +448,12 @@
         }
       }
     }
-    if (store && typeof store.myFilters === 'string' && store.myFilters.trim()) {
-      chunks.push(store.myFilters);
-    }
-    return parseFilterText(chunks.join('\n'));
+    return parseFilterText(chunks, {
+      maxNetworkRules: Number.isFinite(options.maxNetworkRules) ? options.maxNetworkRules : CUSTOM_DNR_MAX_RULES + 1000,
+      maxExceptions: Number.isFinite(options.maxExceptions) ? options.maxExceptions : 1500,
+      maxGlobalCosmetic: Number.isFinite(options.maxGlobalCosmetic) ? options.maxGlobalCosmetic : 4000,
+      maxDomainCosmetic: Number.isFinite(options.maxDomainCosmetic) ? options.maxDomainCosmetic : 18000
+    });
   };
 
   const getCosmeticCssForHost = (compiled, rawHost) => {

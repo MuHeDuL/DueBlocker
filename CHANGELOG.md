@@ -2,6 +2,17 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.4] — 2026-12-06
+
+### Fixed
+- **Filter Lists & uBO RAM Explosion / Firefox Hang Fix (`src/shared/filter-engine.js`, `src/shared/ubo-catalog.js`, `src/background.js`, `src/scripts/site-cleaner.js`, `src/options/options.js`, `src/options/options.css`):**
+  - Replaced `chunks.join('\n').split(/\r?\n/)` inside `parseFilterText()` / `compileAllEnabledFilters()` with zero-copy line streaming (`indexOf('\n')`), eliminating massive temporary string array allocations when importing or syncing large filter lists.
+  - Added `{ statsOnly: true }` mode for list import parsing (count rules without retaining huge `Set`/rule object graphs) and enforced compilation caps (`CUSTOM_DNR_MAX_RULES` network / `4,000` global cosmetic / `18,000` domain cosmetic) so multi-megabyte lists no longer allocate hundreds of megabytes of dead MV3 rule objects.
+  - Switched `HaGeZi` default in `src/shared/ubo-catalog.js` from heavy `multi.txt` (~500k domains) to `light.txt` (keeping `multi.txt` as an optional non-default entry), collapsed non-core catalog categories by default (`open: false`), and lowered batch fetch concurrency to `2` with inter-batch yields.
+  - Guarded `site-cleaner.js` fallback so content tabs skip compiling multi-megabyte stores (`> 600 KB`) directly and listen for precompiled `COSMETIC_CACHE_KEY` updates instead.
+  - Coalesced `background.js` `storage.onChanged` filter sync triggers (`350ms` debounce) and suppressed self-triggered `storage.onChanged` full reloads/re-renders inside `options.js`.
+  - Removed `contain: layout style`, heavy body `radial-gradient` layers, and flex `word-break: break-all` thrash from `options.css` so scrolling through uBlock Catalog and Installed Filter Lists stays light and smooth.
+
 ## [2.4.3] — 2026-12-06
 
 ### Fixed

@@ -422,7 +422,12 @@
         applyCustomFilterStyles();
         return;
       }
-      compiledCustomFilters = filtersApi.compileAllEnabledFilters(store);
+      // Guard content tabs against parsing multi-megabyte raw filter lists directly; compile small stores or myFilters only
+      let approxBytes = (store.myFilters || '').length;
+      for (const l of store.lists || []) approxBytes += (l && l.rawText ? l.rawText.length : 0);
+      compiledCustomFilters = approxBytes <= 600000
+        ? filtersApi.compileAllEnabledFilters(store)
+        : filtersApi.parseFilterText(store.myFilters || '');
       applyCustomFilterStyles();
     } catch (_) {}
   };
@@ -1303,8 +1308,10 @@
       } else if (areaName === 'local' && learner && changes[learner.LEARNING_KEY]) {
         currentLearning = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
         applyStyles();
-      } else if (areaName === 'local' && filtersApi && changes[filtersApi.FILTERS_STORAGE_KEY]) {
-        refreshCustomFilters();
+      } else if (areaName === 'local' && filtersApi && (changes[filtersApi.COSMETIC_CACHE_KEY] || changes[filtersApi.FILTERS_STORAGE_KEY])) {
+        if (changes[filtersApi.COSMETIC_CACHE_KEY] || changes[filtersApi.FILTERS_STORAGE_KEY]) {
+          refreshCustomFilters();
+        }
       }
     });
   }
