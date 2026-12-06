@@ -108,7 +108,8 @@
         const u = parsed.searchParams.get('u');
         if (u && u.startsWith('a1')) {
           try {
-            const b64 = u.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+            let b64 = u.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+            while (b64.length % 4) b64 += '=';
             const decoded = atob(b64);
             if (/^https?:\/\//i.test(decoded)) return decoded;
           } catch (_) {}
@@ -182,14 +183,14 @@
 
   const collectResultTargets = () => {
     const anchors = document.querySelectorAll(
-      '#search a[href], #rso a[href], .b_algo h2 a[href], [data-testid="result-title-a"], .result__a, #results .snippet a[href], .algo a, .result a.result-title'
+      '#search a[href], #rso a[href], #tads a[href], #bottomads a[href], .b_algo h2 a[href], [data-testid="result-title-a"], .result__a, #results .snippet a[href], .algo a, .result a.result-title'
     );
     const items = [];
     for (const a of anchors) {
       if (!a || a.getAttribute(ATTR_DONE) === '1') continue;
       // Only attach to primary title/header links (not sub-links or breadcrumbs)
-      const heading = a.querySelector('h3, h2, [role="heading"]');
-      const isDedicatedResultTitle = a.matches('.b_algo h2 a, [data-testid="result-title-a"], .result__a, .algo a, a.result-title');
+      const heading = a.querySelector('h3, h2, [role="heading"], .title');
+      const isDedicatedResultTitle = a.matches('.b_algo h2 a, [data-testid="result-title-a"], .result__a, .algo a, a.result-title, #results .snippet > a, #results a.heading-serpresult');
       if (!heading && !isDedicatedResultTitle) continue;
       if (a.querySelector('.db-serp-badge')) continue;
 
@@ -201,6 +202,7 @@
       items.push({
         anchor: a,
         mountNode: heading || a,
+        targetUrl: resolvedUrl,
         targetHost
       });
     }
@@ -213,17 +215,19 @@
     const items = collectResultTargets();
     if (items.length === 0) return;
 
-    const missingHosts = [];
+    const missingUrls = [];
+    const seenMissing = new Set();
     for (const it of items) {
-      if (!hostCache.has(it.targetHost) && !missingHosts.includes(it.targetHost)) {
-        missingHosts.push(it.targetHost);
+      if (!hostCache.has(it.targetHost) && !seenMissing.has(it.targetHost)) {
+        seenMissing.add(it.targetHost);
+        missingUrls.push(it.targetUrl);
       }
     }
 
-    if (missingHosts.length > 0) {
+    if (missingUrls.length > 0) {
       const res = await api.runtime.sendMessage({
         action: 'wblock:security:checkHosts',
-        hosts: missingHosts
+        urls: missingUrls
       }).catch(() => null);
       if (res && res.ok && res.verdicts) {
         for (const [h, v] of Object.entries(res.verdicts)) {

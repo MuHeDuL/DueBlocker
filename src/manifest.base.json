@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Unified privacy, security & power suite: 30k DNR rules, Search Guard, Anti-Fingerprint, Live Logger, Cookie Reject, Hover Link Unshortener, uBO/Userscripts, BPC, YT/FB/Spotify/Telegram Pro.",
   "icons": {
     "16": "icons/icon16.png",
@@ -187,14 +187,14 @@
     },
     {
       "matches": [
-        "*://*.google.com/search*",
-        "*://*.google.co.uk/search*",
-        "*://*.google.com.bd/search*",
-        "*://*.google.ca/search*",
-        "*://*.google.de/search*",
-        "*://*.google.fr/search*",
-        "*://*.google.co.in/search*",
-        "*://*.bing.com/search*",
+        "*://*.google.com/*",
+        "*://*.google.co.uk/*",
+        "*://*.google.com.bd/*",
+        "*://*.google.ca/*",
+        "*://*.google.de/*",
+        "*://*.google.fr/*",
+        "*://*.google.co.in/*",
+        "*://*.bing.com/*",
         "*://duckduckgo.com/*",
         "*://search.brave.com/*",
         "*://search.yahoo.com/*",

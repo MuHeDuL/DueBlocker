@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.5.1] — 2026-12-06
+
+### Fixed
+- **Search Guard SPA Homepage Matching & Caution Verdicts (`src/manifest.base.json`, `src/scripts/search-guard.js`, `src/background.js`):**
+  - Expanded Google & Bing `content_scripts` match patterns from `/search*` to `/*` so `search-guard.js` works seamlessly when searching directly from Google/Bing homepages via SPA navigation without requiring a reload.
+  - Added Bing base64url `=` padding fix, Brave Search `.heading-serpresult` / `.snippet > a` matching, Google Ads (`#tads`, `#bottomads`) coverage, and full-URL evaluation for Caution (`popunder` / high-risk TLD) and Danger verdicts.
+
 ## [2.5.0] — 2026-12-06
 
 ### Added

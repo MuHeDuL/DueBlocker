@@ -1,8 +1,8 @@
-# DueBlocker (`v2.5.0`)
+# DueBlocker (`v2.5.1`)
 
 **Official Repository:** [https://github.com/MuHeDuL/DueBlocker](https://github.com/MuHeDuL/DueBlocker)
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v2.5.0`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — uniting **30,000 Built-In Offline DNR Rules**, **Malwarebytes-style Search Engine Safety Checkmarks**, **Live Network Logger with 1-Click Block/Allow**, **Anti-Fingerprinting Shield**, **Hover Link Unshortener & Safety Preview**, **Auto Cookie Banner Reject & Tab-Close Cleaner**, **uBlock Origin Categorized Filter Catalog**, **Sandboxed `.user.js` Userscripts Manager & `GM_*` Engine**, **Popunder, Click-Lock & Ad-Redirect Shield**, **Self-Learning Adaptive Engine + 200,000 Background Threat Cache**, **Full Bypass Paywalls Clean v4.4.9.2**, **YouTube / Facebook / Spotify Suites**, **Telegram Web Pro Downloader (Bulk ZIP Export, Restricted Documents/PDF/APK, Mixed Albums, Spoiler Auto-Reveal & Share)**, **Universal Login & Blur Unlocker**, and **Element Zapper**.
+A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v2.5.1`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — uniting **30,000 Built-In Offline DNR Rules**, **Malwarebytes-style Search Engine Safety Checkmarks**, **Live Network Logger with 1-Click Block/Allow**, **Anti-Fingerprinting Shield**, **Hover Link Unshortener & Safety Preview**, **Auto Cookie Banner Reject & Tab-Close Cleaner**, **uBlock Origin Categorized Filter Catalog**, **Sandboxed `.user.js` Userscripts Manager & `GM_*` Engine**, **Popunder, Click-Lock & Ad-Redirect Shield**, **Self-Learning Adaptive Engine + 200,000 Background Threat Cache**, **Full Bypass Paywalls Clean v4.4.9.2**, **YouTube / Facebook / Spotify Suites**, **Telegram Web Pro Downloader (Bulk ZIP Export, Restricted Documents/PDF/APK, Mixed Albums, Spoiler Auto-Reveal & Share)**, **Universal Login & Blur Unlocker**, and **Element Zapper**.
 
 ---
 

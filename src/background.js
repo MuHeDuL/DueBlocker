@@ -112,9 +112,12 @@
     if (safeBrand) {
       return { status: 'safe', source: 'Verified Domain', reason: 'Verified trusted domain' };
     }
+    if (typeof isPopunderAdUrl === 'function' && isPopunderAdUrl(checkUrl)) {
+      return { status: 'caution', source: 'Ad-Redirect Shield', reason: 'Known popunder / aggressive ad-redirect network' };
+    }
     const tld = h.split('.').pop() || '';
-    if (CAUTION_TLDS.has(tld) && h.split('-').length >= 3) {
-      return { status: 'caution', source: 'Heuristic Check', reason: `Suspicious multi-hyphen .${tld} domain` };
+    if (CAUTION_TLDS.has(tld) && (tld !== 'xyz' || h.split('-').length >= 3)) {
+      return { status: 'caution', source: 'Heuristic Check', reason: `High-risk or commonly abused .${tld} TLD` };
     }
     return { status: 'safe', source: 'Threat Shield', reason: 'No threats detected' };
   };
@@ -1865,12 +1868,15 @@
 
     switch (request.action) {
       case 'wblock:security:checkHosts': {
-        const rawHosts = Array.isArray(request.hosts) ? request.hosts.slice(0, 45) : [];
+        const rawList = Array.isArray(request.urls)
+          ? request.urls.slice(0, 45)
+          : (Array.isArray(request.hosts) ? request.hosts.slice(0, 45) : []);
         const verdicts = {};
-        for (const item of rawHosts) {
+        for (const item of rawList) {
           const h = normalizeHost(item);
           if (!h) continue;
-          verdicts[h] = evaluateHostSafety(`https://${h}/`, h);
+          const u = typeof item === 'string' && /^https?:\/\//i.test(item) ? item : `https://${h}/`;
+          verdicts[h] = evaluateHostSafety(u, h);
         }
         return { ok: true, verdicts };
       }
