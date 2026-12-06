@@ -14,7 +14,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>DueBlocker</h1>
-            <span class="version-badge" id="extVersion">v2.4.4</span>
+            <span class="version-badge" id="extVersion">v2.4.5</span>
           </div>
           <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
@@ -62,6 +62,10 @@
         <button class="nav-item" data-tab="spotify">
           <span class="nav-dot dot-emerald"></span>
           <span>Spotify Web</span>
+        </button>
+        <button class="nav-item" data-tab="telegram">
+          <span class="nav-dot dot-cyan"></span>
+          <span>Telegram Web</span>
         </button>
         <button class="nav-item" data-tab="web">
           <span class="nav-dot dot-emerald"></span>
@@ -530,6 +534,38 @@
                 </div>
                 <span class="switch"><input type="checkbox" data-feature="spotifyCleanUi" /><span class="slider"></span></span>
               </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- TELEGRAM WEB -->
+        <section class="panel-group" data-section="telegram">
+          <div class="section-head">
+            <div>
+              <h2>Telegram Web Saver &amp; Share</h2>
+              <p>Download and share videos, photos, audio/voice notes, files, and messages from private or saving-restricted Telegram Web K/A groups &amp; channels.</p>
+            </div>
+            <span class="section-badge badge-cyan">web.telegram.org</span>
+          </div>
+          <div class="card">
+            <div class="toggle-list">
+              <label class="toggle-row" data-search="telegram private group video file photo audio download share restricted content saver">
+                <div class="t-meta">
+                  <span class="t-title">Telegram Media, Video &amp; File Downloader + Share <span class="inline-chip">Web K &amp; A</span></span>
+                  <span class="t-desc">Adds Save &amp; Share buttons to Media Viewer, videos (/k/stream, MSE, blob), photos, voice/audio, documents, and messages on web.telegram.org</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="tgMediaSaver" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="telegram restricted copy right click context menu user select unlock forwards">
+                <div class="t-meta">
+                  <span class="t-title">Unlock Restricted Copy, Selection &amp; Right-Click</span>
+                  <span class="t-desc">Re-enables text selection, right-click context menu, drag, and native video controls inside saving-restricted groups</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="tgUnlockCopy" /><span class="slider"></span></span>
+              </label>
+            </div>
+            <div class="info-callout">
+              Tip: If a video or large file in a private group has not buffered yet, click play or tap the item once on Telegram Web so the browser buffers its stream, then press <strong>⬇ Save</strong> or <strong>↗ Share</strong>.
             </div>
           </div>
         </section>

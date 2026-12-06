@@ -321,6 +321,7 @@
       ['Web & Search Ads', s.webAdsBlocked],
       ['Facebook Ads', s.fbAdsBlocked],
       ['Spotify Ads', s.spotifyAdsBlocked],
+      ['Telegram Saved', s.telegramSaved],
       ['Shorts Hidden', s.shortsHidden],
       ['Sponsors Skipped', s.sponsorsSkipped],
       ['Paywalls & Nags', s.paywallsCleaned],
@@ -354,13 +355,13 @@
     if (!overviewHub || !settings) return;
     const f = settings.features || {};
     const on = Boolean(settings.enabled);
-    const secOn = on && (f.malwareProtection || f.scamProtection || f.blockPopunders || f.selfLearning);
+    const secOn = on && (f.malwareProtection || f.scamProtection || f.popunderShield || f.adaptiveLearning);
     setHubPill(hubSecurityPill, secOn ? 'Active' : 'Paused', !secOn);
 
-    const ytOn = on && (f.blockAds || f.sponsorBlock || f.hideShorts || f.returnDislike);
+    const ytOn = on && (f.youtubeAdBlocker || f.sponsorBlock || f.shortsBlocker || f.youtubeRyd);
     setHubPill(hubYouTubePill, ytOn ? 'Fast Mode' : 'Paused', !ytOn);
 
-    const socialOn = on && (f.fbAdBlock || f.spotifyAdBlock);
+    const socialOn = on && (f.fbAdBlocker || f.spotifyAdBlocker || f.tgMediaSaver);
     setHubPill(hubSocialPill, socialOn ? 'Active' : 'Paused', !socialOn);
 
     const enabledLists = ((filterStore && filterStore.lists) || []).filter((l) => l.enabled).length;

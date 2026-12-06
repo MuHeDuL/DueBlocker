@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "2.4.4",
-  "description": "Unified privacy, security & power suite: 30k DNR rules, Malware/Scam/Popunder Shield, Self-Learning, uBO Catalog, Userscripts, BPC v4.4.9.2, YouTube/FB/Spotify.",
+  "version": "2.4.5",
+  "description": "Unified privacy, security & power suite: 30k DNR rules, Malware/Scam/Popunder Shield, Self-Learning, uBO Catalog, Userscripts, BPC v4.4.9.2, YouTube/FB/Spotify/Telegram.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -173,6 +173,28 @@
       "js": [
         "shared/config.js",
         "scripts/spotify-suite.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://web.telegram.org/*"
+      ],
+      "js": [
+        "scripts/telegram-saver-main.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://web.telegram.org/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/telegram-suite.js"
       ],
       "all_frames": false,
       "run_at": "document_start"

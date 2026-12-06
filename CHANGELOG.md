@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.5] — 2026-12-06
+
+### Added
+- **Telegram Web Media, Video, File & Message Downloader + Share (`src/scripts/telegram-saver-main.js`, `src/scripts/telegram-suite.js`, `src/manifest.base.json`, `src/shared/config.js`, `src/options/`, `src/popup/`):**
+  - Supports both **Telegram Web K** (`/k/`) and **Telegram Web A** (`/a/`) on `web.telegram.org`, including private groups and saving-restricted (`noforwards`) chats.
+  - Injects **⬇ Save** & **↗ Share** controls onto Media Viewer toolbars and message/file/media bubbles, supporting `<video>` (Range-fetched `/k/stream/`, `/a/progressive/`, `blob:`, and bounded MSE `SourceBuffer` capture), photos/canvas, `<audio>`/voice notes, document blobs, and message text.
+  - Adds **Unlock Restricted Copy, Selection & Right-Click** (`tgUnlockCopy`) to restore `user-select: text`, context menus, drag/copy, and native media controls without `controlsList="nodownload"`.
+  - Adds **`Telegram Web`** tab in Control Center, toggles in Popup, and `Telegram Saved` counter in `statsGrid`.
+
 ## [2.4.4] — 2026-12-06
 
 ### Fixed
