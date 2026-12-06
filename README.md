@@ -60,6 +60,60 @@ Follow the Xcode conversion guide in **[SAFARI_SETUP.md](./SAFARI_SETUP.md)** us
 
 ---
 
+## How to Use DueBlocker (Step-by-Step User Guide)
+
+Once installed, almost everything (**30,000 Ad/Malware/Scam DNR rules**, **Search Engine Checkmarks**, **YouTube/Facebook/Spotify Adblock**, **Telegram Web Saver**, **Popunder Shield**, **Auto Cookie Reject**, and **Paywall Bypass**) works automatically out of the box. Below is how to use and customize every tool:
+
+### 1. Daily Controls (Toolbar Popup)
+Click the **DueBlocker** icon in your browser toolbar anytime:
+- **Master Switch (top-right):** Pause or resume the entire extension globally (including all DNR rules and shields).
+- **Pause Site / Resume Site:** Disable DueBlocker only on the website you are currently viewing (adds a high-priority DNR `allow` override).
+- **Allow Play / Block Play:** Toggle whether media autoplay is allowed on the current domain when *Block Media Autoplay* is turned ON.
+- **Zap Element (or Right-Click → *Zap Element (DueBlocker)*):** Hover over any annoying banner, sticky popup, or sidebar box on any site, press **`↑`** to widen selection to its parent wrapper, and click to hide it permanently on that domain.
+- **Quick Toggles:** Enable or disable individual shields directly inside the scrollable list.
+- **`Logger` (bottom-right):** Opens the **Live Network & Shield Logger** directly (`options.html#tab=logger`).
+- **`Advanced` (bottom-right):** Opens the full **Control Center** dashboard.
+
+### 2. Using the Control Center (`Advanced`)
+- **Overview & Hub (Default View):** Shows live blocked statistics across all engines, 1-click **Quick Profiles** (**Recommended**, **Strict Focus Mode**, **Minimal Ads-Only**), and 6 **Quick Jump Cards** with live Active/Paused indicators.
+- **Global Search (`/`):** Press `/` anywhere in Control Center to search across every toggle, domain allowlist, Zapper selector, filter list, and userscript.
+- **Sidebar Categories:** Switch cleanly between **General**, **Protection**, **Platforms**, **Customization**, and **System** (your last visited tab is remembered automatically).
+- **Backup & Reset:** Export everything (toggles, allowlists, SponsorBlock picks, Zapper rules, Custom Filter Lists, Userscripts, and BPC custom sites) to one portable `.json` file or restore/reset to defaults.
+
+### 3. Using Telegram Web Pro Downloader (`web.telegram.org`)
+Works on both **Telegram Web K** (`/k/`) and **Telegram Web A** (`/a/`), including saving-restricted private groups & channels:
+- **Single Photo, Video, Voice, Audio or Message:** Hover any message bubble (or open fullscreen Media Viewer) and click **`⬇ Save`** to download or **`↗ Share`** / **`Copy`** to share via browser share sheet or clipboard.
+- **Mixed JPG + Video Albums (`⬇ All (N)`):** On grouped album messages, click **`⬇ All (N)`** once — DueBlocker saves all photos and automatically opens/captures unbuffered video streams one by one.
+- **Restricted PDF / APK / ZIP Documents:** Click **`⬇ Save`** directly on any document card; DueBlocker buffers the file stream automatically and saves it with its real filename and extension.
+- **Bulk Media Selection & `.zip` Export:** Use the floating bar in the bottom-left corner of Telegram Web:
+  1. Click **`☑ Select`** to reveal checkboxes on chat media & files.
+  2. Check the messages you want (or leave none checked to export the latest 20 visible media items).
+  3. Click **`📦 Export ZIP (N)`** / **`📦 Export Chat ZIP`** to download everything cleanly inside a single `.zip` file.
+- **Reveal Spoilers:** Click **`👁 Reveal Spoilers`** on the bottom-left bar to unblur all spoilers in the current chat view (or turn ON **Auto-Reveal Spoilers** in **Telegram Web** settings).
+- **Copy & Right-Click:** Highlight message text normally or right-click inside restricted `.no-forwards` groups to copy text (`tgUnlockCopy`).
+
+### 4. Using Search Guard, Link Unshortener & Network Logger
+- **Search Engine Checkmarks:** Simply search normally on **Google**, **Bing**, **DuckDuckGo**, **Brave Search**, **Yahoo**, **Startpage**, or **Ecosia** — DueBlocker automatically places a green **`✓`**, amber **`⚠ Caution`**, or red **`✕ Blocked`** shield before results. Hover any badge to see the exact verification reason.
+- **Hover Link Unshortener:** Hold your mouse cursor for ~0.3 seconds over any shortened link (`bit.ly`, `tinyurl.com`, `t.co`, `rb.gy`, etc.) — a floating tooltip appears above the link showing the expanded destination URL and its `✓ SAFE / ⚠ CAUTION / ✕ DANGER` verdict before you click.
+- **Live Network Logger (`Network Logger` tab or Popup → `Logger`):**
+  1. Browse any website, then open **Network Logger** (click **Refresh Logs** if already open).
+  2. Filter by domain/keyword or select **Blocked Only** / **Allowed Only**.
+  3. Click **`Block`** (`||domain^`) or **`Allow`** (`@@||domain^`) on any row to create an instant live DNR rule in **My Custom Filters**.
+- **Threat Warning Page:** If a dangerous download or malicious/phishing page is intercepted, choose **Go Back to Safety**, **Allow once (this session)**, or **Do not block this site again** (manage saved exceptions anytime in **Security Shield → Security Allowlists**). You can test both screens offline via **Test Malware Warning** / **Test Scam Warning**.
+
+### 5. Using Filter Lists, Userscripts & Paywall Bypass (BPC)
+- **uBlock Catalog & Custom Filters (**`Filter Lists & Import`**):**
+  1. Expand any category inside **uBlock Origin Filter Catalog** and check lists directly, OR click **Enable uBO Defaults** / **`+ Import All uBlock Lists`**.
+  2. Drop `.txt`/`.list`/`.hosts`/`.json` files into the drop zone, paste any `https://` filter URL, or type custom `||domain^`, `@@allow`, or `##selector` rules inside **My Custom Filters** → click **Save & Apply Filters**.
+- **Userscripts Manager (**`Userscripts`**):**
+  1. Click **Enable Userscripts Engine** once to grant the optional MV3 `userScripts` permission.
+  2. Drag & drop a `.user.js` file, paste a GreasyFork/SleazyFork or raw HTTPS script URL, or write one in the built-in editor and click **Save & Sync**.
+- **Paywall Bypass & Cookie Cleanup (**`Paywall & Popups`** & **`Web, Ads & Privacy`**):**
+  - Open **Paywall & Popups** to search/toggle any of the `400+` supported BPC sites, paste custom JSON site configs, exclude domains, or clear cookies for a specific domain in 1 click.
+  - **Auto-Reject Cookie Banners** clicks *"Reject All"* automatically on consent popups; optionally enable **Tab-Close Cookie Cleaner** under *Web, Ads & Privacy* to wipe cookies from untrusted domains after closing all their tabs.
+
+---
+
 ## Complete Feature Guide (A to Z)
 
 ### 1. Security Shield, Search Guard & Threat Intelligence
