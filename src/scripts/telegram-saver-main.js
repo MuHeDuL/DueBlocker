@@ -27,10 +27,42 @@
     return !root || root.getAttribute(FLAG_UNLOCK) !== '0';
   };
 
-  // --- 1. Bounded Blob Registry & MediaSource Capture ---
+  // --- 1. Bounded Blob Registry, Passive Stream Index & MediaSource Capture ---
   const blobRegistry = new Map(); // blobUrl -> { blob, type, size, createdAt }
+  const recentStreamUrls = []; // [{ url, fileName, mimeType, size, createdAt }]
   const mseByObjectUrl = new Map(); // blobUrl -> MediaSource
   const mseChunks = new WeakMap(); // MediaSource -> { tracks: WeakMap<SourceBuffer, { mime, chunks: Uint8Array[], bytes }> }
+
+  const trackStreamMeta = (url) => {
+    if (!url || typeof url !== 'string') return;
+    if (!url.includes('/k/stream/') && !url.includes('/k/download/') && !url.includes('/a/progressive/')) return;
+    const meta = parseTelegramStreamMeta(url);
+    recentStreamUrls.push({
+      url,
+      fileName: meta.fileName || '',
+      mimeType: meta.mimeType || '',
+      size: meta.size || 0,
+      createdAt: Date.now()
+    });
+    if (recentStreamUrls.length > 80) {
+      recentStreamUrls.shift();
+    }
+  };
+
+  if (typeof window.fetch === 'function') {
+    const origFetch = window.fetch;
+    window.fetch = function (input) {
+      if (isSaverEnabled()) {
+        try {
+          const reqUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (reqUrl && (reqUrl.includes('/k/stream/') || reqUrl.includes('/k/download/') || reqUrl.includes('/a/progressive/'))) {
+            trackStreamMeta(reqUrl);
+          }
+        } catch (_) {}
+      }
+      return origFetch.apply(this, arguments);
+    };
+  }
 
   const trackBlob = (obj, url) => {
     if (!url || typeof url !== 'string' || !url.startsWith('blob:')) return;
@@ -510,13 +542,162 @@
     }
 
     if (!resolved && containerEl) {
-      const link = containerEl.querySelector('a[href^="blob:"], a[href*="/k/stream/"], a[href*="/a/progressive/"]');
+      const link = containerEl.querySelector('a[href^="blob:"], a[href*="/k/stream/"], a[href*="/k/download/"], a[href*="/a/progressive/"]');
       if (link && link.href) {
         resolved = await resolveBlobFromUrl(link.href, requestId, fallbackName || link.download);
       }
     }
 
+    // Document / PDF / APK direct capture (match recent stream/blob or trigger download buffer once)
+    const isDocEl = Boolean(containerEl && (containerEl.matches('.document-container, .Document, .document') || containerEl.querySelector('.document-container, .Document, .document')));
+    if (!resolved && isDocEl && !isVideoSlot) {
+      const docNameNode = containerEl.querySelector('.document-name, .file-title, .title, [data-test-id="file-name"]');
+      const docName = (docNameNode && docNameNode.textContent ? docNameNode.textContent.trim() : '') || fallbackName || 'telegram_file';
+
+      const findMatchingStreamOrBlob = (minTime = 0) => {
+        for (let i = recentStreamUrls.length - 1; i >= 0; i--) {
+          const item = recentStreamUrls[i];
+          if (item.createdAt < minTime) break;
+          if (docName && item.fileName && item.fileName.toLowerCase() === docName.toLowerCase()) {
+            return { kind: 'url', url: item.url };
+          }
+        }
+        const entries = Array.from(blobRegistry.entries());
+        for (let i = entries.length - 1; i >= 0; i--) {
+          const [bUrl, info] = entries[i];
+          if (info.createdAt < minTime) break;
+          if (info.blob && info.size > 0 && !String(info.type).startsWith('image/')) {
+            return { kind: 'blob', url: bUrl, blob: info.blob };
+          }
+        }
+        return null;
+      };
+
+      const existingMatch = findMatchingStreamOrBlob(Date.now() - 120000);
+      if (existingMatch) {
+        if (existingMatch.kind === 'url') {
+          resolved = await resolveBlobFromUrl(existingMatch.url, requestId, docName);
+        } else if (existingMatch.blob) {
+          resolved = { blob: existingMatch.blob, fileName: sanitizeFilename(docName, 'telegram_file', existingMatch.blob.type) };
+        }
+      }
+
+      if (!resolved) {
+        const dlTrigger = containerEl.querySelector('.document-ico, .document-download, .btn-circle.tgico-download, .DownloadButton, .document-thumb');
+        if (dlTrigger && typeof dlTrigger.click === 'function') {
+          const startedAt = Date.now();
+          dlTrigger.click();
+          const deadline = startedAt + 6500;
+          while (Date.now() < deadline) {
+            await new Promise((r) => setTimeout(r, 180));
+            const freshMatch = findMatchingStreamOrBlob(startedAt - 50);
+            if (freshMatch) {
+              if (freshMatch.kind === 'url') {
+                resolved = await resolveBlobFromUrl(freshMatch.url, requestId, docName);
+              } else if (freshMatch.blob) {
+                resolved = { blob: freshMatch.blob, fileName: sanitizeFilename(docName, 'telegram_file', freshMatch.blob.type) };
+              }
+              if (resolved) break;
+            }
+          }
+        }
+      }
+    }
+
     return { resolved, unbufferedVideo: Boolean(!resolved && isVideoSlot) };
+  };
+
+  // --- Zero-Dependency ZIP Store + CRC32 Builder (no compression overhead on video/jpg/pdf) ---
+  const crcTable = (() => {
+    const tbl = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      tbl[i] = c >>> 0;
+    }
+    return tbl;
+  })();
+
+  const crc32 = (u8) => {
+    let crc = 0xffffffff;
+    for (let i = 0; i < u8.length; i++) {
+      crc = crcTable[(crc ^ u8[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+
+  const buildZipBlob = async (items) => {
+    const encoder = new TextEncoder();
+    const parts = [];
+    const centralDir = [];
+    let offset = 0;
+
+    for (const item of items) {
+      const nameBytes = encoder.encode(item.fileName);
+      const data = new Uint8Array(await item.blob.arrayBuffer());
+      const crc = crc32(data);
+      const size = data.length;
+
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(localHeader.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); // UTF-8
+      lv.setUint16(8, 0, true); // Store (0)
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      localHeader.set(nameBytes, 30);
+
+      const cdEntry = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(cdEntry.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      cdEntry.set(nameBytes, 46);
+
+      parts.push(localHeader, data);
+      centralDir.push(cdEntry);
+      offset += localHeader.length + size;
+    }
+
+    let cdSize = 0;
+    for (const c of centralDir) {
+      parts.push(c);
+      cdSize += c.length;
+    }
+
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, centralDir.length, true);
+    ev.setUint16(10, centralDir.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+    parts.push(eocd);
+
+    return new Blob(parts, { type: 'application/zip' });
   };
 
   const getAlbumSlots = (rootEl) => {
@@ -532,10 +713,65 @@
   };
 
   const handleRequest = async (detail) => {
-    const { requestId, action, targetToken, mediaUrl, fileName, textContent } = detail || {};
+    const { requestId, action, targetToken, targetTokens, mediaUrl, fileName, textContent } = detail || {};
     const respond = (payload) => emitRes({ requestId, ...payload });
 
     try {
+      // --- Bulk ZIP Multi-Message Export ---
+      if (action === 'bulkZip' && Array.isArray(targetTokens) && targetTokens.length > 0) {
+        const MAX_ZIP_BYTES = 450 * 1024 * 1024;
+        const collected = [];
+        const seenNames = new Set();
+        let totalBytes = 0;
+        let truncatedBySize = false;
+
+        for (let idx = 0; idx < targetTokens.length; idx++) {
+          emitProgress(requestId, Math.round(((idx + 1) / targetTokens.length) * 85), `Collecting ${idx + 1}/${targetTokens.length}`);
+          const el = document.querySelector(`[data-db-tg-token="${CSS.escape(targetTokens[idx])}"]`);
+          if (!el) continue;
+          const subSlots = getAlbumSlots(el);
+          const targets = subSlots.length >= 2 ? subSlots : [el];
+          for (let j = 0; j < targets.length; j++) {
+            const base = subSlots.length >= 2 ? `msg${idx + 1}_item${j + 1}` : `msg${idx + 1}_media`;
+            const res = await resolveSingleContainerMedia(targets[j], requestId, base, '');
+            if (res.resolved && res.resolved.blob && res.resolved.blob.size > 0) {
+              if (totalBytes + res.resolved.blob.size > MAX_ZIP_BYTES) {
+                truncatedBySize = true;
+                break;
+              }
+              let name = res.resolved.fileName;
+              let dedup = 2;
+              while (seenNames.has(name)) {
+                name = res.resolved.fileName.replace(/(\.[a-z0-9]+)?$/i, `_${dedup++}$1`);
+              }
+              seenNames.add(name);
+              totalBytes += res.resolved.blob.size;
+              collected.push({ blob: res.resolved.blob, fileName: name });
+            }
+          }
+          if (truncatedBySize) break;
+        }
+
+        if (collected.length === 0) {
+          respond({ ok: false, error: 'No ready media/files found in selection. Play or tap unbuffered videos first.' });
+          return;
+        }
+
+        emitProgress(requestId, 95, `Building ZIP (${collected.length} files)`);
+        const zipBlob = await buildZipBlob(collected);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
+        const zipName = `telegram_bulk_${stamp}.zip`;
+        triggerBrowserSave(zipBlob, zipName);
+        respond({
+          ok: true,
+          mode: 'bulk-zip',
+          count: collected.length,
+          fileName: zipName,
+          truncatedBySize
+        });
+        return;
+      }
+
       const rootEl = targetToken ? document.querySelector(`[data-db-tg-token="${CSS.escape(targetToken)}"]`) : null;
       const slots = getAlbumSlots(rootEl);
 

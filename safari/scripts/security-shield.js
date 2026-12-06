@@ -359,11 +359,15 @@
     ]);
     syncDynamicIntel(learningData, settings);
 
+    const FP_SKIP_HOSTS = ['web.telegram.org', 'figma.com', 'canva.com', 'docs.google.com'];
     const syncPopunderFlag = (cfgObj) => {
       try {
         if (document.documentElement) {
-          const on = Boolean(cfgObj && cfgObj.enabled && !isHostInList(host, cfgObj.disabledSites) && cfgObj.features && cfgObj.features.popunderShield !== false);
-          document.documentElement.dataset.wblockPopunderShield = on ? '1' : '0';
+          const siteActive = Boolean(cfgObj && cfgObj.enabled && !isHostInList(host, cfgObj.disabledSites));
+          const popOn = Boolean(siteActive && cfgObj.features && cfgObj.features.popunderShield !== false);
+          const fpOn = Boolean(siteActive && cfgObj.features && cfgObj.features.antiFingerprint !== false && !isHostInList(host, FP_SKIP_HOSTS));
+          document.documentElement.dataset.wblockPopunderShield = popOn ? '1' : '0';
+          document.documentElement.dataset.wblockFp = fpOn ? '1' : '0';
         }
       } catch (_) {}
     };

@@ -22,9 +22,190 @@
     saveSettings,
     mergeSettings
   } = globalThis.WBlockConfig;
-  const { inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence, isPopunderAdUrl } = globalThis.WBlockThreatIntel || {};
+  const { inspectUrlThreat, inspectDownloadThreat, setDynamicIntelligence, isPopunderAdUrl, isSafeBrandHost } = globalThis.WBlockThreatIntel || {};
   const learner = globalThis.WBlockLearningEngine;
   const BG_FEEDS_KEY = 'dueblockerBgFeedsV1';
+  const MAX_NET_LOGS = 250;
+  let netLogSeq = 1;
+  const networkLogBuffer = [];
+  const recentLogDedupe = new Map();
+  const unshortenCache = new Map();
+  const CAUTION_TLDS = new Set(['tk', 'ml', 'ga', 'cf', 'gq', 'zip', 'mov', 'top', 'click', 'buzz', 'work', 'cam', 'loan', 'xyz']);
+
+  const pushNetworkLog = (entry) => {
+    const s = cachedSettings;
+    if (s && s.features && s.features.networkLoggerEnabled === false) return;
+    const targetUrl = String(entry && entry.targetUrl ? entry.targetUrl : '').slice(0, 320);
+    const targetHost = normalizeHost(entry && entry.targetHost ? entry.targetHost : targetUrl);
+    const pageHost = normalizeHost(entry && entry.pageHost ? entry.pageHost : '');
+    const action = entry && entry.action ? entry.action : 'allowed';
+    if (!targetHost && !targetUrl) return;
+    const dedupeKey = `${pageHost}|${targetHost}|${action}|${entry.type || ''}`;
+    const now = Date.now();
+    const prevTs = recentLogDedupe.get(dedupeKey) || 0;
+    if (now - prevTs < 1500) return;
+    recentLogDedupe.set(dedupeKey, now);
+    if (recentLogDedupe.size > 300) {
+      recentLogDedupe.delete(recentLogDedupe.keys().next().value);
+    }
+
+    networkLogBuffer.unshift({
+      id: netLogSeq++,
+      ts: now,
+      tabId: typeof entry.tabId === 'number' ? entry.tabId : null,
+      pageHost,
+      targetUrl,
+      targetHost,
+      type: entry.type || 'request',
+      action,
+      source: entry.source || 'DueBlocker'
+    });
+    if (networkLogBuffer.length > MAX_NET_LOGS) {
+      networkLogBuffer.length = MAX_NET_LOGS;
+    }
+  };
+
+  if (api.declarativeNetRequest && api.declarativeNetRequest.onRuleMatchedDebug) {
+    try {
+      api.declarativeNetRequest.onRuleMatchedDebug.addListener((info) => {
+        if (!info || !info.request) return;
+        const tabId = typeof info.request.tabId === 'number' ? info.request.tabId : null;
+        const pageHost = (tabId !== null && tabHostMap.get(tabId)) || normalizeHost(info.request.initiator || '');
+        pushNetworkLog({
+          tabId,
+          pageHost,
+          targetUrl: info.request.url || '',
+          targetHost: normalizeHost(info.request.url || ''),
+          type: info.request.type || 'request',
+          action: 'blocked',
+          source: `DNR #${info.rule && info.rule.ruleId ? info.rule.ruleId : 'rule'}`
+        });
+      });
+    } catch (_) {}
+  }
+
+  const evaluateHostSafety = (targetUrl, hostOverride = '') => {
+    const h = normalizeHost(hostOverride || targetUrl);
+    if (!h) return { status: 'safe', source: 'DueBlocker', reason: 'Local or internal URL' };
+    const safeBrand = typeof isSafeBrandHost === 'function' && isSafeBrandHost(h);
+    const s = cachedSettings;
+    const checkUrl = targetUrl && /^https?:/i.test(targetUrl) ? targetUrl : `https://${h}/`;
+    const threat = typeof inspectUrlThreat === 'function' ? inspectUrlThreat(checkUrl) : null;
+    if (threat) {
+      const allowCat = threat.category === 'scam'
+        ? (s && isHostInList(h, s.scamAllowedSites))
+        : (s && isHostInList(h, s.malwareAllowedSites));
+      if (!allowCat) {
+        return { status: 'danger', source: threat.source || 'Threat Shield', reason: threat.reason || 'Known malicious/phishing domain' };
+      }
+    }
+    const learn = cachedLearning;
+    if (learn && learn.reputation && learn.reputation[h]) {
+      const rep = learn.reputation[h];
+      if (rep.verdict === 'blocked') {
+        return { status: 'danger', source: 'Adaptive Learning', reason: 'Blocked by local threat intelligence' };
+      }
+      if (rep.verdict === 'caution' && !safeBrand) {
+        return { status: 'caution', source: 'Adaptive Learning', reason: `Flagged caution (${(rep.signals || []).slice(0, 2).join(', ') || 'elevated risk'})` };
+      }
+    }
+    if (safeBrand) {
+      return { status: 'safe', source: 'Verified Domain', reason: 'Verified trusted domain' };
+    }
+    const tld = h.split('.').pop() || '';
+    if (CAUTION_TLDS.has(tld) && h.split('-').length >= 3) {
+      return { status: 'caution', source: 'Heuristic Check', reason: `Suspicious multi-hyphen .${tld} domain` };
+    }
+    return { status: 'safe', source: 'Threat Shield', reason: 'No threats detected' };
+  };
+
+  const unshortenSafeUrl = async (rawUrl) => {
+    const cleanInput = String(rawUrl || '').trim();
+    if (!cleanInput || !/^https?:\/\//i.test(cleanInput)) {
+      return { ok: false, error: 'Unsupported URL' };
+    }
+    const cached = unshortenCache.get(cleanInput);
+    if (cached && (Date.now() - cached.ts) < 15 * 60 * 1000) {
+      return { ok: true, ...cached.data };
+    }
+
+    let currUrl = cleanInput;
+    for (let hop = 0; hop < 4; hop++) {
+      let parsed;
+      try {
+        parsed = new URL(currUrl);
+      } catch (_) {
+        break;
+      }
+      if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || isPrivateOrLocalHost(parsed.hostname)) {
+        return { ok: false, error: 'Blocked private/unsafe redirect target' };
+      }
+      // Also unwrap common inline redirect params before hitting network
+      const paramTarget = parsed.searchParams.get('url') || parsed.searchParams.get('u') || parsed.searchParams.get('target') || parsed.searchParams.get('dest');
+      if (paramTarget && /^https?:\/\//i.test(paramTarget)) {
+        try {
+          const pNext = new URL(paramTarget);
+          if (!isPrivateOrLocalHost(pNext.hostname)) {
+            currUrl = pNext.href;
+            continue;
+          }
+        } catch (_) {}
+      }
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 3800) : null;
+      let nextLoc = '';
+      try {
+        let resp = await fetch(currUrl, {
+          method: 'HEAD',
+          redirect: 'manual',
+          credentials: 'omit',
+          signal: controller ? controller.signal : undefined
+        }).catch(() => null);
+        if (resp && resp.status === 405) {
+          resp = await fetch(currUrl, {
+            method: 'GET',
+            redirect: 'manual',
+            credentials: 'omit',
+            signal: controller ? controller.signal : undefined
+          }).catch(() => null);
+        }
+        if (resp && resp.status >= 300 && resp.status < 400) {
+          const loc = resp.headers.get('location');
+          if (loc) nextLoc = new URL(loc, currUrl).href;
+        }
+      } catch (_) {
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+
+      if (!nextLoc || nextLoc === currUrl) break;
+      try {
+        const nextParsed = new URL(nextLoc);
+        if ((nextParsed.protocol !== 'https:' && nextParsed.protocol !== 'http:') || isPrivateOrLocalHost(nextParsed.hostname)) {
+          return { ok: false, error: 'Blocked unsafe redirect hop' };
+        }
+      } catch (_) {
+        break;
+      }
+      currUrl = nextLoc;
+    }
+
+    const evalRes = evaluateHostSafety(currUrl);
+    const data = {
+      originalUrl: cleanInput,
+      finalUrl: currUrl,
+      expanded: currUrl !== cleanInput,
+      safety: evalRes.status,
+      source: evalRes.source,
+      reason: evalRes.reason
+    };
+    unshortenCache.set(cleanInput, { ts: Date.now(), data });
+    if (unshortenCache.size > 200) {
+      unshortenCache.delete(unshortenCache.keys().next().value);
+    }
+    return { ok: true, ...data };
+  };
 
   const DNR_RULE_IDS = {
     GPC: 1001,
@@ -1417,6 +1598,15 @@
   const recordBlockedRedirect = async (targetUrl, openerHost = '', notifyTabId = null, forceKnown = false) => {
     queueStatIncrement('popundersBlocked', 1);
     const targetHost = normalizeHost(targetUrl);
+    pushNetworkLog({
+      tabId: notifyTabId,
+      pageHost: openerHost,
+      targetUrl,
+      targetHost,
+      type: 'popup',
+      action: 'blocked',
+      source: 'Popunder & Redirect Shield'
+    });
     let autoLearned = false;
     try {
       const settings = cachedSettings || await getSettings();
@@ -1478,6 +1668,15 @@
 
     const statKey = threat.category === 'scam' ? 'scamsBlocked' : 'malwareBlocked';
     queueStatIncrement(statKey, 1);
+    pushNetworkLog({
+      tabId,
+      pageHost: tabHostMap.get(tabId) || '',
+      targetUrl,
+      targetHost: normalizeHost(targetUrl),
+      type: 'main_frame',
+      action: 'blocked',
+      source: threat.source || 'Threat Shield'
+    });
 
     if (learner && (!cachedSettings || (cachedSettings.features && cachedSettings.features.adaptiveLearning !== false))) {
       const host = normalizeHost(targetUrl);
@@ -1573,8 +1772,43 @@
 
   if (api.tabs && api.tabs.onRemoved) {
     api.tabs.onRemoved.addListener((tabId) => {
+      const closedHost = tabHostMap.get(tabId);
       tabSafeHistory.delete(tabId);
       tabHostMap.delete(tabId);
+      if (!closedHost || !api.cookies) return;
+      const s = cachedSettings;
+      if (!s || !s.enabled || !s.features || !s.features.tabCloseCookieClean) return;
+      if (isHostInList(closedHost, s.disabledSites)) return;
+      if (typeof isSafeBrandHost === 'function' && isSafeBrandHost(closedHost)) return;
+      if (/^(?:accounts\.|login\.|auth\.|id\.|banking\.)/i.test(closedHost)) return;
+
+      setTimeout(async () => {
+        try {
+          const tabs = await api.tabs.query({});
+          const stillOpen = (tabs || []).some((t) => t && t.url && normalizeHost(t.url) === closedHost);
+          if (stillOpen) return;
+          const list = await api.cookies.getAll({ domain: closedHost }).catch(() => []);
+          let removed = 0;
+          for (const c of list || []) {
+            if (!c || !c.name) continue;
+            const cDom = String(c.domain || closedHost).replace(/^\./, '');
+            const url = `${c.secure ? 'https' : 'http'}://${cDom}${c.path || '/'}`;
+            await api.cookies.remove({ url, name: c.name, storeId: c.storeId }).catch(() => {});
+            removed++;
+          }
+          if (removed > 0) {
+            pushNetworkLog({
+              tabId: null,
+              pageHost: closedHost,
+              targetUrl: `https://${closedHost}/`,
+              targetHost: closedHost,
+              type: 'cookies',
+              action: 'blocked',
+              source: `Tab-Close Cleaner (${removed} cookies)`
+            });
+          }
+        } catch (_) {}
+      }, 1500);
     });
   }
 
@@ -1609,6 +1843,14 @@
       await api.downloads.erase({ id: item.id }).catch(() => {});
 
       queueStatIncrement('malwareBlocked', 1);
+      pushNetworkLog({
+        pageHost: normalizeHost(referrer || ''),
+        targetUrl,
+        targetHost: host,
+        type: 'download',
+        action: 'blocked',
+        source: hit.source || 'Download Guard'
+      });
       const displayName = filename || rawUrl.split('/').pop().split(/[?#]/)[0] || 'suspicious-file';
       const warnUrl = buildWarningPageUrl(targetUrl, 'malware', hit.source, hit.reason, displayName);
       await api.tabs.create({ url: warnUrl }).catch(() => {});
@@ -1622,6 +1864,80 @@
     if (!request || typeof request !== 'object') return { ok: false };
 
     switch (request.action) {
+      case 'wblock:security:checkHosts': {
+        const rawHosts = Array.isArray(request.hosts) ? request.hosts.slice(0, 45) : [];
+        const verdicts = {};
+        for (const item of rawHosts) {
+          const h = normalizeHost(item);
+          if (!h) continue;
+          verdicts[h] = evaluateHostSafety(`https://${h}/`, h);
+        }
+        return { ok: true, verdicts };
+      }
+      case 'wblock:link:unshorten': {
+        return unshortenSafeUrl(request.url);
+      }
+      case 'wblock:logger:report': {
+        const tabId = sender && sender.tab ? sender.tab.id : null;
+        const pageHost = normalizeHost(request.pageHost || (sender && sender.tab && sender.tab.url) || '');
+        const items = Array.isArray(request.entries) ? request.entries.slice(0, 40) : [];
+        for (const it of items) {
+          if (!it || !it.targetHost) continue;
+          const th = normalizeHost(it.targetHost);
+          if (!th) continue;
+          const safety = evaluateHostSafety(it.targetUrl || `https://${th}/`, th);
+          const action = it.action === 'blocked' || safety.status === 'danger' ? 'blocked' : 'allowed';
+          pushNetworkLog({
+            tabId,
+            pageHost,
+            targetUrl: it.targetUrl || `https://${th}/`,
+            targetHost: th,
+            type: it.type || 'resource',
+            action,
+            source: it.action === 'blocked' ? (it.source || 'Cosmetic / Shield') : (safety.status === 'danger' ? safety.source : 'Page Request')
+          });
+        }
+        return { ok: true };
+      }
+      case 'wblock:logger:get': {
+        const filterHost = request.pageHost ? normalizeHost(request.pageHost) : '';
+        const logs = filterHost
+          ? networkLogBuffer.filter((e) => e.pageHost === filterHost || e.targetHost === filterHost)
+          : networkLogBuffer;
+        return {
+          ok: true,
+          logs: logs.slice(0, 200),
+          dnrDebugSupported: Boolean(api.declarativeNetRequest && api.declarativeNetRequest.onRuleMatchedDebug)
+        };
+      }
+      case 'wblock:logger:clear': {
+        networkLogBuffer.length = 0;
+        recentLogDedupe.clear();
+        return { ok: true };
+      }
+      case 'wblock:logger:quickRule': {
+        const filtersApi = globalThis.WBlockFilters;
+        const dom = normalizeHost(request.domain || '');
+        if (!filtersApi || !dom) return { ok: false, error: 'Invalid domain' };
+        const ruleLine = request.mode === 'allow' ? `@@||${dom}^` : `||${dom}^`;
+        const store = await filtersApi.getFilterStore();
+        const existingLines = String(store.myFilters || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const oppositeLine = request.mode === 'allow' ? `||${dom}^` : `@@||${dom}^`;
+        const filtered = existingLines.filter((l) => l !== oppositeLine);
+        if (!filtered.includes(ruleLine)) filtered.push(ruleLine);
+        store.myFilters = filtered.join('\n');
+        await filtersApi.saveFilterStore(store);
+        const syncRes = await syncCustomFilterDnrRules();
+        pushNetworkLog({
+          pageHost: 'custom-filters',
+          targetUrl: `https://${dom}/`,
+          targetHost: dom,
+          type: 'rule',
+          action: request.mode === 'allow' ? 'allowed' : 'blocked',
+          source: `Quick Rule (${ruleLine})`
+        });
+        return { ok: true, ruleLine, activeRules: syncRes ? syncRes.activeRules : 0 };
+      }
       case 'wblock:security:isSessionAllowed': {
         const allowed = await isSessionHostAllowed(request.host, request.category);
         return { ok: true, allowed };

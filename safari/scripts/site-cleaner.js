@@ -1228,11 +1228,192 @@
   window.addEventListener('pointerdown', blockAdTrapClicks, true);
   window.addEventListener('click', blockAdTrapClicks, true);
 
+  const COOKIE_REJECT_SELECTORS = [
+    '#onetrust-reject-all-handler',
+    '#CybotCookiebotDialogBodyButtonDecline',
+    '#didomi-notice-disagree-button',
+    '[data-testid="uc-deny-all-button"]',
+    '.qc-cmp2-summary-buttons button[mode="secondary"]',
+    '[data-cookiefirst-action="reject"]',
+    'button[aria-label*="reject all" i]',
+    'button[aria-label*="decline all" i]',
+    'a[aria-label*="reject all" i]'
+  ];
+  const COOKIE_REJECT_TEXT_RE = /^(?:reject\s+all|decline\s+all|deny\s+all|essential\s+only|only\s+necessary|only\s+essential|use\s+necessary\s+cookies\s+only|refuse\s+all|continue\s+without\s+accepting)$/i;
+  let cookieRejectAttempted = false;
+
+  const runAutoCookieReject = () => {
+    if (!isTopFrame || cookieRejectAttempted) return;
+    if (!currentSettings || !currentSettings.enabled || !currentSettings.features || !currentSettings.features.autoCookieReject) return;
+    if (isHostInList(host, currentSettings.disabledSites)) return;
+
+    for (const sel of COOKIE_REJECT_SELECTORS) {
+      const btn = document.querySelector(sel);
+      if (btn && btn.offsetParent !== null) {
+        cookieRejectAttempted = true;
+        try {
+          btn.click();
+          queueStat('cookiesRejected', 1);
+        } catch (_) {}
+        return;
+      }
+    }
+
+    const banners = document.querySelectorAll('[id*="cookie" i], [class*="cookie" i], [id*="consent" i], [class*="consent" i], [role="dialog"], [aria-modal="true"]');
+    for (const banner of banners) {
+      if (!banner || banner.offsetParent === null) continue;
+      for (const btn of banner.querySelectorAll('button, a[role="button"]')) {
+        if (!btn || btn.offsetParent === null) continue;
+        const txt = (btn.innerText || btn.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt && txt.length <= 48 && COOKIE_REJECT_TEXT_RE.test(txt)) {
+          cookieRejectAttempted = true;
+          try {
+            btn.click();
+            queueStat('cookiesRejected', 1);
+          } catch (_) {}
+          return;
+        }
+      }
+    }
+  };
+
+  const SHORTENER_HOST_RE = /^(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|rb\.gy|is\.gd|ow\.ly|cutt\.ly|shorturl\.at|tiny\.cc|rebrand\.ly|bl\.ink|buff\.ly|lnkd\.in|t\.ly|amzn\.to|trib\.al|snip\.ly)$/i;
+  const REDIRECT_PARAM_RE = /[?&](?:url|u|target|dest|destination|redirect)=https?%3A/i;
+  let hoverTooltipEl = null;
+  let hoverPreviewTimer = null;
+  let hoverActiveAnchor = null;
+
+  const hideHoverTooltip = () => {
+    if (hoverPreviewTimer) {
+      clearTimeout(hoverPreviewTimer);
+      hoverPreviewTimer = null;
+    }
+    hoverActiveAnchor = null;
+    if (hoverTooltipEl) hoverTooltipEl.hidden = true;
+  };
+
+  const showHoverTooltip = (anchor, payload) => {
+    if (!document.body || !anchor || !anchor.isConnected) return;
+    if (!hoverTooltipEl || !hoverTooltipEl.isConnected) {
+      hoverTooltipEl = document.createElement('div');
+      hoverTooltipEl.id = 'dueblocker-link-preview';
+      hoverTooltipEl.style.cssText = [
+        'position:fixed',
+        'z-index:2147483647',
+        'max-width:420px',
+        'padding:7px 11px',
+        'border-radius:9px',
+        'background:rgba(15,23,42,0.97)',
+        'color:#f8fafc',
+        'border:1px solid rgba(56,189,248,0.45)',
+        'font-family:system-ui,-apple-system,sans-serif',
+        'font-size:12px',
+        'line-height:1.35',
+        'box-shadow:0 10px 26px rgba(0,0,0,0.45)',
+        'pointer-events:none',
+        'word-break:break-all'
+      ].join(';');
+      document.body.appendChild(hoverTooltipEl);
+    }
+
+    const rect = anchor.getBoundingClientRect();
+    const badgeColor = payload.safety === 'danger' ? '#fb7185' : (payload.safety === 'caution' ? '#fbbf24' : '#34d399');
+    const badgeLabel = payload.safety === 'danger' ? '✕ DANGER' : (payload.safety === 'caution' ? '⚠ CAUTION' : '✓ SAFE');
+    hoverTooltipEl.style.borderColor = badgeColor;
+
+    hoverTooltipEl.textContent = '';
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;gap:6px;font-weight:700;margin-bottom:3px;';
+    const badge = document.createElement('span');
+    badge.style.color = badgeColor;
+    badge.textContent = badgeLabel;
+    const sub = document.createElement('span');
+    sub.style.cssText = 'color:#94a3b8;font-weight:500;font-size:11px;';
+    sub.textContent = payload.reason || '';
+    head.appendChild(badge);
+    head.appendChild(sub);
+
+    const dest = document.createElement('div');
+    dest.style.cssText = 'color:#e2e8f0;font-size:11.5px;';
+    dest.textContent = payload.finalUrl || '';
+
+    hoverTooltipEl.appendChild(head);
+    hoverTooltipEl.appendChild(dest);
+    hoverTooltipEl.hidden = false;
+
+    const top = rect.top > 72 ? rect.top - hoverTooltipEl.offsetHeight - 8 : rect.bottom + 8;
+    const left = Math.max(8, Math.min(window.innerWidth - 432, rect.left));
+    hoverTooltipEl.style.top = `${Math.max(8, top)}px`;
+    hoverTooltipEl.style.left = `${left}px`;
+  };
+
+  if (isTopFrame) {
+    document.addEventListener('mouseover', (e) => {
+      if (!currentSettings || !currentSettings.enabled || !currentSettings.features || !currentSettings.features.hoverLinkPreview) return;
+      if (isHostInList(host, currentSettings.disabledSites)) return;
+      const anchor = e.target && typeof e.target.closest === 'function' ? e.target.closest('a[href]') : null;
+      if (!anchor || anchor === hoverActiveAnchor) return;
+      const href = anchor.href || '';
+      if (!/^https?:\/\//i.test(href)) return;
+      let linkHost = '';
+      try { linkHost = normalizeHost(new URL(href).hostname); } catch (_) { return; }
+      if (!SHORTENER_HOST_RE.test(linkHost) && !REDIRECT_PARAM_RE.test(href)) return;
+
+      hideHoverTooltip();
+      hoverActiveAnchor = anchor;
+      hoverPreviewTimer = setTimeout(async () => {
+        if (hoverActiveAnchor !== anchor || !anchor.isConnected) return;
+        const res = await api.runtime.sendMessage({ action: 'wblock:link:unshorten', url: href }).catch(() => null);
+        if (hoverActiveAnchor !== anchor || !res || !res.ok || !res.finalUrl) return;
+        showHoverTooltip(anchor, res);
+      }, 260);
+    }, true);
+
+    document.addEventListener('mouseout', (e) => {
+      if (!hoverActiveAnchor) return;
+      const related = e.relatedTarget;
+      if (!related || !hoverActiveAnchor.contains(related)) {
+        hideHoverTooltip();
+      }
+    }, true);
+    window.addEventListener('scroll', hideHoverTooltip, { passive: true });
+    document.addEventListener('click', hideHoverTooltip, true);
+  }
+
+  const reportedNetHosts = new Set();
+  const reportPageNetworkResources = () => {
+    if (!isTopFrame || !currentSettings || !currentSettings.enabled || !currentSettings.features || !currentSettings.features.networkLoggerEnabled) return;
+    if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return;
+    const entries = performance.getEntriesByType('resource');
+    if (!entries || !entries.length) return;
+    const batch = [];
+    for (const ent of entries) {
+      if (!ent || !ent.name || !/^https?:\/\//i.test(ent.name)) continue;
+      let targetHost = '';
+      try { targetHost = normalizeHost(new URL(ent.name).hostname); } catch (_) { continue; }
+      if (!targetHost || targetHost === host || reportedNetHosts.has(targetHost)) continue;
+      reportedNetHosts.add(targetHost);
+      const blockedByBrowser = ent.transferSize === 0 && ent.encodedBodySize === 0 && ent.duration > 0 && ent.duration < 35;
+      batch.push({
+        targetUrl: ent.name,
+        targetHost,
+        type: ent.initiatorType || 'resource',
+        action: blockedByBrowser ? 'blocked' : 'allowed',
+        source: blockedByBrowser ? 'DNR / Content Shield' : 'Page Request'
+      });
+      if (batch.length >= 35) break;
+    }
+    if (batch.length > 0) {
+      api.runtime.sendMessage({ action: 'wblock:logger:report', pageHost: host, entries: batch }).catch(() => {});
+    }
+  };
+
   const runAllCleaners = () => {
     applyStyles();
     runPaywallCleanup();
     runWebAdCleanup();
     cleanClickLocksAndStreamAds();
+    runAutoCookieReject();
   };
 
   const init = async () => {
@@ -1248,7 +1429,12 @@
     } else {
       runAllCleaners();
     }
-    window.addEventListener('load', runAllCleaners, { once: true });
+    window.addEventListener('load', () => {
+      runAllCleaners();
+      setTimeout(runAutoCookieReject, 1200);
+      setTimeout(reportPageNetworkResources, 1600);
+      setTimeout(reportPageNetworkResources, 5200);
+    }, { once: true });
   };
 
   init();

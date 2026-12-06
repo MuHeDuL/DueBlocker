@@ -105,10 +105,21 @@
   const searchEmptyState = document.getElementById('searchEmptyState');
   const searchEmptyQuery = document.getElementById('searchEmptyQuery');
   const clearSearchBtn = document.getElementById('clearSearchBtn');
+  const loggerBadge = document.getElementById('loggerBadge');
+  const loggerFilterInput = document.getElementById('loggerFilterInput');
+  const loggerStatusFilter = document.getElementById('loggerStatusFilter');
+  const refreshLoggerBtn = document.getElementById('refreshLoggerBtn');
+  const clearLoggerBtn = document.getElementById('clearLoggerBtn');
+  const loggerList = document.getElementById('loggerList');
+  const loggerDebugNotice = document.getElementById('loggerDebugNotice');
 
   const ACTIVE_TAB_STORAGE_KEY = 'dueblockerActiveTab';
   const getInitialActiveTab = () => {
     try {
+      const m = (location.hash || '').match(/tab=([a-z0-9_-]+)/i);
+      if (m && m[1] && navTabs && navTabs.querySelector(`.nav-item[data-tab="${m[1]}"]`)) {
+        return m[1];
+      }
       const saved = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
       if (saved && navTabs && navTabs.querySelector(`.nav-item[data-tab="${saved}"]`)) {
         return saved;
@@ -125,7 +136,7 @@
   let activeTab = getInitialActiveTab();
   let toastTimer = null;
 
-  const dirtySections = new Set(['sites', 'learning', 'filters', 'paywall', 'userscripts']);
+  const dirtySections = new Set(['sites', 'learning', 'filters', 'paywall', 'userscripts', 'logger']);
   const renderedQueries = { sites: null, learning: null, filters: null, paywall: null };
   let myFiltersCache = { text: null, net: 0, cos: 0 };
   let suppressSettingsOnChangedUntil = 0;
@@ -325,6 +336,8 @@
       ['Shorts Hidden', s.shortsHidden],
       ['Sponsors Skipped', s.sponsorsSkipped],
       ['Paywalls & Nags', s.paywallsCleaned],
+      ['Cookies Rejected', s.cookiesRejected],
+      ['Search Badges', s.searchBadgesChecked],
       ['Trackers Cleaned', s.trackersCleaned],
       ['DeArrow Applied', s.deArrowApplied]
     ];
@@ -355,7 +368,7 @@
     if (!overviewHub || !settings) return;
     const f = settings.features || {};
     const on = Boolean(settings.enabled);
-    const secOn = on && (f.malwareProtection || f.scamProtection || f.popunderShield || f.adaptiveLearning);
+    const secOn = on && (f.malwareProtection || f.scamProtection || f.popunderShield || f.adaptiveLearning || f.searchSafetyBadges);
     setHubPill(hubSecurityPill, secOn ? 'Active' : 'Paused', !secOn);
 
     const ytOn = on && (f.youtubeAdBlocker || f.sponsorBlock || f.shortsBlocker || f.youtubeRyd);
@@ -1139,6 +1152,7 @@
     renderIfVisible('filters', renderFilters);
     renderIfVisible('paywall', renderBpcSitesGrid);
     renderIfVisible('userscripts', renderUserscripts);
+    renderIfVisible('logger', renderLogger);
   };
 
   const render = () => {
@@ -2086,6 +2100,126 @@
     });
   }
 
+  const renderLogger = async () => {
+    if (!loggerList) return;
+    const res = await api.runtime.sendMessage({ action: 'wblock:logger:get' }).catch(() => null);
+    const logs = res && Array.isArray(res.logs) ? res.logs : [];
+    if (loggerBadge) loggerBadge.textContent = String(logs.length);
+    if (loggerDebugNotice) {
+      loggerDebugNotice.textContent = res && res.dnrDebugSupported
+        ? 'Real-time DNR rules + page telemetry + security blocks active. Click Block or Allow to create custom rules.'
+        : 'Showing real-time security intercepts & page third-party domain telemetry. Click Block or Allow to write instant My Custom Filters rules.';
+    }
+
+    const q = (loggerFilterInput ? loggerFilterInput.value : '').trim().toLowerCase();
+    const statusMode = loggerStatusFilter ? loggerStatusFilter.value : 'all';
+    const filtered = logs.filter((item) => {
+      if (statusMode !== 'all' && item.action !== statusMode) return false;
+      if (!q) return true;
+      return (
+        String(item.targetHost || '').toLowerCase().includes(q) ||
+        String(item.pageHost || '').toLowerCase().includes(q) ||
+        String(item.source || '').toLowerCase().includes(q) ||
+        String(item.type || '').toLowerCase().includes(q)
+      );
+    });
+
+    loggerList.innerHTML = '';
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'desc';
+      empty.style.marginBottom = '0';
+      empty.textContent = logs.length === 0
+        ? 'No network events logged yet. Browse any webpage or search engine and click Refresh Logs.'
+        : 'No logged entries match the current filter.';
+      loggerList.appendChild(empty);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const item of filtered.slice(0, 120)) {
+      const row = document.createElement('div');
+      row.className = 'logger-row';
+
+      const meta = document.createElement('div');
+      meta.className = 'logger-meta';
+
+      const top = document.createElement('div');
+      top.className = 'logger-top';
+      const pill = document.createElement('span');
+      pill.className = `logger-pill ${item.action === 'blocked' ? 'is-blocked' : 'is-allowed'}`;
+      pill.textContent = item.action || 'allowed';
+      const hostEl = document.createElement('span');
+      hostEl.className = 'logger-host';
+      hostEl.textContent = item.targetHost || item.targetUrl || 'unknown';
+      top.appendChild(pill);
+      top.appendChild(hostEl);
+
+      const sub = document.createElement('div');
+      sub.className = 'logger-sub';
+      const tsStr = item.ts ? new Date(item.ts).toLocaleTimeString() : '';
+      sub.textContent = `${tsStr} · On: ${item.pageHost || 'browser'} · Type: ${item.type || 'req'} · ${item.source || ''}`;
+
+      meta.appendChild(top);
+      meta.appendChild(sub);
+
+      const actions = document.createElement('div');
+      actions.className = 'logger-actions';
+      if (item.targetHost) {
+        const blockBtn = document.createElement('button');
+        blockBtn.type = 'button';
+        blockBtn.className = 'btn btn-xs btn-danger-outline';
+        blockBtn.textContent = 'Block';
+        blockBtn.addEventListener('click', async () => {
+          const r = await api.runtime.sendMessage({ action: 'wblock:logger:quickRule', domain: item.targetHost, mode: 'block' }).catch(() => null);
+          if (r && r.ok) {
+            if (filtersApi) {
+              filterStore = await filtersApi.getFilterStore();
+              dirtySections.add('filters');
+            }
+            renderLogger();
+            showStatus(`Added ${r.ruleLine} (${r.activeRules || 0} DNR rules active).`);
+          }
+        });
+
+        const allowBtn = document.createElement('button');
+        allowBtn.type = 'button';
+        allowBtn.className = 'btn btn-xs btn-outline';
+        allowBtn.textContent = 'Allow';
+        allowBtn.addEventListener('click', async () => {
+          const r = await api.runtime.sendMessage({ action: 'wblock:logger:quickRule', domain: item.targetHost, mode: 'allow' }).catch(() => null);
+          if (r && r.ok) {
+            if (filtersApi) {
+              filterStore = await filtersApi.getFilterStore();
+              dirtySections.add('filters');
+            }
+            renderLogger();
+            showStatus(`Whitelisted ${r.ruleLine} (${r.activeRules || 0} DNR rules active).`);
+          }
+        });
+
+        actions.appendChild(blockBtn);
+        actions.appendChild(allowBtn);
+      }
+
+      row.appendChild(meta);
+      row.appendChild(actions);
+      frag.appendChild(row);
+    }
+    loggerList.appendChild(frag);
+  };
+
+  if (refreshLoggerBtn) refreshLoggerBtn.addEventListener('click', renderLogger);
+  if (loggerFilterInput) loggerFilterInput.addEventListener('input', debounce(renderLogger, 120));
+  if (loggerStatusFilter) loggerStatusFilter.addEventListener('change', renderLogger);
+  if (clearLoggerBtn) {
+    clearLoggerBtn.addEventListener('click', async () => {
+      await api.runtime.sendMessage({ action: 'wblock:logger:clear' }).catch(() => {});
+      renderLogger();
+      showStatus('Network logger cleared.');
+    });
+  }
+
   (async () => {
     [settings, learningState, filterStore, userscriptsStore] = await Promise.all([
       getSettings(),
@@ -2098,5 +2232,10 @@
     setActiveTab(activeTab, { save: false, clearSearch: false });
     refreshUserscriptsStatus();
     loadBpcState();
+    api.runtime.sendMessage({ action: 'wblock:logger:get' }).then((res) => {
+      if (res && Array.isArray(res.logs) && loggerBadge) {
+        loggerBadge.textContent = String(res.logs.length);
+      }
+    }).catch(() => {});
   })();
 })();

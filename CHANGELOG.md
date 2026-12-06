@@ -2,6 +2,22 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.5.0] — 2026-12-06
+
+### Added
+- **Telegram Web Pro Upgrades (`src/scripts/telegram-saver-main.js`, `src/scripts/telegram-suite.js`):**
+  - **Bulk Media Selection & `.zip` Export (`tgBulkZip`):** Built-in zero-dependency CRC32 Store ZIP builder + floating **Select / Export ZIP** bar to multi-select chat photos, videos, and files (or batch the visible chat view up to 20 messages / 450 MB) into a single downloadable `.zip` bundle.
+  - **Restricted Document / PDF / APK Capture:** Passive fetch URL tracking + automated document blob/stream resolution with `.document-name` filename preservation.
+  - **Spoiler Auto-Reveal (`tgSpoilerReveal`):** Optional automatic spoiler unblur plus on-demand **Reveal Spoilers** button.
+- **Malwarebytes-Style Search Engine Safety Checkmarks (`src/scripts/search-guard.js`, `src/background.js`):**
+  - Adds inline green `✓`, amber `⚠ Caution`, and red `✕ Blocked` shields before search results on Google, Bing, DuckDuckGo, Brave Search, Yahoo, Startpage, and Ecosia using batched `wblock:security:checkHosts` verification.
+- **Live Network & Shield Logger (`src/background.js`, `src/options/`, `src/popup/`):**
+  - Ring-buffered request/intercept logger (`Network Logger` tab & `Logger` popup shortcut) with status filtering and **1-click Block / Allow** buttons that write instant DNR rules into My Custom Filters.
+- **Privacy Suite (`src/scripts/security-shield-main.js`, `src/scripts/site-cleaner.js`, `src/background.js`):**
+  - **Anti-Fingerprinting Shield (`antiFingerprint`):** Session-seeded Canvas/Audio noise, WebGL vendor normalization, and normalized `hardwareConcurrency`/`deviceMemory` (excluding canvas-heavy editor/chat hosts).
+  - **Hover Link Unshortener & Safety Preview (`hoverLinkPreview`):** SSRF-safe multi-hop redirect expansion + risk scoring on shortened URLs (`bit.ly`, `tinyurl.com`, `t.co`, etc.) with floating tooltip.
+  - **Auto-Reject Cookie Banners (`autoCookieReject`) & Tab-Close Cookie Cleaner (`tabCloseCookieClean`):** Automatically clicks "Reject All" on OneTrust/Cookiebot/Didomi/CMP banners and optionally cleans untrusted site cookies when all tabs for that domain close.
+
 ## [2.4.8] — 2026-12-06
 
 ### Fixed

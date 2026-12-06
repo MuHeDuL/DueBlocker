@@ -12,6 +12,7 @@
   const clearZapBtn = document.getElementById('clearZapBtn');
   const zapCountEl = document.getElementById('zapCount');
   const statsLineEl = document.getElementById('statsLine');
+  const openLoggerBtn = document.getElementById('openLoggerBtn');
   const openOptionsBtn = document.getElementById('openOptionsBtn');
   const extVersionEl = document.getElementById('extVersion');
 
@@ -126,6 +127,13 @@
     settings = await saveSettings(settings);
     render();
   });
+
+  if (openLoggerBtn) {
+    openLoggerBtn.addEventListener('click', () => {
+      const url = api.runtime.getURL('options/options.html#tab=logger');
+      api.tabs.create({ url });
+    });
+  }
 
   openOptionsBtn.addEventListener('click', () => {
     api.runtime.openOptionsPage();

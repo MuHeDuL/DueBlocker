@@ -167,4 +167,95 @@
       };
     }
   } catch (_) {}
+
+  // --- Anti-Fingerprinting Shield (gated by html[data-wblock-fp="1"]) ---
+  const isFpShieldOn = () => {
+    const root = document.documentElement;
+    return Boolean(root && root.dataset && root.dataset.wblockFp === '1');
+  };
+
+  const FP_NOISE = (() => {
+    const arr = [1, -1, 1, -1];
+    return arr[Math.floor(Math.random() * arr.length)] || 1;
+  })();
+  const noisedBuffers = new WeakSet();
+
+  try {
+    if (typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype) {
+      const origToDataURL = HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL = function () {
+        if (isFpShieldOn() && this.width >= 16 && this.height >= 16) {
+          try {
+            const ctx = this.getContext('2d');
+            if (ctx) {
+              const img = ctx.getImageData(0, 0, 1, 1);
+              img.data[0] = (img.data[0] + FP_NOISE) & 255;
+              ctx.putImageData(img, 0, 0);
+            }
+          } catch (_) {}
+        }
+        return origToDataURL.apply(this, arguments);
+      };
+    }
+
+    if (typeof CanvasRenderingContext2D !== 'undefined' && CanvasRenderingContext2D.prototype) {
+      const origGetImageData = CanvasRenderingContext2D.prototype.getImageData;
+      CanvasRenderingContext2D.prototype.getImageData = function (sx, sy, sw, sh) {
+        const res = origGetImageData.apply(this, arguments);
+        if (isFpShieldOn() && res && res.data && sw >= 16 && sh >= 16) {
+          res.data[0] = (res.data[0] + FP_NOISE) & 255;
+        }
+        return res;
+      };
+    }
+
+    if (typeof AudioBuffer !== 'undefined' && AudioBuffer.prototype && AudioBuffer.prototype.getChannelData) {
+      const origGetChannelData = AudioBuffer.prototype.getChannelData;
+      AudioBuffer.prototype.getChannelData = function () {
+        const buf = origGetChannelData.apply(this, arguments);
+        if (isFpShieldOn() && buf && buf.length > 0 && !noisedBuffers.has(buf)) {
+          noisedBuffers.add(buf);
+          buf[0] = buf[0] + (FP_NOISE * 1e-7);
+        }
+        return buf;
+      };
+    }
+
+    const patchWebGl = (Proto) => {
+      if (!Proto || !Proto.getParameter) return;
+      const origGetParam = Proto.getParameter;
+      Proto.getParameter = function (pname) {
+        if (isFpShieldOn()) {
+          if (pname === 0x9245) return 'Google Inc. (WebGL)';
+          if (pname === 0x9246) return 'ANGLE (OpenGL, DueBlocker Shield Direct3D/Vulkan)';
+        }
+        return origGetParam.apply(this, arguments);
+      };
+    };
+    if (typeof WebGLRenderingContext !== 'undefined') patchWebGl(WebGLRenderingContext.prototype);
+    if (typeof WebGL2RenderingContext !== 'undefined') patchWebGl(WebGL2RenderingContext.prototype);
+
+    if (typeof Navigator !== 'undefined' && Navigator.prototype) {
+      const origHcDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'hardwareConcurrency');
+      if (origHcDesc && origHcDesc.configurable && origHcDesc.get) {
+        Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', {
+          configurable: true,
+          get: function () {
+            const real = origHcDesc.get.call(this);
+            return isFpShieldOn() ? 8 : real;
+          }
+        });
+      }
+      const origDmDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'deviceMemory');
+      if (origDmDesc && origDmDesc.configurable && origDmDesc.get) {
+        Object.defineProperty(Navigator.prototype, 'deviceMemory', {
+          configurable: true,
+          get: function () {
+            const real = origDmDesc.get.call(this);
+            return isFpShieldOn() ? 8 : real;
+          }
+        });
+      }
+    }
+  } catch (_) {}
 })();

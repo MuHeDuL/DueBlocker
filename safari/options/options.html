@@ -14,7 +14,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>DueBlocker</h1>
-            <span class="version-badge" id="extVersion">v2.4.8</span>
+            <span class="version-badge" id="extVersion">v2.5.0</span>
           </div>
           <span class="brand-sub" id="protectionStateLabel">Protection Active</span>
         </div>
@@ -44,6 +44,11 @@
           <span class="nav-dot dot-teal"></span>
           <span>Adaptive Learning</span>
           <span class="nav-count" id="learnedBadge">0</span>
+        </button>
+        <button class="nav-item" data-tab="logger">
+          <span class="nav-dot dot-cyan"></span>
+          <span>Network Logger</span>
+          <span class="nav-count" id="loggerBadge">0</span>
         </button>
         <button class="nav-item" data-tab="paywall">
           <span class="nav-dot dot-amber"></span>
@@ -237,6 +242,20 @@
                   </div>
                   <span class="switch"><input type="checkbox" data-feature="popunderShield" /><span class="slider"></span></span>
                 </label>
+                <label class="toggle-row" data-search="search engine safety badges malwarebytes google bing duckduckgo checkmark warning">
+                  <div class="t-meta">
+                    <span class="t-title">Search Engine Safety Checkmarks <span class="inline-chip">Google · Bing · DDG · Brave</span></span>
+                    <span class="t-desc">Displays green ✓ Safe, amber ⚠ Caution, and red ✕ Blocked badges before search results (Malwarebytes-style SERP Guard)</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="searchSafetyBadges" /><span class="slider"></span></span>
+                </label>
+                <label class="toggle-row" data-search="hover link unshortener safety preview bitly tinyurl tco redirect">
+                  <div class="t-meta">
+                    <span class="t-title">Hover Link Unshortener &amp; Safety Preview</span>
+                    <span class="t-desc">Unwraps shortened links (bit.ly, tinyurl, t.co) and checks final destination safety on hover before you click</span>
+                  </div>
+                  <span class="switch"><input type="checkbox" data-feature="hoverLinkPreview" /><span class="slider"></span></span>
+                </label>
               </div>
               <div class="test-shield-row">
                 <span class="t-desc">Test the full-screen Warning System safely offline:</span>
@@ -337,6 +356,37 @@
               </div>
             </div>
             <div id="reputationList" class="zapper-list"></div>
+          </div>
+        </section>
+
+        <!-- LIVE NETWORK LOGGER -->
+        <section class="panel-group" data-section="logger">
+          <div class="section-head">
+            <div>
+              <h2>Live Network &amp; Shield Logger</h2>
+              <p>Inspect real-time blocked threats, popunders, page third-party domains, and create 1-click custom block or allow rules.</p>
+            </div>
+            <div class="preset-buttons">
+              <button id="refreshLoggerBtn" class="btn btn-sm btn-primary">Refresh Logs</button>
+              <button id="clearLoggerBtn" class="btn btn-sm btn-danger-outline">Clear</button>
+            </div>
+          </div>
+
+          <div class="card" data-search="network logger live requests block whitelist domain traffic">
+            <div class="logger-toolbar">
+              <input type="search" id="loggerFilterInput" class="bpc-search-input" placeholder="Filter by domain or source..." />
+              <select id="loggerStatusFilter" class="bpc-search-input">
+                <option value="all">All Traffic</option>
+                <option value="blocked">Blocked Only</option>
+                <option value="allowed">Allowed Only</option>
+              </select>
+              <label class="toggle-inline">
+                <input type="checkbox" data-feature="networkLoggerEnabled" />
+                <span>Enable Logger</span>
+              </label>
+            </div>
+            <p class="desc" id="loggerDebugNotice" style="margin-top:8px;">Showing page resource telemetry &amp; DueBlocker intercepts. Click Block or Allow to write instant rules into My Custom Filters.</p>
+            <div id="loggerList" class="list-stack"></div>
           </div>
         </section>
 
@@ -563,6 +613,20 @@
                 </div>
                 <span class="switch"><input type="checkbox" data-feature="tgUnlockCopy" /><span class="slider"></span></span>
               </label>
+              <label class="toggle-row" data-search="telegram bulk zip archive export multi select download chat media files pdf apk">
+                <div class="t-meta">
+                  <span class="t-title">Bulk Media Selection &amp; ZIP Archive Export <span class="inline-chip">Pro</span></span>
+                  <span class="t-desc">Enables multi-select checkboxes and 1-click .zip bundle export for photos, videos, PDFs, APKs &amp; documents on web.telegram.org</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="tgBulkZip" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="telegram spoiler reveal auto unblur blurred media">
+                <div class="t-meta">
+                  <span class="t-title">Auto-Reveal Spoilers &amp; Blurred Media</span>
+                  <span class="t-desc">Automatically unblurs Telegram text &amp; photo/video spoiler overlays (also available on-demand via Reveal Spoilers button)</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="tgSpoilerReveal" /><span class="slider"></span></span>
+              </label>
             </div>
             <div class="info-callout">
               Tip: If a video or large file in a private group has not buffered yet, click play or tap the item once on Telegram Web so the browser buffers its stream, then press <strong>⬇ Save</strong> or <strong>↗ Share</strong>.
@@ -615,6 +679,27 @@
                   <span class="t-desc">Signals "Do Not Sell or Share My Data" via Sec-GPC: 1 header &amp; navigator</span>
                 </div>
                 <span class="switch"><input type="checkbox" data-feature="gpc" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="anti fingerprint canvas webgl audio noise hardware concurrency privacy">
+                <div class="t-meta">
+                  <span class="t-title">Anti-Fingerprinting Shield <span class="inline-chip">Canvas · WebGL · Audio</span></span>
+                  <span class="t-desc">Adds lightweight per-session noise to Canvas, WebGL &amp; AudioContext readouts and normalizes hardwareConcurrency/deviceMemory</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="antiFingerprint" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="auto cookie reject all decline banner consent cmp">
+                <div class="t-meta">
+                  <span class="t-title">Auto-Reject Cookie Consent Banners</span>
+                  <span class="t-desc">Automatically clicks "Reject All / Decline All / Necessary Only" on OneTrust, Cookiebot, Didomi &amp; GDPR cookie popups</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="autoCookieReject" /><span class="slider"></span></span>
+              </label>
+              <label class="toggle-row" data-search="tab close cookie cleaner ephemeral untrusted clean cookies">
+                <div class="t-meta">
+                  <span class="t-title">Tab-Close Cookie Cleaner (Non-Trusted Sites)</span>
+                  <span class="t-desc">Clears leftover site cookies after closing tabs on untrusted domains (preserves major logins &amp; Paused Sites)</span>
+                </div>
+                <span class="switch"><input type="checkbox" data-feature="tabCloseCookieClean" /><span class="slider"></span></span>
               </label>
             </div>
           </div>

@@ -13,7 +13,7 @@
         <img src="../icons/icon48.png" alt="DueBlocker" class="logo" />
         <div>
           <h1>DueBlocker</h1>
-          <span class="subtitle" id="extVersion">v2.4.8</span>
+          <span class="subtitle" id="extVersion">v2.5.0</span>
         </div>
       </div>
       <label class="switch master-switch" title="Enable / Pause DueBlocker">
@@ -51,6 +51,14 @@
       <label class="row">
         <span>Popunder &amp; Redirect Shield</span>
         <span class="switch"><input type="checkbox" data-feature="popunderShield" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Search Engine Checkmarks</span>
+        <span class="switch"><input type="checkbox" data-feature="searchSafetyBadges" /><span class="slider"></span></span>
+      </label>
+      <label class="row sub-row">
+        <span>Hover Link Unshortener</span>
+        <span class="switch"><input type="checkbox" data-feature="hoverLinkPreview" /><span class="slider"></span></span>
       </label>
       <label class="row">
         <span>Adaptive Learning Engine</span>
@@ -128,6 +136,10 @@
         <span>Unlock Restricted Copy &amp; Right-Click</span>
         <span class="switch"><input type="checkbox" data-feature="tgUnlockCopy" /><span class="slider"></span></span>
       </label>
+      <label class="row sub-row">
+        <span>Bulk Media ZIP Export</span>
+        <span class="switch"><input type="checkbox" data-feature="tgBulkZip" /><span class="slider"></span></span>
+      </label>
 
       <div class="group-title">Paywall Bypass</div>
       <label class="row">
@@ -168,11 +180,22 @@
         <span>Global Privacy Control (GPC)</span>
         <span class="switch"><input type="checkbox" data-feature="gpc" /><span class="slider"></span></span>
       </label>
+      <label class="row">
+        <span>Anti-Fingerprinting Shield</span>
+        <span class="switch"><input type="checkbox" data-feature="antiFingerprint" /><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Auto-Reject Cookie Banners</span>
+        <span class="switch"><input type="checkbox" data-feature="autoCookieReject" /><span class="slider"></span></span>
+      </label>
     </main>
 
     <footer class="footer">
       <div class="stats" id="statsLine">Shorts: 0 · Sponsors: 0 · Trackers: 0</div>
-      <button id="openOptionsBtn" class="link-btn">Advanced</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="openLoggerBtn" class="link-btn">Logger</button>
+        <button id="openOptionsBtn" class="link-btn">Advanced</button>
+      </div>
     </footer>
   </div>
 

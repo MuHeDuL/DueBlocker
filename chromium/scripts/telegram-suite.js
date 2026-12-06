@@ -7,10 +7,12 @@
 
   const FLAG_SAVER = 'data-dueblocker-tg-saver';
   const FLAG_UNLOCK = 'data-dueblocker-tg-unlock';
+  const FLAG_SPOILER = 'data-dueblocker-tg-spoiler';
   const REQ_EVENT = 'dueblocker:tg:req';
   const RES_EVENT = 'dueblocker:tg:res';
   const STYLE_ID = 'dueblocker-tg-style';
   const UNLOCK_STYLE_ID = 'dueblocker-tg-unlock-style';
+  const SPOILER_STYLE_ID = 'dueblocker-tg-spoiler-style';
   const ATTR_DONE = 'data-db-tg-wired';
   const ATTR_TOKEN = 'data-db-tg-token';
 
@@ -22,7 +24,36 @@
   let reqCounter = 0;
   let toastEl = null;
   let toastTimer = null;
+  let selectMode = false;
+  let bulkBarEl = null;
+  let zipBtnEl = null;
+  let selectBtnEl = null;
   const pendingReqs = new Map();
+
+  const SPOILER_CSS = `
+    .spoiler,
+    .media-spoiler,
+    .Spoiler,
+    .spoiler-overlay,
+    .text-entity-spoiler,
+    [data-is-spoiler="true"],
+    [class*="spoiler"] {
+      filter: none !important;
+      -webkit-filter: none !important;
+      backdrop-filter: none !important;
+    }
+    .media-spoiler-container canvas,
+    .media-spoiler canvas,
+    .spoiler-overlay {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    .media-spoiler-container img,
+    .media-spoiler-container video {
+      filter: none !important;
+      opacity: 1 !important;
+    }
+  `;
 
   const UNLOCK_CSS = `
     .no-forwards .message,
@@ -181,6 +212,56 @@
       border-color: rgba(244, 63, 94, 0.55);
       color: #fecdd3;
     }
+    .db-tg-select-cb {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      z-index: 36;
+      width: 18px;
+      height: 18px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+      display: none;
+    }
+    body.db-tg-selecting .db-tg-select-cb {
+      display: block;
+    }
+    .db-tg-bulk-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 16px;
+      z-index: 999990;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .db-tg-bulk-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      cursor: pointer;
+    }
+    .db-tg-bulk-btn:hover {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .db-tg-bulk-btn.is-active {
+      background: #4f46e5;
+      border-color: #818cf8;
+      color: #fff;
+    }
   `;
 
   const isFeatureActive = (name) => {
@@ -204,15 +285,25 @@
   const syncFlagsAndStyles = () => {
     const saverOn = isFeatureActive('tgMediaSaver');
     const unlockOn = isFeatureActive('tgUnlockCopy');
+    const spoilerOn = isFeatureActive('tgSpoilerReveal');
+    const bulkOn = saverOn && isFeatureActive('tgBulkZip');
     const root = document.documentElement;
     if (root) {
       root.setAttribute(FLAG_SAVER, saverOn ? '1' : '0');
       root.setAttribute(FLAG_UNLOCK, unlockOn ? '1' : '0');
+      root.setAttribute(FLAG_SPOILER, spoilerOn ? '1' : '0');
     }
     ensureStyle(STYLE_ID, UI_CSS, saverOn);
     ensureStyle(UNLOCK_STYLE_ID, UNLOCK_CSS, unlockOn);
+    ensureStyle(SPOILER_STYLE_ID, SPOILER_CSS, spoilerOn);
+    if (!bulkOn && bulkBarEl) {
+      bulkBarEl.remove();
+      bulkBarEl = null;
+      selectMode = false;
+      if (document.body) document.body.classList.remove('db-tg-selecting');
+    }
     if (!saverOn) {
-      for (const el of document.querySelectorAll('.db-tg-msg-actions, .db-tg-mv-bar')) {
+      for (const el of document.querySelectorAll('.db-tg-msg-actions, .db-tg-mv-bar, .db-tg-select-cb')) {
         el.remove();
       }
       for (const el of document.querySelectorAll(`[${ATTR_DONE}]`)) {
@@ -258,7 +349,7 @@
     }
   });
 
-  const dispatchMainAction = ({ action, targetEl, mediaUrl = '', fileName = '', textContent = '' }) => {
+  const dispatchMainAction = ({ action, targetEl, targetTokens = null, mediaUrl = '', fileName = '', textContent = '' }) => {
     return new Promise((resolve) => {
       const requestId = `tg_${++reqCounter}_${Date.now()}`;
       let token = '';
@@ -269,7 +360,7 @@
       const timeout = setTimeout(() => {
         pendingReqs.delete(requestId);
         resolve({ ok: false, error: 'Timed out waiting for Telegram media stream.' });
-      }, 60000);
+      }, action === 'bulkZip' ? 180000 : 60000);
 
       pendingReqs.set(requestId, (res) => {
         clearTimeout(timeout);
@@ -277,7 +368,7 @@
       });
 
       window.dispatchEvent(new CustomEvent(REQ_EVENT, {
-        detail: JSON.stringify({ requestId, action, targetToken: token, mediaUrl, fileName, textContent })
+        detail: JSON.stringify({ requestId, action, targetToken: token, targetTokens, mediaUrl, fileName, textContent })
       }));
     });
   };
@@ -447,6 +538,18 @@
       }
 
       if (meta.hasMedia) {
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'db-tg-select-cb';
+        cb.title = 'Include this message in Bulk ZIP export';
+        cb.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+        cb.addEventListener('change', () => {
+          updateBulkBarLabel();
+        });
+        box.appendChild(cb);
+
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
         saveBtn.className = 'db-tg-btn';
@@ -489,10 +592,104 @@
     }
   };
 
+  const revealAllSpoilers = (silent = false) => {
+    let revealed = 0;
+    for (const el of document.querySelectorAll('.media-spoiler, .spoiler, .Spoiler, .text-entity-spoiler, [data-is-spoiler="true"]')) {
+      if (!el.getAttribute('data-db-spoiler-done')) {
+        el.setAttribute('data-db-spoiler-done', '1');
+        if (typeof el.click === 'function' && (el.classList.contains('media-spoiler') || el.classList.contains('Spoiler'))) {
+          try { el.click(); } catch (_) {}
+        }
+        el.classList.remove('spoiler', 'media-spoiler', 'is-blurred');
+        revealed++;
+      }
+    }
+    if (!silent) {
+      showToast(revealed > 0 ? `Revealed ${revealed} spoiler item(s)!` : 'No hidden spoilers in current chat view.');
+    }
+  };
+
+  const updateBulkBarLabel = () => {
+    if (!zipBtnEl) return;
+    const checked = document.querySelectorAll('.db-tg-select-cb:checked').length;
+    zipBtnEl.textContent = checked > 0 ? `📦 Export ZIP (${checked})` : '📦 Export Chat ZIP';
+  };
+
+  const ensureBulkBar = () => {
+    if (!isFeatureActive('tgMediaSaver') || !isFeatureActive('tgBulkZip')) return;
+    if (!document.body || (bulkBarEl && bulkBarEl.isConnected)) return;
+    bulkBarEl = document.createElement('div');
+    bulkBarEl.className = 'db-tg-bulk-bar';
+
+    selectBtnEl = document.createElement('button');
+    selectBtnEl.type = 'button';
+    selectBtnEl.className = 'db-tg-bulk-btn';
+    selectBtnEl.textContent = '☑ Select';
+    selectBtnEl.title = 'Toggle multi-select checkboxes on media & files';
+    selectBtnEl.addEventListener('click', () => {
+      selectMode = !selectMode;
+      selectBtnEl.classList.toggle('is-active', selectMode);
+      if (document.body) document.body.classList.toggle('db-tg-selecting', selectMode);
+      if (!selectMode) {
+        for (const cb of document.querySelectorAll('.db-tg-select-cb:checked')) cb.checked = false;
+      }
+      updateBulkBarLabel();
+    });
+
+    zipBtnEl = document.createElement('button');
+    zipBtnEl.type = 'button';
+    zipBtnEl.className = 'db-tg-bulk-btn';
+    zipBtnEl.textContent = '📦 Export Chat ZIP';
+    zipBtnEl.title = 'Download selected media/files (or visible chat media) as one .zip archive';
+    zipBtnEl.addEventListener('click', async () => {
+      const checkedBoxes = Array.from(document.querySelectorAll('.db-tg-select-cb:checked'));
+      let targetBoxes = checkedBoxes.map((cb) => cb.parentElement).filter(Boolean);
+      if (targetBoxes.length === 0) {
+        const allMediaBoxes = Array.from(document.querySelectorAll(`[${ATTR_DONE}="1"]`)).filter((el) => el.querySelector('.db-tg-select-cb'));
+        targetBoxes = allMediaBoxes.slice(-20);
+      }
+      if (targetBoxes.length === 0) {
+        showToast('No media or files found in current chat view.', true);
+        return;
+      }
+      const tokens = [];
+      for (const box of targetBoxes) {
+        const tok = box.getAttribute(ATTR_TOKEN) || `tok_${++tokenCounter}`;
+        box.setAttribute(ATTR_TOKEN, tok);
+        tokens.push(tok);
+      }
+      showToast(`Collecting ${tokens.length} message(s) for ZIP…`, false, 0);
+      const res = await dispatchMainAction({ action: 'bulkZip', targetTokens: tokens });
+      if (!res || !res.ok) {
+        showToast((res && res.error) || 'Bulk ZIP export failed.', true, 4200);
+        return;
+      }
+      incrementSavedStat();
+      const note = res.truncatedBySize ? ' (stopped at 450MB limit)' : '';
+      showToast(`Saved ${res.fileName} (${res.count} files)${note}!`, false, 4500);
+    });
+
+    const spoilerBtn = document.createElement('button');
+    spoilerBtn.type = 'button';
+    spoilerBtn.className = 'db-tg-bulk-btn';
+    spoilerBtn.textContent = '👁 Reveal Spoilers';
+    spoilerBtn.title = 'Unblur all spoiler messages and media in view';
+    spoilerBtn.addEventListener('click', () => revealAllSpoilers(false));
+
+    bulkBarEl.appendChild(selectBtnEl);
+    bulkBarEl.appendChild(zipBtnEl);
+    bulkBarEl.appendChild(spoilerBtn);
+    document.body.appendChild(bulkBarEl);
+  };
+
   const scanDom = () => {
     if (!isFeatureActive('tgMediaSaver')) return;
+    ensureBulkBar();
     wireMediaViewer();
     wireMessages();
+    if (isFeatureActive('tgSpoilerReveal')) {
+      revealAllSpoilers(true);
+    }
   };
 
   const scheduleScan = () => {
