@@ -2,6 +2,15 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.2] — 2026-12-06
+
+### Improved
+- **Organized Control Center Dashboard (`src/options/options.html`, `src/options/options.css`, `src/options/options.js`):**
+  - Grouped sidebar sections into clear categories (**General**, **Protection**, **Platforms**, **Customization**, **System**) for instant scanning.
+  - Set **Overview & Hub** as the clean default landing tab (remembers the last visited tab in `localStorage`) instead of opening on an ungrouped multi-screen scroll wall, while keeping **All Settings** one click away.
+  - Added a clickable **Quick Jump & Shield Status** hub inside Overview showing live status pills for Security Shield, YouTube Suite, Social & Spotify, Filter Lists, Userscripts, and Paywall/Sites.
+  - Added a **No matching settings found** empty state with a **Clear Search** action, included userscript titles in global search, and auto-cleared search when switching sidebar tabs.
+
 ## [2.4.1] — 2026-12-06
 
 ### Fixed

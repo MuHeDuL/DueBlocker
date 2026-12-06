@@ -95,13 +95,34 @@
   const bpcCustomFileInput = document.getElementById('bpcCustomFileInput');
   const bpcSaveCustomBtn = document.getElementById('bpcSaveCustomBtn');
   const bpcCustomJson = document.getElementById('bpcCustomJson');
+  const overviewHub = document.getElementById('overviewHub');
+  const hubSecurityPill = document.getElementById('hubSecurityPill');
+  const hubYouTubePill = document.getElementById('hubYouTubePill');
+  const hubSocialPill = document.getElementById('hubSocialPill');
+  const hubFiltersPill = document.getElementById('hubFiltersPill');
+  const hubUserscriptsPill = document.getElementById('hubUserscriptsPill');
+  const hubPaywallPill = document.getElementById('hubPaywallPill');
+  const searchEmptyState = document.getElementById('searchEmptyState');
+  const searchEmptyQuery = document.getElementById('searchEmptyQuery');
+  const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+  const ACTIVE_TAB_STORAGE_KEY = 'dueblockerActiveTab';
+  const getInitialActiveTab = () => {
+    try {
+      const saved = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
+      if (saved && navTabs && navTabs.querySelector(`.nav-item[data-tab="${saved}"]`)) {
+        return saved;
+      }
+    } catch (_) {}
+    return 'overview';
+  };
 
   let settings = null;
   let learningState = learner ? learner.mergeLearning(null) : null;
   let filterStore = filtersApi ? { ...filtersApi.DEFAULT_FILTER_STORE } : { lists: [], myFilters: '' };
   let bpcState = null;
   let bpcWorkingSites = {};
-  let activeTab = 'all';
+  let activeTab = getInitialActiveTab();
   let toastTimer = null;
 
   const showStatus = (msg) => {
@@ -244,7 +265,38 @@
       card.appendChild(num);
       statsGrid.appendChild(card);
     }
+    renderOverviewHub();
   };
+
+  function setHubPill(el, label, muted = false) {
+    if (!el) return;
+    el.textContent = label;
+    el.classList.toggle('is-muted', Boolean(muted));
+  }
+
+  function renderOverviewHub() {
+    if (!overviewHub || !settings) return;
+    const f = settings.features || {};
+    const on = Boolean(settings.enabled);
+    const secOn = on && (f.malwareProtection || f.scamProtection || f.blockPopunders || f.selfLearning);
+    setHubPill(hubSecurityPill, secOn ? 'Active' : 'Paused', !secOn);
+
+    const ytOn = on && (f.blockAds || f.sponsorBlock || f.hideShorts || f.returnDislike);
+    setHubPill(hubYouTubePill, ytOn ? 'Fast Mode' : 'Paused', !ytOn);
+
+    const socialOn = on && (f.fbAdBlock || f.spotifyAdBlock);
+    setHubPill(hubSocialPill, socialOn ? 'Active' : 'Paused', !socialOn);
+
+    const enabledLists = ((filterStore && filterStore.lists) || []).filter((l) => l.enabled).length;
+    setHubPill(hubFiltersPill, `${enabledLists} List${enabledLists === 1 ? '' : 's'}`, enabledLists === 0);
+
+    const enabledScripts = ((userscriptsStore && userscriptsStore.scripts) || []).filter((s) => s.enabled !== false).length;
+    setHubPill(hubUserscriptsPill, `${enabledScripts} Active`, enabledScripts === 0);
+
+    const bpcOn = on && f.bpcPaywallBypass;
+    const bpcCount = bpcState && typeof bpcState.enabledCount === 'number' ? `${bpcState.enabledCount} Sites` : 'BPC Ready';
+    setHubPill(hubPaywallPill, bpcOn ? bpcCount : 'Paused', !bpcOn);
+  }
 
   const renderLearning = () => {
     if (!learningState || !learnedBadge) return;
@@ -544,6 +596,7 @@
       row.appendChild(actions);
       installedListsContainer.appendChild(row);
     }
+    renderOverviewHub();
   };
 
   // --- uBlock Origin Categorized Filter Catalog ---
@@ -882,15 +935,39 @@
       bpcCustomJson.value = JSON.stringify(res.sitesCustom || {}, null, 2);
     }
     renderBpcSitesGrid();
+    renderOverviewHub();
+  };
+
+  const setActiveTab = (tabName, { save = true, clearSearch = true } = {}) => {
+    const matchBtn = navTabs && navTabs.querySelector(`.nav-item[data-tab="${tabName}"]`);
+    const resolvedTab = matchBtn ? tabName : 'overview';
+    activeTab = resolvedTab;
+    if (navTabs) {
+      for (const item of navTabs.querySelectorAll('.nav-item')) {
+        item.classList.toggle('active', item.getAttribute('data-tab') === resolvedTab);
+      }
+    }
+    if (save) {
+      try {
+        localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, resolvedTab);
+      } catch (_) {}
+    }
+    if (clearSearch && settingsSearch && settingsSearch.value) {
+      settingsSearch.value = '';
+    }
+    applyViewFilter();
   };
 
   const applyViewFilter = () => {
-    const q = (settingsSearch.value || '').trim().toLowerCase();
+    const rawSearch = (settingsSearch.value || '').trim();
+    const q = rawSearch.toLowerCase();
+    let visibleGroups = 0;
     for (const group of panelsContainer.querySelectorAll('.panel-group')) {
       const sec = group.getAttribute('data-section');
       const tabVisible = activeTab === 'all' || activeTab === sec;
       if (!q) {
         group.hidden = !tabVisible;
+        if (!group.hidden) visibleGroups++;
         for (const row of group.querySelectorAll('.toggle-row')) row.hidden = false;
         continue;
       }
@@ -935,6 +1012,12 @@
         ) || String(filterStore.myFilters || '').toLowerCase().includes(q);
         if (hasFilterHit) anyMatch = true;
       }
+      if (sec === 'userscripts' && userscriptsStore) {
+        const hasUsHit = (userscriptsStore.scripts || []).some((s) =>
+          String(s.name || '').toLowerCase().includes(q) || String(s.sourceUrl || '').toLowerCase().includes(q)
+        );
+        if (hasUsHit) anyMatch = true;
+      }
       if (sec === 'paywall' && bpcState) {
         const hasBpcHit = (bpcState.defaultList || []).some((item) =>
           item.name.toLowerCase().includes(q) || item.domain.toLowerCase().includes(q)
@@ -942,6 +1025,11 @@
         if (hasBpcHit) anyMatch = true;
       }
       group.hidden = !anyMatch;
+      if (anyMatch) visibleGroups++;
+    }
+    if (searchEmptyState) {
+      searchEmptyState.hidden = !(q && visibleGroups === 0);
+      if (searchEmptyQuery) searchEmptyQuery.textContent = `"${rawSearch}"`;
     }
     renderZapper();
     renderLearning();
@@ -1055,12 +1143,27 @@
   navTabs.addEventListener('click', (e) => {
     const btn = e.target.closest('.nav-item');
     if (!btn) return;
-    activeTab = btn.getAttribute('data-tab') || 'all';
-    for (const item of navTabs.querySelectorAll('.nav-item')) {
-      item.classList.toggle('active', item === btn);
-    }
-    applyViewFilter();
+    setActiveTab(btn.getAttribute('data-tab') || 'overview');
   });
+
+  if (overviewHub) {
+    overviewHub.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-jump-tab]');
+      if (!card) return;
+      setActiveTab(card.getAttribute('data-jump-tab') || 'overview');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (clearSearchBtn) {
+    clearSearchBtn.addEventListener('click', () => {
+      if (settingsSearch) {
+        settingsSearch.value = '';
+        settingsSearch.focus();
+      }
+      applyViewFilter();
+    });
+  }
 
   settingsSearch.addEventListener('input', applyViewFilter);
   document.addEventListener('keydown', (e) => {
@@ -1603,6 +1706,7 @@
     if (usGrantPermBtn) {
       usGrantPermBtn.hidden = Boolean(!res || !res.supported || res.granted);
     }
+    renderOverviewHub();
   }
 
   function renderUserscripts() {
@@ -1844,6 +1948,7 @@
       usApi ? usApi.getUserscriptsStore() : Promise.resolve({ scripts: [] })
     ]);
     render();
+    setActiveTab(activeTab, { save: false, clearSearch: false });
     renderLearning();
     renderFilters();
     renderUserscripts();
