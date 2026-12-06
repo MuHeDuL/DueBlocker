@@ -218,7 +218,13 @@
   };
 
   window.addEventListener(RES_EVENT, (e) => {
-    const detail = e.detail || {};
+    let detail = null;
+    try {
+      detail = typeof e.detail === 'string' ? JSON.parse(e.detail) : (e.detail || {});
+    } catch (_) {
+      return;
+    }
+    if (!detail) return;
     if (detail.progress) {
       showToast(`${detail.text || 'Downloading'}… ${detail.pct || 0}%`, false, 0);
       return;
@@ -249,7 +255,7 @@
       });
 
       window.dispatchEvent(new CustomEvent(REQ_EVENT, {
-        detail: { requestId, action, targetToken: token, mediaUrl, fileName, textContent }
+        detail: JSON.stringify({ requestId, action, targetToken: token, mediaUrl, fileName, textContent })
       }));
     });
   };

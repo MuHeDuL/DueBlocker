@@ -2,6 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.4.6] — 2026-12-06
+
+### Fixed
+- **Telegram Web Cross-World Bridge & Download Trigger Fix (`src/scripts/telegram-saver-main.js`, `src/scripts/telegram-suite.js`):**
+  - Serialized `CustomEvent` payloads with `JSON.stringify` / `JSON.parse` across Firefox's isolated-to-MAIN Xray compartment boundary so clicking **⬇ Save** or **↗ Share** no longer stalls indefinitely at `"Preparing download…"`.
+  - Preserved native `HTMLAnchorElement.prototype.click` when saving generated `blob:` downloads, extended `revokeObjectURL` delay to `30s` for slow/large saves, added video-thumbnail guard so unbuffered video bubbles prompt cleanly instead of saving poster images, and added canvas PNG conversion for desktop image clipboard share fallback.
+
 ## [2.4.5] — 2026-12-06
 
 ### Added

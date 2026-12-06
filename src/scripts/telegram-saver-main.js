@@ -5,6 +5,14 @@
   const FLAG_UNLOCK = 'data-dueblocker-tg-unlock';
   const REQ_EVENT = 'dueblocker:tg:req';
   const RES_EVENT = 'dueblocker:tg:res';
+  const origAnchorClick = typeof HTMLAnchorElement !== 'undefined' && HTMLAnchorElement.prototype
+    ? HTMLAnchorElement.prototype.click
+    : null;
+  const emitRes = (payload) => {
+    window.dispatchEvent(new CustomEvent(RES_EVENT, {
+      detail: JSON.stringify(payload)
+    }));
+  };
   const MAX_BLOB_ENTRIES = 120;
   const MAX_MSE_STREAMS = 12;
   const MAX_MSE_BYTES_PER_STREAM = 280 * 1024 * 1024;
@@ -215,9 +223,7 @@
   };
 
   const emitProgress = (requestId, pct, text) => {
-    window.dispatchEvent(new CustomEvent(RES_EVENT, {
-      detail: { requestId, progress: true, pct, text }
-    }));
+    emitRes({ requestId, progress: true, pct, text });
   };
 
   const fetchRangeStreamAsBlob = async (url, requestId, suggestedName = '') => {
@@ -357,6 +363,22 @@
     }
   });
 
+  const imageBlobToPng = async (blob) => {
+    if (!blob || blob.type === 'image/png') return blob;
+    try {
+      const bmp = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bmp.width;
+      canvas.height = bmp.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bmp, 0, 0);
+      if (typeof bmp.close === 'function') bmp.close();
+      return await canvasToBlob(canvas);
+    } catch (_) {
+      return null;
+    }
+  };
+
   const triggerBrowserSave = (blob, fileName) => {
     const objUrl = origCreateObjectURL.call(URL, blob);
     const a = document.createElement('a');
@@ -365,27 +387,36 @@
     a.rel = 'noopener';
     a.style.display = 'none';
     (document.body || document.documentElement).appendChild(a);
-    a.click();
+    if (origAnchorClick) {
+      origAnchorClick.call(a);
+    } else {
+      a.click();
+    }
     setTimeout(() => {
       try { a.remove(); } catch (_) {}
       try { origRevokeObjectURL.call(URL, objUrl); } catch (_) {}
-    }, 8000);
+    }, 30000);
   };
 
   const handleRequest = async (detail) => {
     const { requestId, action, targetToken, mediaUrl, fileName, textContent } = detail || {};
-    const respond = (payload) => {
-      window.dispatchEvent(new CustomEvent(RES_EVENT, {
-        detail: { requestId, ...payload }
-      }));
-    };
+    const respond = (payload) => emitRes({ requestId, ...payload });
 
     try {
       const rootEl = targetToken ? document.querySelector(`[data-db-tg-token="${CSS.escape(targetToken)}"]`) : null;
       let resolved = null;
 
+      const hasVideoElem = rootEl ? Boolean(rootEl.matches('video') || rootEl.querySelector('video')) : false;
+      const isVideoPlaceholder = Boolean(
+        rootEl &&
+        !hasVideoElem &&
+        !mediaUrl.includes('/k/stream/') &&
+        !mediaUrl.includes('/a/progressive/') &&
+        rootEl.querySelector('.video-time, .btn-icon.video-play, .icon-play')
+      );
+
       // Priority 1: explicit URL (video / audio / img / link)
-      if (mediaUrl) {
+      if (mediaUrl && !isVideoPlaceholder) {
         resolved = await resolveBlobFromUrl(mediaUrl, requestId, fileName);
       }
 
@@ -408,7 +439,7 @@
         }
       }
 
-      if (!resolved && rootEl) {
+      if (!resolved && rootEl && !isVideoPlaceholder) {
         const imgs = Array.from(rootEl.matches('img') ? [rootEl] : rootEl.querySelectorAll('img'));
         for (const img of imgs) {
           if (!img || img.classList.contains('emoji') || (img.naturalWidth > 0 && img.naturalWidth <= 48 && !rootEl.classList.contains('media-sticker-wrapper'))) continue;
@@ -420,7 +451,7 @@
         }
       }
 
-      if (!resolved && rootEl) {
+      if (!resolved && rootEl && !isVideoPlaceholder) {
         const canvas = rootEl.matches('canvas') ? rootEl : rootEl.querySelector('canvas:not(.emoji)');
         if (canvas && canvas.width > 40 && canvas.height > 40) {
           const cb = await canvasToBlob(canvas);
@@ -436,6 +467,14 @@
         if (link && link.href) {
           resolved = await resolveBlobFromUrl(link.href, requestId, fileName || link.download);
         }
+      }
+
+      if (!resolved && isVideoPlaceholder) {
+        respond({
+          ok: false,
+          error: 'Click play / open the video first so Telegram buffers the stream, then click Save again.'
+        });
+        return;
       }
 
       if (action === 'share') {
@@ -454,8 +493,8 @@
           // Desktop fallback when Web Share file sharing isn't supported: copy image to clipboard OR save file cleanly
           if (resolved.blob.type.startsWith('image/') && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
             try {
-              const pngBlob = resolved.blob.type === 'image/png' ? resolved.blob : resolved.blob;
-              if (pngBlob.type === 'image/png') {
+              const pngBlob = await imageBlobToPng(resolved.blob);
+              if (pngBlob && pngBlob.type === 'image/png') {
                 await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
                 respond({ ok: true, mode: 'clipboard-image', fileName: resolved.fileName });
                 return;
@@ -521,6 +560,14 @@
 
   window.addEventListener(REQ_EVENT, (e) => {
     if (!isSaverEnabled()) return;
-    handleRequest(e.detail);
+    let payload = null;
+    try {
+      payload = typeof e.detail === 'string' ? JSON.parse(e.detail) : e.detail;
+    } catch (_) {
+      payload = null;
+    }
+    if (payload && payload.requestId) {
+      handleRequest(payload);
+    }
   });
 })();
