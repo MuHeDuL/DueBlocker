@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, getSettings, saveSettings, normalizeHost, isHostInList } = globalThis.WBlockConfig;
+  const { api, isStoreEdition, getSettings, saveSettings, normalizeHost, isHostInList } = globalThis.WBlockConfig;
 
   const masterToggle = document.getElementById('masterToggle');
   const togglesContainer = document.getElementById('togglesContainer');
@@ -18,7 +18,20 @@
 
   if (extVersionEl && api.runtime && typeof api.runtime.getManifest === 'function') {
     const ver = api.runtime.getManifest().version;
-    if (ver) extVersionEl.textContent = `v${ver}`;
+    if (ver) extVersionEl.textContent = isStoreEdition ? `v${ver} (AMO Store)` : `v${ver}`;
+  }
+
+  if (isStoreEdition && togglesContainer) {
+    for (const feat of ['bpcPaywallBypass', 'universalLoginWallBypass', 'userscriptsEnabled']) {
+      const input = togglesContainer.querySelector(`input[data-feature="${feat}"]`);
+      const row = input && input.closest('label.row');
+      if (row) row.hidden = true;
+    }
+    for (const title of togglesContainer.querySelectorAll('.group-title')) {
+      if (title.textContent.trim() === 'Paywall Bypass') {
+        title.textContent = 'Popups & Adblock Nags';
+      }
+    }
   }
 
   let activeTab = null;

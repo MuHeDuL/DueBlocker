@@ -222,8 +222,24 @@
     return false;
   };
 
+  const isStoreEdition = (() => {
+    try {
+      if (api && api.runtime) {
+        if (api.runtime.id === 'dueblocker-store@muhedul.dev') return true;
+        if (typeof api.runtime.getManifest === 'function') {
+          const mf = api.runtime.getManifest();
+          const geckoId = mf && mf.browser_specific_settings && mf.browser_specific_settings.gecko && mf.browser_specific_settings.gecko.id;
+          if (geckoId === 'dueblocker-store@muhedul.dev') return true;
+          if (mf && typeof mf.version === 'string' && /\.100$/.test(mf.version)) return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  })();
+
   root.WBlockConfig = {
     api,
+    isStoreEdition,
     STORAGE_KEY,
     DEFAULT_SETTINGS,
     GLOBAL_TRACKING_PARAMS,

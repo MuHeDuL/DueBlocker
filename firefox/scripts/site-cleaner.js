@@ -7,7 +7,7 @@
   if (!cfg || cfg.isCloudflareChallenge()) return;
   if (!/^https?:$/i.test(location.protocol)) return;
 
-  const { api, STORAGE_KEY, getSettings, saveSettings, normalizeHost, isHostInList, cleanUrlString } = cfg;
+  const { api, isStoreEdition, STORAGE_KEY, getSettings, saveSettings, normalizeHost, isHostInList, cleanUrlString } = cfg;
   const host = normalizeHost(location.hostname);
   const isTopFrame = window.top === window;
 
@@ -445,10 +445,10 @@
     const zapCss = zapSelectors.map((sel) => `${sel} { display: none !important; }`).join('\n');
     ensureStyleEl('wblock-zapper-style', zapCss);
 
-    // Anti-adblock nag CSS runs on all non-excluded sites (including /checkout/ articles); paywall CSS skips auth pages
+    // Anti-adblock nag CSS runs on all non-excluded sites (including /checkout/ articles); paywall CSS skips auth pages and Store Edition
     const shouldNagClean = isTopFrame && active && currentSettings.features.paywallCleaner && !isHostInList(host, SKIP_PAYWALL_HOSTS);
     const paywallCssText = shouldNagClean
-      ? (isAuthPath() ? ADBLOCK_NAG_CSS : `${ADBLOCK_NAG_CSS}\n${PAYWALL_CSS}`)
+      ? ((isStoreEdition || isAuthPath()) ? ADBLOCK_NAG_CSS : `${ADBLOCK_NAG_CSS}\n${PAYWALL_CSS}`)
       : '';
     ensureStyleEl('wblock-paywall-style', paywallCssText);
 
@@ -528,7 +528,7 @@
       return !el.querySelector('main, article, header, nav, footer');
     };
 
-    const strictAuth = isAuthPath();
+    const strictAuth = isStoreEdition || isAuthPath();
     let removedSomething = false;
     const modalSelectors = strictAuth
       ? ['.fc-ab-root', '.fc-dialog-overlay', '[class^="fc-ab-"]']

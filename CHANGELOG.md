@@ -2,7 +2,13 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
-## [2.5.1] — 2026-12-06
+## [2.5.1] — 2026-12-07
+
+### Added
+- **Firefox AMO Public Store Edition (`v2.5.1.100`, `firefox-store/` + `packages/dueblocker-firefox-store.xpi`):**
+  - Added a dedicated, separately versioned AMO Store build target in `build.py` (`version: "2.5.1.100"`, Gecko ID `dueblocker-store@muhedul.dev`, `homepage_url: "https://github.com/MuHeDuL/DueBlocker"`) supporting both Firefox Desktop (`140.0+`) and Firefox for Android (`142.0+`).
+  - Introduced `isStoreEdition` runtime gating across `src/shared/config.js`, `src/background.js`, `src/scripts/site-cleaner.js`, `src/popup/popup.js`, and `src/options/options.js` so AMO Store builds omit Bypass Paywalls Clean (`bpc/`), `bpc-paywall.js`, `userScripts` permission, and `userscript-engine.js`, while preserving all Security Shield, DNR rules, uBO Custom Filters, Live Network Logger, Search Guard checkmarks, Hover Unshortener, Cookie Reject, YouTube/Facebook/Spotify Suites, and Telegram Web Pro features.
+  - Full GitHub Edition builds (`firefox/`, `chromium/`, `safari/`, `v2.5.1`) remain completely unchanged.
 
 ### Fixed
 - **Search Guard SPA Homepage Matching & Caution Verdicts (`src/manifest.base.json`, `src/scripts/search-guard.js`, `src/background.js`):**

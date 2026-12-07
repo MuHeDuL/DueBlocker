@@ -13,6 +13,7 @@
 
   const {
     api,
+    isStoreEdition,
     STORAGE_KEY,
     GLOBAL_TRACKING_PARAMS,
     YOUTUBE_TRACKING_PARAMS,
@@ -956,7 +957,7 @@
         }
 
         // BPC Paywall Bypass network layer (adapted from magnolia1234 BPC)
-        if (settings.enabled && settings.features.bpcPaywallBypass) {
+        if (!isStoreEdition && settings.enabled && settings.features.bpcPaywallBypass) {
           const nytExcludedReq = ['myaccount.nytimes.com', 'auth.nytimes.com', 'timesmachine.nytimes.com', ...excluded];
           const bpcBlockSpecs = [
             [DNR_RULE_IDS.BPC_NYT_METER_BLOCK, '||nytimes.com/meter.js', nytExcludedReq],
@@ -1434,6 +1435,9 @@
   let userscriptSyncQueue = Promise.resolve();
   const syncImportedUserscripts = () => {
     userscriptSyncQueue = userscriptSyncQueue.then(async () => {
+      if (isStoreEdition) {
+        return { activeScripts: 0, disabledByEdition: true };
+      }
       const usApi = globalThis.WBlockUserscripts;
       const us = api.userScripts;
       if (!usApi || !us || typeof us.register !== 'function') {
@@ -2010,6 +2014,7 @@
         return { ok: Boolean(data), data };
       }
       case 'wblock:bpc:fetch': {
+        if (isStoreEdition) return { ok: false, error: 'Unavailable in Store Edition' };
         return fetchBpcUrl(request.url, request.options);
       }
       case 'wblock:filters:sync': {
@@ -2035,13 +2040,18 @@
         return { ok: true };
       }
       case 'wblock:gm:xhr': {
+        if (isStoreEdition) return { ok: false, error: 'Unavailable in Store Edition' };
         return fetchGmXhr(request);
       }
       case 'wblock:userscripts:sync': {
+        if (isStoreEdition) return { ok: false, error: 'Unavailable in Store Edition' };
         const res = await syncImportedUserscripts();
         return { ok: true, ...res };
       }
       case 'wblock:userscripts:status': {
+        if (isStoreEdition) {
+          return { ok: true, supported: false, granted: false, registeredCount: 0 };
+        }
         const hasPerm = api.permissions && typeof api.permissions.contains === 'function'
           ? await api.permissions.contains({ permissions: ['userScripts'] }).catch(() => false)
           : Boolean(api.userScripts);
@@ -2169,11 +2179,11 @@
   // Initial sync on worker/script start
   setupContextMenu();
   syncBrowserRules();
-  syncImportedUserscripts();
+  if (!isStoreEdition) syncImportedUserscripts();
   maybeAutoSyncThreatFeeds();
 
   // In Chromium MV3 service worker, load full BPC v4.4.9.2 background after DueBlocker handlers register
-  if (typeof importScripts === 'function' && !globalThis.__wblockBpcBgLoaded) {
+  if (!isStoreEdition && typeof importScripts === 'function' && !globalThis.__wblockBpcBgLoaded) {
     globalThis.__wblockBpcBgLoaded = true;
     importScripts('bpc/background.js');
   }

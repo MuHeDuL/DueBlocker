@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { api, STORAGE_KEY, getSettings, saveSettings: rawSaveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
+  const { api, isStoreEdition, STORAGE_KEY, getSettings, saveSettings: rawSaveSettings, mergeSettings, normalizeHost, DEFAULT_SETTINGS } = globalThis.WBlockConfig;
   const learner = globalThis.WBlockLearningEngine;
   const filtersApi = globalThis.WBlockFilters || null;
   const usApi = globalThis.WBlockUserscripts || null;
@@ -380,12 +380,17 @@
     const enabledLists = ((filterStore && filterStore.lists) || []).filter((l) => l.enabled).length;
     setHubPill(hubFiltersPill, `${enabledLists} List${enabledLists === 1 ? '' : 's'}`, enabledLists === 0);
 
-    const enabledScripts = ((userscriptsStore && userscriptsStore.scripts) || []).filter((s) => s.enabled !== false).length;
-    setHubPill(hubUserscriptsPill, `${enabledScripts} Active`, enabledScripts === 0);
+    if (!isStoreEdition) {
+      const enabledScripts = ((userscriptsStore && userscriptsStore.scripts) || []).filter((s) => s.enabled !== false).length;
+      setHubPill(hubUserscriptsPill, `${enabledScripts} Active`, enabledScripts === 0);
 
-    const bpcOn = on && f.bpcPaywallBypass;
-    const bpcCount = bpcState && typeof bpcState.enabledCount === 'number' ? `${bpcState.enabledCount} Sites` : 'BPC Ready';
-    setHubPill(hubPaywallPill, bpcOn ? bpcCount : 'Paused', !bpcOn);
+      const bpcOn = on && f.bpcPaywallBypass;
+      const bpcCount = bpcState && typeof bpcState.enabledCount === 'number' ? `${bpcState.enabledCount} Sites` : 'BPC Ready';
+      setHubPill(hubPaywallPill, bpcOn ? bpcCount : 'Paused', !bpcOn);
+    } else {
+      const nagOn = on && f.paywallCleaner;
+      setHubPill(hubPaywallPill, nagOn ? 'Nag Shield' : 'Paused', !nagOn);
+    }
   }
 
   const renderLearning = () => {
@@ -1019,6 +1024,7 @@
   };
 
   const loadBpcState = async () => {
+    if (isStoreEdition) return;
     const res = await api.runtime.sendMessage({ action: 'dueblocker:bpc:getState' }).catch(() => null);
     if (!res || !res.ok) return;
     bpcState = res;
@@ -1047,7 +1053,7 @@
 
   const setActiveTab = (tabName, { save = true, clearSearch = true } = {}) => {
     const matchBtn = navTabs && navTabs.querySelector(`.nav-item[data-tab="${tabName}"]`);
-    const resolvedTab = matchBtn ? tabName : 'overview';
+    const resolvedTab = (matchBtn && !matchBtn.hidden) ? tabName : 'overview';
     activeTab = resolvedTab;
     if (navTabs) {
       for (const item of navTabs.querySelectorAll('.nav-item')) {
@@ -1070,24 +1076,35 @@
     const q = rawSearch.toLowerCase();
     let visibleGroups = 0;
     for (const group of panelsContainer.querySelectorAll('.panel-group')) {
+      if (group.dataset.storeHidden === '1') {
+        group.hidden = true;
+        continue;
+      }
       const sec = group.getAttribute('data-section');
       const tabVisible = activeTab === 'all' || activeTab === sec;
       if (!q) {
         group.hidden = !tabVisible;
         if (!group.hidden) visibleGroups++;
-        for (const row of group.querySelectorAll('.toggle-row')) row.hidden = false;
+        for (const row of group.querySelectorAll('.toggle-row')) {
+          row.hidden = row.dataset.storeHidden === '1';
+        }
         continue;
       }
 
       // When searching, search across all panels
       let anyMatch = false;
       for (const row of group.querySelectorAll('.toggle-row')) {
+        if (row.dataset.storeHidden === '1') {
+          row.hidden = true;
+          continue;
+        }
         const hay = `${row.textContent || ''} ${row.getAttribute('data-search') || ''}`.toLowerCase();
         const hit = hay.includes(q);
         row.hidden = !hit;
         if (hit) anyMatch = true;
       }
       for (const card of group.querySelectorAll('[data-search]')) {
+        if (card.dataset.storeHidden === '1') continue;
         if (!card.classList.contains('toggle-row')) {
           const hay = `${card.textContent || ''} ${card.getAttribute('data-search') || ''}`.toLowerCase();
           if (hay.includes(q)) anyMatch = true;
@@ -1158,7 +1175,9 @@
   const render = () => {
     try {
       const mf = api.runtime.getManifest();
-      if (mf && mf.version && extVersion) extVersion.textContent = `v${mf.version}`;
+      if (mf && mf.version && extVersion) {
+        extVersion.textContent = isStoreEdition ? `v${mf.version} (AMO Store)` : `v${mf.version}`;
+      }
     } catch (_) {}
 
     masterEnabled.checked = Boolean(settings.enabled);
@@ -2220,18 +2239,90 @@
     });
   }
 
+  const applyStoreEditionUi = () => {
+    if (!isStoreEdition) return;
+
+    const footPillText = document.querySelector('.sidebar-foot .foot-pill span:last-child');
+    if (footPillText) footPillText.textContent = '30,000+ DNR · uBO · Shield';
+
+    const usNav = navTabs && navTabs.querySelector('.nav-item[data-tab="userscripts"]');
+    if (usNav) usNav.hidden = true;
+    const usHub = document.querySelector('#overviewHub .hub-card[data-jump-tab="userscripts"]');
+    if (usHub) usHub.hidden = true;
+    const usSec = panelsContainer && panelsContainer.querySelector('.panel-group[data-section="userscripts"]');
+    if (usSec) {
+      usSec.dataset.storeHidden = '1';
+      usSec.hidden = true;
+    }
+
+    const paywallNav = navTabs && navTabs.querySelector('.nav-item[data-tab="paywall"] span:last-child');
+    if (paywallNav) paywallNav.textContent = 'Popups & Adblock Nags';
+
+    const paywallHub = document.querySelector('#overviewHub .hub-card[data-jump-tab="paywall"]');
+    if (paywallHub) {
+      const titleEl = paywallHub.querySelector('.hub-title');
+      if (titleEl && titleEl.lastChild) titleEl.lastChild.textContent = 'Popups & Nags';
+      const pillEl = document.getElementById('hubPaywallPill');
+      if (pillEl) pillEl.textContent = 'Nag Shield';
+      const descEl = paywallHub.querySelector('.hub-desc');
+      if (descEl) descEl.textContent = 'Anti-adblock nag banners, scroll-lock cleanup & FundingChoices shields.';
+    }
+
+    const paywallSection = panelsContainer && panelsContainer.querySelector('.panel-group[data-section="paywall"]');
+    if (paywallSection) {
+      const h2 = paywallSection.querySelector('.section-head h2');
+      const p = paywallSection.querySelector('.section-head p');
+      const badge = paywallSection.querySelector('.section-head .section-badge');
+      if (h2) h2.textContent = 'Popups & Adblock Nag Shield';
+      if (p) p.textContent = 'Blocks FundingChoices / Admiral anti-adblock popups and restores locked page scrolling on regular sites.';
+      if (badge) badge.textContent = 'Nag Shield';
+
+      for (const feat of ['bpcPaywallBypass', 'universalLoginWallBypass']) {
+        const input = paywallSection.querySelector(`input[data-feature="${feat}"]`);
+        const row = input && input.closest('.toggle-row');
+        if (row) {
+          row.dataset.storeHidden = '1';
+          row.hidden = true;
+        }
+      }
+      const summaryRow = paywallSection.querySelector('.summary-strip');
+      if (summaryRow) summaryRow.hidden = true;
+      const twoCol = paywallSection.querySelector('.two-col');
+      if (twoCol) {
+        twoCol.dataset.storeHidden = '1';
+        twoCol.hidden = true;
+      }
+      for (const card of paywallSection.querySelectorAll('.card')) {
+        if (card.querySelector('#bpcSitesGrid') || card.querySelector('#bpcCustomJson')) {
+          card.dataset.storeHidden = '1';
+          card.hidden = true;
+        }
+      }
+    }
+
+    const usFeatureInput = panelsContainer && panelsContainer.querySelector('input[data-feature="userscriptsEnabled"]');
+    const usFeatureRow = usFeatureInput && usFeatureInput.closest('.toggle-row');
+    if (usFeatureRow) {
+      usFeatureRow.dataset.storeHidden = '1';
+      usFeatureRow.hidden = true;
+    }
+  };
+
   (async () => {
     [settings, learningState, filterStore, userscriptsStore] = await Promise.all([
       getSettings(),
       learner ? learner.getLearning() : Promise.resolve(null),
       filtersApi ? filtersApi.getFilterStore() : Promise.resolve({ lists: [], myFilters: '' }),
-      usApi ? usApi.getUserscriptsStore() : Promise.resolve({ scripts: [] })
+      (!isStoreEdition && usApi) ? usApi.getUserscriptsStore() : Promise.resolve({ scripts: [] })
     ]);
+    applyStoreEditionUi();
     render();
     updateQuickBadges();
     setActiveTab(activeTab, { save: false, clearSearch: false });
-    refreshUserscriptsStatus();
-    loadBpcState();
+    if (!isStoreEdition) {
+      refreshUserscriptsStatus();
+      loadBpcState();
+    }
     api.runtime.sendMessage({ action: 'wblock:logger:get' }).then((res) => {
       if (res && Array.isArray(res.logs) && loggerBadge) {
         loggerBadge.textContent = String(res.logs.length);

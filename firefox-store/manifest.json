@@ -1,0 +1,237 @@
+{
+  "manifest_version": 3,
+  "name": "DueBlocker",
+  "version": "2.5.1.100",
+  "description": "Privacy & security shield: 30k offline DNR rules, Search Guard checkmarks, Live Logger & YouTube/FB/Spotify/Telegram cleaner.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "DueBlocker",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "storage",
+    "scripting",
+    "tabs",
+    "declarativeNetRequest",
+    "contextMenus",
+    "downloads",
+    "cookies",
+    "webRequest",
+    "webRequestBlocking"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "dueblocker_ads",
+        "enabled": true,
+        "path": "rules/adblock_rules.json"
+      },
+      {
+        "id": "dueblocker_malware",
+        "enabled": true,
+        "path": "rules/malware_rules.json"
+      },
+      {
+        "id": "dueblocker_scam",
+        "enabled": true,
+        "path": "rules/scam_rules.json"
+      }
+    ]
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "noop/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "scripts/security-shield-main.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "shared/config.js",
+        "shared/threat-intel.js",
+        "shared/learning-engine.js",
+        "scripts/security-shield.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "shared/config.js",
+        "shared/learning-engine.js",
+        "shared/filter-engine.js",
+        "scripts/no-autoplay-controller.js",
+        "scripts/site-cleaner.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://youtube.com/*"
+      ],
+      "js": [
+        "scripts/youtube-adblock-main.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://youtube.com/*",
+        "*://*.youtu.be/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/youtube-suite.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.facebook.com/*",
+        "*://facebook.com/*",
+        "*://*.fb.com/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/facebook-suite.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://open.spotify.com/*"
+      ],
+      "js": [
+        "scripts/spotify-adblock-main.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://open.spotify.com/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/spotify-suite.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://web.telegram.org/*"
+      ],
+      "js": [
+        "scripts/telegram-saver-main.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://web.telegram.org/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/telegram-suite.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.google.com/*",
+        "*://*.google.co.uk/*",
+        "*://*.google.com.bd/*",
+        "*://*.google.ca/*",
+        "*://*.google.de/*",
+        "*://*.google.fr/*",
+        "*://*.google.co.in/*",
+        "*://*.bing.com/*",
+        "*://duckduckgo.com/*",
+        "*://search.brave.com/*",
+        "*://search.yahoo.com/*",
+        "*://www.startpage.com/*",
+        "*://www.ecosia.org/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/search-guard.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_idle"
+    }
+  ],
+  "homepage_url": "https://github.com/MuHeDuL/DueBlocker",
+  "background": {
+    "scripts": [
+      "shared/config.js",
+      "shared/threat-feeds.js",
+      "shared/threat-intel.js",
+      "shared/learning-engine.js",
+      "shared/filter-engine.js",
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dueblocker-store@muhedul.dev",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}
