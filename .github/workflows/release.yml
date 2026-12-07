@@ -40,14 +40,29 @@ jobs:
               if tag_ver:
                   assert d["version"] == tag_ver, f"{m} version {d['version']} != tag {tag_ver}"
 
+          with open("firefox-store/manifest.json", encoding="utf-8") as f:
+              store_mf = json.load(f)
+          assert len(store_mf["description"]) <= 132, "AMO store description exceeds 132 chars"
+          assert "optional_permissions" not in store_mf, "AMO store manifest must not request userScripts"
+          if tag_ver:
+              assert store_mf["version"] == f"{tag_ver}.100", f"Store version {store_mf['version']} != {tag_ver}.100"
+
+          assert not os.path.exists("packages/dueblocker.xpi"), "Unsigned dueblocker.xpi must not exist"
+
           for zname in [
-              "packages/dueblocker.xpi",
+              "packages/dueblocker-signed.xpi",
+              "packages/dueblocker-firefox-store.xpi",
               "packages/dueblocker-chromium.zip",
               "packages/dueblocker-safari.zip",
           ]:
               with zipfile.ZipFile(zname) as zf:
                   bad = zf.testzip()
                   assert bad is None, f"{zname} corrupt entry: {bad}"
+                  if zname == "packages/dueblocker-signed.xpi":
+                      assert "META-INF/cose.sig" in zf.namelist(), "dueblocker-signed.xpi missing Mozilla signature"
+                      if tag_ver:
+                          signed_mf = json.loads(zf.read("manifest.json"))
+                          assert signed_mf["version"] == tag_ver, f"Signed XPI version {signed_mf['version']} != {tag_ver}"
                   print(f"Verified {zname} ({os.path.getsize(zname) // 1024} KB, {len(zf.namelist())} files)")
           EOF
 
@@ -57,6 +72,6 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            packages/dueblocker.xpi
+            packages/dueblocker-signed.xpi
             packages/dueblocker-chromium.zip
             packages/dueblocker-safari.zip
