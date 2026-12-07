@@ -63,7 +63,7 @@ def build() -> None:
 
     base_manifest = json.loads((SRC / "manifest.base.json").read_text(encoding="utf-8"))
 
-    # 1. Firefox / Gecko build (firefox/ + packages/dueblocker.xpi)
+    # 1. Firefox / Gecko unpacked build (firefox/; signed XPI kept as dueblocker-signed.xpi)
     copy_src_tree(FIREFOX_DIR)
     ff_manifest = dict(base_manifest)
     ff_perms = list(base_manifest.get("permissions", []))
@@ -99,8 +99,9 @@ def build() -> None:
     (FIREFOX_DIR / "manifest.json").write_text(
         json.dumps(ff_manifest, indent=2) + "\n", encoding="utf-8"
     )
-    xpi_path = PACKAGES_DIR / "dueblocker.xpi"
-    zip_directory(FIREFOX_DIR, xpi_path)
+    unsigned_xpi_path = PACKAGES_DIR / "dueblocker.xpi"
+    if unsigned_xpi_path.exists():
+        unsigned_xpi_path.unlink()
 
     # 2. Chromium build (chromium/ + packages/dueblocker-chromium.zip)
     copy_src_tree(CHROMIUM_DIR)
@@ -205,7 +206,6 @@ def build() -> None:
         shutil.rmtree(legacy_dist)
 
     print(f"Built Firefox unpacked:      {FIREFOX_DIR}")
-    print(f"Built Firefox XPI:           {xpi_path}")
     print(f"Built Firefox Storedir:      {FIREFOX_STORE_DIR}")
     print(f"Built Firefox Store XPI:     {ff_store_xpi_path}")
     print(f"Built Chromium unpacked:     {CHROMIUM_DIR}")

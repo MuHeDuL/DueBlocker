@@ -16,7 +16,7 @@ Pick the unpacked folder or package that matches your browser:
 | **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.1`) — Turn off Brave Shields on YouTube to avoid double-blocking |
 | **Microsoft Edge / Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.1`) — Load `chromium/` via Developer Mode |
 | **Firefox / Android Firefox (AMO Store Edition)** | [`firefox-store/`](./firefox-store) | [`packages/dueblocker-firefox-store.xpi`](./packages/dueblocker-firefox-store.xpi) | **Store Edition (`v2.5.1.100`, Gecko ID `dueblocker-store@muhedul.dev`)** — Built for `addons.mozilla.org` public listing (Android & Desktop); omits BPC paywall & remote `userScripts` while preserving all Security, Adblock, uBO Filters, Logger, Search Guard, YouTube/FB/Spotify & Telegram Pro tools |
-| **Firefox / Zen / Floorp / LibreWolf / Waterfox (Full Edition)** | [`firefox/`](./firefox) | [`packages/dueblocker.xpi`](./packages/dueblocker.xpi) | Full GitHub Edition (`v2.5.1`, Gecko ID `dueblocker@muhedul.dev`) — Load `firefox/manifest.json` in `about:debugging` |
+| **Firefox / Zen / Floorp / LibreWolf / Waterfox (Full Edition)** | [`firefox/`](./firefox) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) | **Mozilla-Signed Full GitHub Edition (`v2.5.1`, Gecko ID `dueblocker@muhedul.dev`)** — Install permanently via `about:addons` → ⚙ → *Install Add-on From File...*, or load `firefox/manifest.json` in `about:debugging` |
 | **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | Full Edition (`v2.5.1`) — Convert with Xcode on macOS; see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
 
 ---
@@ -46,15 +46,16 @@ cd DueBlocker
 
 ---
 
-### Step 2B: Install on Firefox Desktop & Android (AMO Store Edition vs Full GitHub Edition)
-- **AMO Public Store Edition (`v2.5.1.100`, Firefox Desktop & Android):**
-  - Built into **`firefox-store/`** (`packages/dueblocker-firefox-store.xpi`, Gecko ID `dueblocker-store@muhedul.dev`) specifically for `addons.mozilla.org` (AMO) public review so you can search and install DueBlocker directly on **Firefox for Android** and Desktop without custom collections or `xpinstall.signatures.required`.
-- **Full GitHub Edition (`v2.5.1`, Desktop / Dev / Nightly / LibreWolf / Zen / Waterfox):**
-  1. Open `about:debugging#/runtime/this-firefox`.
-  2. Click **Load Temporary Add-on...** and select **`firefox/manifest.json`** (or install **`packages/dueblocker.xpi`** directly on browsers supporting unsigned XPIs, e.g. `xpinstall.signatures.required = false`).
+### Step 2B: Install on Firefox Desktop & Android (Mozilla-Signed Full Edition & AMO Store Edition)
+- **Mozilla-Signed Full Edition (`v2.5.1`, Permanent Install on Desktop / Zen / Floorp / LibreWolf / Waterfox):**
+  1. Download **[`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi)** (`v2.5.1`, Mozilla-signed, full feature suite including BPC & Userscripts).
+  2. Open `about:addons` → Gear icon (⚙) → **Install Add-on From File...** → select **`packages/dueblocker-signed.xpi`**.
   3. Under `about:addons` → **DueBlocker** → **Permissions**, make sure **"Access your data for all websites"** is enabled.
-- **Older Mozilla-Signed Permanent Install (`v2.0.0`):**
-  1. Open `about:addons` → Gear icon (⚙) → **Install Add-on From File...** → **`packages/dueblocker-signed.xpi`**.
+- **AMO Public Store Edition (`v2.5.1.100`, Firefox Desktop & Android):**
+  - Built into **`firefox-store/`** ([`packages/dueblocker-firefox-store.xpi`](./packages/dueblocker-firefox-store.xpi), Gecko ID `dueblocker-store@muhedul.dev`) specifically for `addons.mozilla.org` (AMO) public listing so you can search and install DueBlocker directly on **Firefox for Android** and Desktop without custom collections or `xpinstall.signatures.required`.
+- **Developer Unpacked Load (for local edits in `src/`):**
+  1. Open `about:debugging#/runtime/this-firefox`.
+  2. Click **Load Temporary Add-on...** and select **`firefox/manifest.json`**.
 
 ---
 
@@ -219,11 +220,10 @@ DueBlocker/
 ├── firefox-store/                  # Ready-to-submit v2.5.1.100 Firefox AMO Store build (Android + Desktop)
 ├── safari/                         # Ready-to-convert v2.5.1 Full Safari Xcode build
 ├── packages/
-│   ├── dueblocker.xpi              # Full Firefox XPI (v2.5.1, built by build.py)
+│   ├── dueblocker-signed.xpi       # Mozilla-signed Full Firefox XPI (v2.5.1, permanent install)
 │   ├── dueblocker-firefox-store.xpi # AMO Store Firefox XPI (v2.5.1.100, Android + Desktop)
 │   ├── dueblocker-chromium.zip     # Full Chromium ZIP (v2.5.1)
-│   ├── dueblocker-safari.zip       # Full Safari ZIP (v2.5.1)
-│   └── dueblocker-signed.xpi       # Legacy Mozilla-signed Firefox XPI (v2.0.0)
+│   └── dueblocker-safari.zip       # Full Safari ZIP (v2.5.1)
 ├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
