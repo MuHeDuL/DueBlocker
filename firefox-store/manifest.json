@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DueBlocker",
-  "version": "2.5.1.100",
+  "version": "2.5.2.100",
   "description": "Privacy & security shield: 30k offline DNR rules, Search Guard checkmarks, Live Logger & YouTube/FB/Spotify/Telegram cleaner.",
   "icons": {
     "16": "icons/icon16.png",
@@ -137,6 +137,24 @@
       "js": [
         "shared/config.js",
         "scripts/facebook-suite.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.x.com/*",
+        "*://x.com/*",
+        "*://*.twitter.com/*",
+        "*://twitter.com/*",
+        "*://*.reddit.com/*",
+        "*://reddit.com/*",
+        "*://*.instagram.com/*",
+        "*://instagram.com/*"
+      ],
+      "js": [
+        "shared/config.js",
+        "scripts/social-guard.js"
       ],
       "all_frames": false,
       "run_at": "document_start"

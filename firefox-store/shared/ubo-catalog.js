@@ -166,7 +166,7 @@
           id: 'ublock-cookies',
           name: 'uBlock filters – Cookie Notices',
           url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/refs/heads/master/filters/annoyances-cookies.txt',
-          defaultOn: false
+          defaultOn: true
         },
         {
           id: 'fanboy-cookiemonster',
@@ -228,6 +228,36 @@
           id: 'adguard-popup-overlays',
           name: 'AdGuard – Popup Overlays',
           url: 'https://filters.adtidy.org/extension/ublock/filters/19.txt',
+          defaultOn: true
+        },
+        {
+          id: 'adguard-mobile-app-banners',
+          name: 'AdGuard – Mobile App Banners',
+          url: 'https://filters.adtidy.org/extension/ublock/filters/20.txt',
+          defaultOn: true
+        },
+        {
+          id: 'adguard-other-annoyances',
+          name: 'AdGuard – Other Annoyances',
+          url: 'https://filters.adtidy.org/extension/ublock/filters/21.txt',
+          defaultOn: true
+        },
+        {
+          id: 'adguard-widgets',
+          name: 'AdGuard – Widgets',
+          url: 'https://filters.adtidy.org/extension/ublock/filters/22.txt',
+          defaultOn: true
+        },
+        {
+          id: 'easylist-notifications',
+          name: 'EasyList – Notifications',
+          url: 'https://ublockorigin.github.io/uAssetsCDN/thirdparties/easylist-notifications.txt',
+          defaultOn: true
+        },
+        {
+          id: 'easylist-newsletters',
+          name: 'EasyList – Newsletters',
+          url: 'https://ublockorigin.github.io/uAssetsCDN/thirdparties/easylist-newsletters.txt',
           defaultOn: true
         },
         {

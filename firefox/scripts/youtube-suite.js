@@ -237,8 +237,25 @@
     return Boolean(player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting')));
   };
 
+  const dismissEnforcementDialogs = (video) => {
+    if (!isSuiteActive() || !settings || !settings.features.youtubeAdBlocker) return false;
+    let removed = false;
+    for (const el of document.querySelectorAll('tp-yt-paper-dialog ytd-enforcement-message-view-model')) {
+      const dialog = el.closest('tp-yt-paper-dialog');
+      if (dialog) {
+        dialog.remove();
+        removed = true;
+      }
+    }
+    if (removed && video && video.paused) {
+      try { video.play().catch(() => {}); } catch (_) {}
+    }
+    return removed;
+  };
+
   const handleYouTubeAd = () => {
     const video = document.querySelector('video.html5-main-video, #movie_player video, video');
+    dismissEnforcementDialogs(video);
     const adActive = isSuiteActive() && settings.features.youtubeAdBlocker && isPlayerShowingAd();
 
     if (adActive) {
@@ -259,7 +276,7 @@
         } catch (_) {}
       }
       const skipBtns = document.querySelectorAll(
-        '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-container button'
+        '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-container button, .ytp-ad-overlay-close-button'
       );
       for (const btn of skipBtns) {
         if (btn && typeof btn.click === 'function') {
@@ -745,6 +762,7 @@
       }
       hookVideoElement();
       hookPlayerAdObserver();
+      dismissEnforcementDialogs(document.querySelector('video.html5-main-video, #movie_player video, video'));
       runIdle(() => {
         hideShortsChipsAndCount();
         applyDeArrowToDom();

@@ -53,6 +53,11 @@
             if (disabled) return true;
             if (!media) return false;
             if (isLiveStream(media)) return true;
+            try {
+                if (typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.isActive) {
+                    return true;
+                }
+            } catch (e) { /* ignore */ }
             try { if (media._wblockNoAutoplayUnlocked) return true; } catch (e) { /* ignore */ }
             try {
                 if (media.getAttribute && media.getAttribute('data-wblock-no-autoplay-unlocked') === '1') return true;

@@ -64,10 +64,16 @@
       return null;
     }
 
-    if (!body || !isAscii(body)) return null;
+    if (!body || body.length > 512 || !isAscii(body) || /[\s<>"]/.test(body)) return null;
 
-    // Parse options
+    // Require meaningful literal content in urlFilter so wildcard-only rules never block all sites/videos
+    const literal = body.replace(/[*^|]/g, '');
+    if (literal.length < 3 || /^https?:?\/?\/?$/i.test(literal)) return null;
+
+    // Parse options with strict allowlist (never turn response/scriptlet modifiers into DNR block rules)
     let domainType = null;
+    let hasDomainOpt = false;
+    let hasPositiveDomain = false;
     const resourceTypes = [];
     const excludedResourceTypes = [];
     const initiatorDomains = [];
@@ -81,13 +87,17 @@
           domainType = 'thirdParty';
         } else if (lower === '~third-party' || lower === 'first-party' || lower === '1p') {
           domainType = 'firstParty';
+        } else if (lower === 'important' || lower === 'match-case' || lower === '~match-case') {
+          // Safe priority/case hints
         } else if (lower.startsWith('domain=')) {
+          hasDomainOpt = true;
           const doms = tok.slice(7).split('|').map((x) => x.trim()).filter(Boolean);
           for (const d of doms) {
             if (d.startsWith('~')) {
               const clean = normalizeDomain(d.slice(1));
               if (DOMAIN_RE.test(clean)) excludedInitiatorDomains.push(clean);
             } else {
+              hasPositiveDomain = true;
               const clean = normalizeDomain(d);
               if (DOMAIN_RE.test(clean)) initiatorDomains.push(clean);
             }
@@ -96,9 +106,18 @@
           excludedResourceTypes.push(RESOURCE_TYPE_MAP[lower.slice(1)]);
         } else if (RESOURCE_TYPE_MAP[lower]) {
           resourceTypes.push(RESOURCE_TYPE_MAP[lower]);
+        } else {
+          // Reject unknown/response-modifying options (e.g. $hls=, $jsonprune=, $replace=, $redirect=, $csp=, $badfilter)
+          return null;
         }
-        // Ignore unsupported modifiers like important, badfilter, redirect, csp, etc.
       }
+    }
+
+    // Never turn a domain-scoped rule into a global rule if domain parsing yielded nothing
+    if (hasDomainOpt && hasPositiveDomain && initiatorDomains.length === 0) return null;
+    if (hasDomainOpt && initiatorDomains.length === 0 && excludedInitiatorDomains.length === 0) return null;
+    if (!isException && initiatorDomains.length === 0 && !literal.includes('.') && !literal.includes('/') && literal.length < 6) {
+      return null;
     }
 
     const condition = { urlFilter: body };
@@ -336,13 +355,23 @@
       }
     };
 
+    const capsReached = () => (
+      !statsOnly &&
+      networkBlock.length >= maxNetworkRules &&
+      networkAllow.length >= maxExceptions &&
+      globalCosmeticSeen.size >= maxGlobalCosmetic &&
+      domainCosmeticCount >= maxDomainCosmetic
+    );
+
     const sources = Array.isArray(rawSources) ? rawSources : [rawSources];
     for (let s = 0; s < sources.length; s++) {
+      if (capsReached()) break;
       const text = typeof sources[s] === 'string' ? sources[s] : '';
       if (!text) continue;
       let start = 0;
       const len = text.length;
       while (start < len) {
+        if (capsReached()) break;
         let end = text.indexOf('\n', start);
         if (end === -1) end = len;
         let slice = text.slice(start, end);
@@ -504,7 +533,7 @@
   };
 
   const YT_SAFE_INITIATORS = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'];
-  const YT_STALL_RISK_RE = /(?:doubleclick|googlesyndication|googleadservices|adservice\.google|2mdn|googleapis\.com|google-analytics|googletagmanager|youtube\.com|pagead)/i;
+  const YT_STALL_RISK_RE = /(?:doubleclick|googlesyndication|googleadservices|adservice\.google|2mdn|googleapis\.com|google-analytics|googletagmanager|youtube\.com|youtu\.be|googlevideo\.com|ytimg\.com|ggpht\.com|gstatic\.com|pagead)/i;
 
   const buildDnrRulesFromCompiled = (compiled, excludedDomains = []) => {
     if (!compiled) return [];

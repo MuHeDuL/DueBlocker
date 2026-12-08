@@ -1,23 +1,23 @@
-# DueBlocker (`v2.5.1`)
+# DueBlocker (`v2.5.2`)
 
 **Official Repository:** [https://github.com/MuHeDuL/DueBlocker](https://github.com/MuHeDuL/DueBlocker)
 
-A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v2.5.1`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — uniting **30,000 Built-In Offline DNR Rules**, **Malwarebytes-style Search Engine Safety Checkmarks**, **Live Network Logger with 1-Click Block/Allow**, **Anti-Fingerprinting Shield**, **Hover Link Unshortener & Safety Preview**, **Auto Cookie Banner Reject & Tab-Close Cleaner**, **uBlock Origin Categorized Filter Catalog**, **Sandboxed `.user.js` Userscripts Manager & `GM_*` Engine**, **Popunder, Click-Lock & Ad-Redirect Shield**, **Self-Learning Adaptive Engine + 200,000 Background Threat Cache**, **Full Bypass Paywalls Clean v4.4.9.2**, **YouTube / Facebook / Spotify Suites**, **Telegram Web Pro Downloader (Bulk ZIP Export, Restricted Documents/PDF/APK, Mixed Albums, Spoiler Auto-Reveal & Share)**, **Universal Login & Blur Unlocker**, and **Element Zapper**.
+A fast, lightweight, zero-dependency **Manifest V3** browser extension (**`v2.5.2`**) for **Chromium**, **Firefox / Gecko**, and **Safari** — uniting **30,000 Built-In Offline DNR Rules**, **Malwarebytes-style Search Engine Safety Checkmarks**, **Live Network Logger with 1-Click Block/Allow**, **Anti-Fingerprinting Shield**, **Hover Link Unshortener & Safety Preview**, **Auto Cookie Banner Reject & Tab-Close Cleaner**, **uBlock Origin Categorized Filter Catalog**, **Sandboxed `.user.js` Userscripts Manager & `GM_*` Engine**, **Popunder, Click-Lock & Ad-Redirect Shield**, **Self-Learning Adaptive Engine + 200,000 Background Threat Cache**, **Full Bypass Paywalls Clean v4.4.9.2**, **YouTube / Facebook / X / Reddit / Instagram / Spotify Suites**, **Telegram Web Pro Downloader (Bulk ZIP Export, Restricted Documents/PDF/APK, Mixed Albums, Spoiler Auto-Reveal & Share)**, **Universal Login & Blur Unlocker**, and **Element Zapper**.
 
 ---
 
-## Which Folder or Package Should I Use? (`v2.5.1` / `v2.5.1.100`)
+## Which Folder or Package Should I Use? (`v2.5.2` / `v2.5.2.100`)
 
 Pick the unpacked folder or package that matches your browser:
 
 | Browser | Folder (Unpacked) | Package File | Notes |
 | --- | --- | --- | --- |
-| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.1`) — Load `chromium/` via Developer Mode |
-| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.1`) — Turn off Brave Shields on YouTube to avoid double-blocking |
-| **Microsoft Edge / Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.1`) — Load `chromium/` via Developer Mode |
-| **Firefox / Android Firefox (AMO Store Edition)** | [`firefox-store/`](./firefox-store) | [`packages/dueblocker-firefox-store.xpi`](./packages/dueblocker-firefox-store.xpi) | **Store Edition (`v2.5.1.100`, Gecko ID `dueblocker-store@muhedul.dev`)** — Built for `addons.mozilla.org` public listing (Android & Desktop); omits BPC paywall & remote `userScripts` while preserving all Security, Adblock, uBO Filters, Logger, Search Guard, YouTube/FB/Spotify & Telegram Pro tools |
-| **Firefox / Zen / Floorp / LibreWolf / Waterfox (Full Edition)** | [`firefox/`](./firefox) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) | **Mozilla-Signed Full GitHub Edition (`v2.5.1`, Gecko ID `dueblocker@muhedul.dev`)** — Install permanently via `about:addons` → ⚙ → *Install Add-on From File...*, or load `firefox/manifest.json` in `about:debugging` |
-| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | Full Edition (`v2.5.1`) — Convert with Xcode on macOS; see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
+| **Google Chrome** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.2`) — Load `chromium/` via Developer Mode |
+| **Brave** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.2`) — Turn off Brave Shields on YouTube to avoid double-blocking |
+| **Microsoft Edge / Vivaldi / Opera / Arc** | [`chromium/`](./chromium) | [`packages/dueblocker-chromium.zip`](./packages/dueblocker-chromium.zip) | Full Edition (`v2.5.2`) — Load `chromium/` via Developer Mode |
+| **Firefox / Android Firefox (AMO Store Edition)** | [`firefox-store/`](./firefox-store) | [`packages/dueblocker-firefox-store.xpi`](./packages/dueblocker-firefox-store.xpi) | **Store Edition (`v2.5.2.100`, Gecko ID `dueblocker-store@muhedul.dev`)** — Built for `addons.mozilla.org` public listing (Android & Desktop); omits BPC paywall & remote `userScripts` while preserving all Security, Adblock, uBO Filters, Logger, Search Guard, YT/FB/Social/Spotify & Telegram Pro tools |
+| **Firefox / Zen / Floorp / LibreWolf / Waterfox (Full Edition)** | [`firefox/`](./firefox) | [`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi) | Full GitHub Edition (`firefox/` unpacked `v2.5.2`; `packages/dueblocker-signed.xpi` is `v2.5.1` Mozilla-signed permanent install via `about:addons` → ⚙ → *Install Add-on From File...*) |
+| **Safari (macOS / iOS)** | [`safari/`](./safari) | [`packages/dueblocker-safari.zip`](./packages/dueblocker-safari.zip) | Full Edition (`v2.5.2`) — Convert with Xcode on macOS; see [SAFARI_SETUP.md](./SAFARI_SETUP.md) |
 
 ---
 
@@ -51,7 +51,7 @@ cd DueBlocker
   1. Download **[`packages/dueblocker-signed.xpi`](./packages/dueblocker-signed.xpi)** (`v2.5.1`, Mozilla-signed, full feature suite including BPC & Userscripts).
   2. Open `about:addons` → Gear icon (⚙) → **Install Add-on From File...** → select **`packages/dueblocker-signed.xpi`**.
   3. Under `about:addons` → **DueBlocker** → **Permissions**, make sure **"Access your data for all websites"** is enabled.
-- **AMO Public Store Edition (`v2.5.1.100`, Firefox Desktop & Android):**
+- **AMO Public Store Edition (`v2.5.2.100`, Firefox Desktop & Android):**
   - Built into **`firefox-store/`** ([`packages/dueblocker-firefox-store.xpi`](./packages/dueblocker-firefox-store.xpi), Gecko ID `dueblocker-store@muhedul.dev`) specifically for `addons.mozilla.org` (AMO) public listing so you can search and install DueBlocker directly on **Firefox for Android** and Desktop without custom collections or `xpinstall.signatures.required`.
 - **Developer Unpacked Load (for local edits in `src/`):**
   1. Open `about:debugging#/runtime/this-firefox`.
@@ -215,15 +215,15 @@ Works on both **Telegram Web K** (`/k/`) and **Telegram Web A** (`/a/`), includi
 
 ```text
 DueBlocker/
-├── chromium/                       # Ready-to-load v2.5.1 Full Chromium build
-├── firefox/                        # Ready-to-load v2.5.1 Full Firefox / Gecko build
-├── firefox-store/                  # Ready-to-submit v2.5.1.100 Firefox AMO Store build (Android + Desktop)
-├── safari/                         # Ready-to-convert v2.5.1 Full Safari Xcode build
+├── chromium/                       # Ready-to-load v2.5.2 Full Chromium build
+├── firefox/                        # Ready-to-load v2.5.2 Full Firefox / Gecko build
+├── firefox-store/                  # Ready-to-submit v2.5.2.100 Firefox AMO Store build (Android + Desktop)
+├── safari/                         # Ready-to-convert v2.5.2 Full Safari Xcode build
 ├── packages/
 │   ├── dueblocker-signed.xpi       # Mozilla-signed Full Firefox XPI (v2.5.1, permanent install)
-│   ├── dueblocker-firefox-store.xpi # AMO Store Firefox XPI (v2.5.1.100, Android + Desktop)
-│   ├── dueblocker-chromium.zip     # Full Chromium ZIP (v2.5.1)
-│   └── dueblocker-safari.zip       # Full Safari ZIP (v2.5.1)
+│   ├── dueblocker-firefox-store.xpi # AMO Store Firefox XPI (v2.5.2.100, Android + Desktop)
+│   ├── dueblocker-chromium.zip     # Full Chromium ZIP (v2.5.2)
+│   └── dueblocker-safari.zip       # Full Safari ZIP (v2.5.2)
 ├── src/                            # Shared source files
 │   ├── manifest.base.json
 │   ├── background.js
@@ -252,8 +252,9 @@ DueBlocker/
 │   │   ├── search-guard.js         # Malwarebytes-style SERP safety checkmarks (Google/Bing/DDG/Brave/Yahoo)
 │   │   ├── site-cleaner.js         # Web ad cleaner, Paywall unlocker, Auto Cookie Reject, Hover Unshortener & Zapper
 │   │   ├── youtube-adblock-main.js # MAIN-world YouTube ad-data pruner
-│   │   ├── youtube-suite.js        # Shorts, SponsorBlock, DeArrow, RYD & focus UI cleaner
+│   │   ├── youtube-suite.js        # Shorts, SponsorBlock, DeArrow, RYD & enforcement dialog guard
 │   │   ├── facebook-suite.js       # Facebook Sponsored/Reels/Right-Rail ad blocker
+│   │   ├── social-guard.js         # Scoped X (Twitter), Reddit & Instagram Sponsored/Ad cleaner
 │   │   ├── spotify-adblock-main.js # MAIN-world Spotify Web ad-break neutralizer
 │   │   ├── spotify-suite.js        # Spotify Web auto-mute & Premium upsell cleaner
 │   │   ├── telegram-saver-main.js  # MAIN-world Telegram stream, MSE, doc, ZIP & share engine
@@ -266,7 +267,7 @@ DueBlocker/
 │   ├── options/
 │   └── icons/
 ├── build.py                        # Rebuilds chromium/, firefox/, firefox-store/, safari/, and packages/ from src/
-├── CHANGELOG.md                    # Complete release notes (v1.0.0 – v2.5.1)
+├── CHANGELOG.md                    # Complete release notes (v1.0.0 – v2.5.2)
 ├── SAFARI_SETUP.md                 # macOS / iOS Xcode conversion & Safari install guide
 ├── PRIVACY.md
 └── README.md
@@ -286,8 +287,9 @@ python3 build.py
 
 ## Recent Release Highlights
 
-See **[CHANGELOG.md](./CHANGELOG.md)** for full details across all versions (`v1.0.0` – `v2.5.1`).
+See **[CHANGELOG.md](./CHANGELOG.md)** for full details across all versions (`v1.0.0` – `v2.5.2`).
 
+- **`v2.5.2` (`v2.5.2.100` AMO Store Edition):** Added `BATCH=500` binary-split custom DNR sync (`background.js`), strict `$hls`/`$redirect`/wildcard rejection + `capsReached()` early stop + expanded `YT_STALL_RISK_RE` (`filter-engine.js`), `navigator.userActivation.isActive` autoplay fix (`no-autoplay-gate.js`), domain-scoped `social-guard.js` (X, Reddit, Instagram) + active YouTube anti-adblock dialog dismissal (`youtube-suite.js`), and expanded default annoyance filter lists (`ubo-catalog.js`).
 - **`v2.5.1` (`v2.5.1.100` AMO Store Edition):** Added separate **Firefox AMO Store Edition** (`firefox-store/` & `packages/dueblocker-firefox-store.xpi`, Gecko ID `dueblocker-store@muhedul.dev`) for public AMO listing on Desktop & Android (cleanly omits BPC paywall & remote `userScripts`, enforces `<132`-char description, and includes `homepage_url` link to this GitHub repo), alongside Full Edition SPA Search Guard & Telegram fixes.
 - **`v2.5.0`:** Added **Telegram Web Pro Upgrades** (CRC32 **Bulk Media Selection & `.zip` Export**, Restricted Document/PDF/APK direct capture, and **Spoiler Auto-Reveal**), **Malwarebytes-style Search Engine Checkmarks** (`search-guard.js` across Google, Bing, DuckDuckGo, Brave Search, Yahoo, Startpage, Ecosia), **Live Network & Shield Logger** with 1-click **Block / Allow** rules, **Anti-Fingerprinting Shield**, **Hover Link Unshortener & Safety Preview**, and **Auto Cookie Reject + Tab-Close Cookie Cleaner**.
 - **`v2.4.5` – `v2.4.8`:** Launched **Telegram Web Media, Video, File & Message Downloader + Share** (`web.telegram.org/k/` & `/a/`), resolved Firefox cross-world Xray `CustomEvent` serialization, restored single-click media viewer opening, fixed `206` chunked video truncation, and added 1-click **Album Batch Save (`⬇ All (N)`)** with automatic stream capture for mixed JPG + Video albums.

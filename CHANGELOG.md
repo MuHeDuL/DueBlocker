@@ -2,6 +2,17 @@
 
 All notable changes to **DueBlocker** are documented in this file.
 
+## [2.5.2] — 2026-12-08
+
+### Improved
+- **Binary-Split Custom DNR Sync (`src/background.js`):** Replaced single-rule fallback loops with `BATCH = 500` binary bisection (`applyChunk`), `quotaReached` early stop after `10` single failures, and `setTimeout(r, 0)` loop yielding so syncing large uBO filter lists stays fast and responsive.
+- **Stricter uBO → DNR Filter Validation & Performance (`src/shared/filter-engine.js`):**
+  - Enforced strict option allowlisting (rejects `$hls=`, `$jsonprune=`, `$replace=`, `$redirect=`, `$csp=`, `$badfilter`), `body.length <= 512`, `literal.length >= 3`, and malformed `domain=` guards so invalid rules never become unintended wildcard DNR blocks.
+  - Added `capsReached()` early parsing exit and expanded `YT_STALL_RISK_RE` (`youtu.be`, `googlevideo.com`, `ytimg.com`, `ggpht.com`, `gstatic.com`).
+- **Autoplay Gate User-Activation Fix (`src/scripts/no-autoplay-gate.js`):** Permitted immediate media playback when `navigator.userActivation.isActive` is true so manual user clicks are never blocked.
+- **Scoped Social Ad Guard & YouTube Enforcement Dismissal (`src/scripts/social-guard.js`, `src/scripts/youtube-suite.js`, `src/manifest.base.json`):** Added domain-scoped Sponsored/Promoted post blocking on X (`x.com`/`twitter.com`), Reddit (`reddit.com`), and Instagram (`instagram.com`) plus active removal & playback resume for YouTube anti-adblock enforcement dialogs (`ytd-enforcement-message-view-model`).
+- **Expanded Default Annoyance Filters (`src/shared/ubo-catalog.js`):** Enabled `uBlock filters – Cookie Notices` and added `AdGuard – Mobile App Banners`, `AdGuard – Other Annoyances`, `AdGuard – Widgets`, `EasyList – Notifications`, and `EasyList – Newsletters` as default-on catalog lists.
+
 ## [2.5.1] — 2026-12-07
 
 ### Added

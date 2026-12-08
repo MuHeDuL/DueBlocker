@@ -786,20 +786,35 @@
       } catch (_) {
         await dnr.updateDynamicRules({ removeRuleIds: oldCustomIds }).catch(() => {});
         let applied = 0;
-        const BATCH = 200;
-        for (let i = 0; i < addRules.length; i += BATCH) {
-          const slice = addRules.slice(i, i + BATCH);
+        let consecutiveSingleFailures = 0;
+        let quotaReached = false;
+
+        const applyChunk = async (chunk) => {
+          if (!chunk.length || quotaReached) return;
           try {
-            await dnr.updateDynamicRules({ addRules: slice });
-            applied += slice.length;
+            await dnr.updateDynamicRules({ addRules: chunk });
+            applied += chunk.length;
+            consecutiveSingleFailures = 0;
           } catch (_) {
-            for (const single of slice) {
-              try {
-                await dnr.updateDynamicRules({ addRules: [single] });
-                applied++;
-              } catch (_) {}
+            if (chunk.length === 1) {
+              consecutiveSingleFailures++;
+              if (consecutiveSingleFailures >= 10) {
+                quotaReached = true;
+              }
+              return;
+            }
+            const mid = Math.floor(chunk.length / 2);
+            await applyChunk(chunk.slice(0, mid));
+            if (!quotaReached) {
+              await applyChunk(chunk.slice(mid));
             }
           }
+        };
+
+        const BATCH = 500;
+        for (let i = 0; i < addRules.length && !quotaReached; i += BATCH) {
+          await applyChunk(addRules.slice(i, i + BATCH));
+          await new Promise((r) => setTimeout(r, 0));
         }
         return { activeRules: applied };
       }
