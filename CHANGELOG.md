@@ -4,6 +4,11 @@ All notable changes to **DueBlocker** are documented in this file.
 
 ## [2.5.2] — 2026-12-08
 
+### Fixed
+- **Firefox & Dashboard Freeze on Strict Focus Mode & Full Filter Imports (`src/background.js`, `src/shared/filter-engine.js`, `src/options/options.js`, `src/scripts/site-cleaner.js`):**
+  - Decoupled `syncCustomFilterDnrRules()` from `syncBrowserRules()` so toggling **Strict Focus Mode**, **Recommended**, `noAutoplay`, or layout switches no longer re-reads/recompiles 20+ MB of uBO lists or resets thousands of DNR rules (`buildCustomDnrSig` + `buildFilterStoreSig` skip identical re-syncs cleanly).
+  - Added chunked `parseFilterTextAsync()` / `compileAllEnabledFiltersAsync()` yielding every `3,500` lines (`setTimeout(..., 0)`), early cap-short-circuiting inside `processLine()`, cosmetic cache deduping, and direct `COSMETIC_CACHE_KEY` updates in tabs — preventing main-thread freezes when pulling all uBO filter lists.
+
 ### Improved
 - **Binary-Split Custom DNR Sync (`src/background.js`):** Replaced single-rule fallback loops with `BATCH = 500` binary bisection (`applyChunk`), `quotaReached` early stop after `10` single failures, and `setTimeout(r, 0)` loop yielding so syncing large uBO filter lists stays fast and responsive.
 - **Stricter uBO → DNR Filter Validation & Performance (`src/shared/filter-engine.js`):**

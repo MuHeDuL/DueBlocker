@@ -149,7 +149,7 @@
 
   const persistFilterStore = async (nextStore) => {
     if (!filtersApi) return nextStore;
-    suppressFiltersOnChangedUntil = Date.now() + 2000;
+    suppressFiltersOnChangedUntil = Date.now() + 8000;
     return filtersApi.saveFilterStore(nextStore);
   };
 
@@ -657,7 +657,8 @@
             showStatus(`Failed updating ${list.name}: ${(res && res.error) || 'Network error'}`);
             return;
           }
-          const parsed = filtersApi.parseFilterText(res.text, { statsOnly: true });
+          const parseAsync = filtersApi.parseFilterTextAsync || filtersApi.parseFilterText;
+          const parsed = await parseAsync(res.text, { statsOnly: true });
           list.rawText = res.text;
           list.stats = parsed.stats;
           list.updatedAt = Date.now();
@@ -719,7 +720,8 @@
     if (!res || !res.ok || !res.text) {
       throw new Error((res && res.error) || 'Network error');
     }
-    const parsed = filtersApi.parseFilterText(res.text, { statsOnly: true });
+    const parseAsync = filtersApi.parseFilterTextAsync || filtersApi.parseFilterText;
+    const parsed = await parseAsync(res.text, { statsOnly: true });
     const totalValid = parsed.stats.networkBlock + parsed.stats.networkAllow + parsed.stats.cosmetic;
     if (totalValid === 0) {
       throw new Error('No supported rules found');
@@ -905,8 +907,9 @@
           } catch (_) {}
         }
       }));
-      await new Promise((r) => setTimeout(r, 35));
+      await new Promise((r) => setTimeout(r, 45));
     }
+    if (btnEl) btnEl.textContent = 'Syncing DNR rules...';
     filterStore = await persistFilterStore(filterStore);
     const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
     renderFilters();
@@ -929,7 +932,8 @@
 
   const addFilterList = async ({ name, rawText, sourceType, sourceUrl = '' }) => {
     if (!filtersApi) return;
-    const parsed = filtersApi.parseFilterText(rawText, { statsOnly: true });
+    const parseAsync = filtersApi.parseFilterTextAsync || filtersApi.parseFilterText;
+    const parsed = await parseAsync(rawText, { statsOnly: true });
     const totalValid = parsed.stats.networkBlock + parsed.stats.networkAllow + parsed.stats.cosmetic;
     if (totalValid === 0) {
       showStatus('No valid filter rules found in that source.');
@@ -1676,7 +1680,8 @@
         const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: list.sourceUrl }).catch(() => null);
         if (res && res.ok) {
           list.rawText = res.text;
-          list.stats = filtersApi.parseFilterText(res.text, { statsOnly: true }).stats;
+          const parseAsync = filtersApi.parseFilterTextAsync || filtersApi.parseFilterText;
+          list.stats = (await parseAsync(res.text, { statsOnly: true })).stats;
           list.updatedAt = Date.now();
           updated++;
         }

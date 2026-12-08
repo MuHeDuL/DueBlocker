@@ -141,7 +141,7 @@
     };
   };
 
-  const parseFilterText = (rawSources, options = {}) => {
+  const createFilterParser = (options = {}) => {
     const networkBlock = [];
     const networkAllow = [];
     const globalCosmetic = [];
@@ -173,9 +173,14 @@
         return;
       }
 
+      const blockCapReached = !statsOnly && networkBlock.length >= maxNetworkRules;
+      const allowCapReached = !statsOnly && networkAllow.length >= maxExceptions;
+      const cosmeticCapReached = !statsOnly && globalCosmeticSeen.size >= maxGlobalCosmetic && domainCosmeticCount >= maxDomainCosmetic;
+
       // Cosmetic exception: domain#@#selector
       const excCosmIdx = line.indexOf('#@#');
       if (excCosmIdx !== -1 && !line.startsWith('# ')) {
+        if (cosmeticCapReached) return;
         const domainsPart = line.slice(0, excCosmIdx).trim();
         const selector = line.slice(excCosmIdx + 3).trim();
         if (selector && !selector.startsWith('^') && !selector.includes(':has-text(') && !selector.includes('+js(')) {
@@ -200,6 +205,7 @@
       // Cosmetic hiding: ##selector or domain1,domain2##selector
       const cosmIdx = line.indexOf('##');
       if (cosmIdx !== -1 && !line.startsWith('# ')) {
+        if (cosmeticCapReached) return;
         const domainsPart = line.slice(0, cosmIdx).trim();
         const selector = line.slice(cosmIdx + 2).trim();
         // Skip uBO procedural/scriptlet syntax (+js, :has-text, :upward, :style, ^script)
@@ -243,7 +249,7 @@
                 }
               }
             }
-          } else {
+          } else if (domainCosmeticCount < maxDomainCosmetic) {
             for (let t = 0; t < domTokens.length; t++) {
               const tok = domTokens[t].trim();
               if (!tok || tok.startsWith('~')) continue;
@@ -270,13 +276,35 @@
         return;
       }
 
+      // Fast skip if both network block & allow caps are already reached
+      if (blockCapReached && allowCapReached) {
+        return;
+      }
+
       // Strip inline hosts comment
       const hashIdx = line.indexOf(' #');
       const cleanedLine = (hashIdx !== -1 ? line.slice(0, hashIdx) : line).trim();
       if (!cleanedLine) return;
 
-      const blockCapReached = !statsOnly && networkBlock.length >= maxNetworkRules;
-      const allowCapReached = !statsOnly && networkAllow.length >= maxExceptions;
+      // Network exception rule: @@...
+      if (cleanedLine.startsWith('@@')) {
+        if (allowCapReached) return;
+        const rule = parseNetworkRule(cleanedLine, true);
+        if (rule) {
+          if (statsOnly) {
+            netAllowCount++;
+          } else if (!seenNetwork.has(rule.key)) {
+            seenNetwork.add(rule.key);
+            networkAllow.push(rule);
+            netAllowCount++;
+          }
+        } else {
+          ignored++;
+        }
+        return;
+      }
+
+      if (blockCapReached) return;
 
       // Hosts file format: 0.0.0.0 example.com or 127.0.0.1 example.com
       if (
@@ -290,7 +318,7 @@
           if (host && host !== 'localhost' && host !== 'localhost.localdomain' && DOMAIN_RE.test(host)) {
             if (statsOnly) {
               netBlockCount++;
-            } else if (!blockCapReached) {
+            } else {
               const rule = parseNetworkRule(`||${host}^`, false);
               if (rule && !seenNetwork.has(rule.key)) {
                 seenNetwork.add(rule.key);
@@ -309,7 +337,7 @@
       if (!cleanedLine.includes('/') && !cleanedLine.includes('$') && !cleanedLine.includes('*') && DOMAIN_RE.test(cleanedLine)) {
         if (statsOnly) {
           netBlockCount++;
-        } else if (!blockCapReached) {
+        } else {
           const host = normalizeDomain(cleanedLine);
           const rule = parseNetworkRule(`||${host}^`, false);
           if (rule && !seenNetwork.has(rule.key)) {
@@ -321,26 +349,7 @@
         return;
       }
 
-      // Network exception rule: @@...
-      if (cleanedLine.startsWith('@@')) {
-        if (statsOnly) {
-          if (parseNetworkRule(cleanedLine, true)) netAllowCount++;
-          else ignored++;
-        } else if (!allowCapReached) {
-          const rule = parseNetworkRule(cleanedLine, true);
-          if (rule && !seenNetwork.has(rule.key)) {
-            seenNetwork.add(rule.key);
-            networkAllow.push(rule);
-            netAllowCount++;
-          } else {
-            ignored++;
-          }
-        }
-        return;
-      }
-
       // Standard ABP/uBO network block rule
-      if (blockCapReached) return;
       const rule = parseNetworkRule(cleanedLine, false);
       if (rule) {
         if (statsOnly) {
@@ -363,61 +372,98 @@
       domainCosmeticCount >= maxDomainCosmetic
     );
 
+    const finalize = () => {
+      const domainCosmeticObj = {};
+      let finalDomCount = 0;
+      if (!statsOnly) {
+        for (const [dom, set] of Object.entries(domainCosmetic)) {
+          domainCosmeticObj[dom] = Array.from(set);
+          finalDomCount += domainCosmeticObj[dom].length;
+        }
+      } else {
+        finalDomCount = domainCosmeticCount;
+      }
+
+      const domainExcludeObj = {};
+      let finalExcCount = 0;
+      if (!statsOnly) {
+        for (const [dom, set] of Object.entries(domainCosmeticExclude)) {
+          domainExcludeObj[dom] = Array.from(set);
+          finalExcCount += domainExcludeObj[dom].length;
+        }
+      } else {
+        finalExcCount = cosmeticExceptionCount;
+      }
+
+      return {
+        networkBlock,
+        networkAllow,
+        globalCosmetic,
+        domainCosmetic: domainCosmeticObj,
+        domainCosmeticExclude: domainExcludeObj,
+        stats: {
+          totalLines,
+          networkBlock: statsOnly ? netBlockCount : networkBlock.length,
+          networkAllow: statsOnly ? netAllowCount : networkAllow.length,
+          cosmetic: globalCosmeticSeen.size + finalDomCount,
+          cosmeticException: finalExcCount,
+          ignored
+        }
+      };
+    };
+
+    return { processLine, capsReached, finalize };
+  };
+
+  const parseFilterText = (rawSources, options = {}) => {
+    const parser = createFilterParser(options);
     const sources = Array.isArray(rawSources) ? rawSources : [rawSources];
     for (let s = 0; s < sources.length; s++) {
-      if (capsReached()) break;
+      if (parser.capsReached()) break;
       const text = typeof sources[s] === 'string' ? sources[s] : '';
       if (!text) continue;
       let start = 0;
       const len = text.length;
       while (start < len) {
-        if (capsReached()) break;
+        if (parser.capsReached()) break;
         let end = text.indexOf('\n', start);
         if (end === -1) end = len;
         let slice = text.slice(start, end);
         if (slice.endsWith('\r')) slice = slice.slice(0, -1);
-        processLine(slice);
+        parser.processLine(slice);
         start = end + 1;
       }
     }
+    return parser.finalize();
+  };
 
-    const domainCosmeticObj = {};
-    let finalDomCount = 0;
-    if (!statsOnly) {
-      for (const [dom, set] of Object.entries(domainCosmetic)) {
-        domainCosmeticObj[dom] = Array.from(set);
-        finalDomCount += domainCosmeticObj[dom].length;
+  const parseFilterTextAsync = async (rawSources, options = {}) => {
+    const parser = createFilterParser(options);
+    const sources = Array.isArray(rawSources) ? rawSources : [rawSources];
+    const CHUNK_LINES = Number.isFinite(options.chunkLines) ? options.chunkLines : 3500;
+    let processedSinceYield = 0;
+    for (let s = 0; s < sources.length; s++) {
+      if (parser.capsReached()) break;
+      const text = typeof sources[s] === 'string' ? sources[s] : '';
+      if (!text) continue;
+      let start = 0;
+      const len = text.length;
+      while (start < len) {
+        if (parser.capsReached()) break;
+        let end = text.indexOf('\n', start);
+        if (end === -1) end = len;
+        let slice = text.slice(start, end);
+        if (slice.endsWith('\r')) slice = slice.slice(0, -1);
+        parser.processLine(slice);
+        start = end + 1;
+        processedSinceYield++;
+        if (processedSinceYield >= CHUNK_LINES) {
+          processedSinceYield = 0;
+          await new Promise((r) => setTimeout(r, 0));
+        }
       }
-    } else {
-      finalDomCount = domainCosmeticCount;
     }
-
-    const domainExcludeObj = {};
-    let finalExcCount = 0;
-    if (!statsOnly) {
-      for (const [dom, set] of Object.entries(domainCosmeticExclude)) {
-        domainExcludeObj[dom] = Array.from(set);
-        finalExcCount += domainExcludeObj[dom].length;
-      }
-    } else {
-      finalExcCount = cosmeticExceptionCount;
-    }
-
-    return {
-      networkBlock,
-      networkAllow,
-      globalCosmetic,
-      domainCosmetic: domainCosmeticObj,
-      domainCosmeticExclude: domainExcludeObj,
-      stats: {
-        totalLines,
-        networkBlock: statsOnly ? netBlockCount : networkBlock.length,
-        networkAllow: statsOnly ? netAllowCount : networkAllow.length,
-        cosmetic: globalCosmeticSeen.size + finalDomCount,
-        cosmeticException: finalExcCount,
-        ignored
-      }
-    };
+    return parser.finalize();
   };
 
   const getFilterStore = async () => {
@@ -464,7 +510,7 @@
     return null;
   };
 
-  const compileAllEnabledFilters = (store, options = {}) => {
+  const collectEnabledChunks = (store) => {
     const chunks = [];
     // Parse user custom rules first so personal rules are never crowded out by caps
     if (store && typeof store.myFilters === 'string' && store.myFilters.trim()) {
@@ -477,11 +523,25 @@
         }
       }
     }
-    return parseFilterText(chunks, {
+    return chunks;
+  };
+
+  const compileAllEnabledFilters = (store, options = {}) => {
+    return parseFilterText(collectEnabledChunks(store), {
       maxNetworkRules: Number.isFinite(options.maxNetworkRules) ? options.maxNetworkRules : CUSTOM_DNR_MAX_RULES + 1000,
       maxExceptions: Number.isFinite(options.maxExceptions) ? options.maxExceptions : 1500,
       maxGlobalCosmetic: Number.isFinite(options.maxGlobalCosmetic) ? options.maxGlobalCosmetic : 4000,
       maxDomainCosmetic: Number.isFinite(options.maxDomainCosmetic) ? options.maxDomainCosmetic : 18000
+    });
+  };
+
+  const compileAllEnabledFiltersAsync = (store, options = {}) => {
+    return parseFilterTextAsync(collectEnabledChunks(store), {
+      maxNetworkRules: Number.isFinite(options.maxNetworkRules) ? options.maxNetworkRules : CUSTOM_DNR_MAX_RULES + 500,
+      maxExceptions: Number.isFinite(options.maxExceptions) ? options.maxExceptions : 1000,
+      maxGlobalCosmetic: Number.isFinite(options.maxGlobalCosmetic) ? options.maxGlobalCosmetic : 1800,
+      maxDomainCosmetic: Number.isFinite(options.maxDomainCosmetic) ? options.maxDomainCosmetic : 10000,
+      chunkLines: Number.isFinite(options.chunkLines) ? options.chunkLines : 3500
     });
   };
 
@@ -575,11 +635,13 @@
     CUSTOM_DNR_MAX_RULES,
     DEFAULT_FILTER_STORE,
     parseFilterText,
+    parseFilterTextAsync,
     getFilterStore,
     saveFilterStore,
     saveCosmeticCache,
     getCosmeticCache,
     compileAllEnabledFilters,
+    compileAllEnabledFiltersAsync,
     getCosmeticCssForHost,
     buildDnrRulesFromCompiled
   };

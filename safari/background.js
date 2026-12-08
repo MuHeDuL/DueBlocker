@@ -735,7 +735,27 @@
 
   let customDnrSyncQueue = Promise.resolve();
   let customFilterSyncTimer = null;
-  const syncCustomFilterDnrRules = () => {
+  let lastCustomDnrSig = null;
+  let lastCustomRuleCount = 0;
+  let lastCosmeticCacheSig = null;
+
+  const buildCustomDnrSig = (s) => JSON.stringify({
+    enabled: Boolean(s && s.enabled),
+    customFiltersEnabled: Boolean(s && s.features && s.features.customFiltersEnabled !== false),
+    disabledSites: s && Array.isArray(s.disabledSites) ? s.disabledSites : []
+  });
+
+  const buildFilterStoreSig = (store) => {
+    if (!store) return '';
+    const myStr = typeof store.myFilters === 'string' ? store.myFilters : '';
+    const mySig = `${myStr.length}:${myStr.slice(0, 48)}:${myStr.slice(-48)}`;
+    const lists = Array.isArray(store.lists)
+      ? store.lists.map((l) => `${l && l.id}:${l && l.enabled !== false ? 1 : 0}:${l && l.updatedAt ? l.updatedAt : 0}:${l && l.rawText ? l.rawText.length : 0}`)
+      : [];
+    return `${mySig}|${lists.join(',')}`;
+  };
+
+  const syncCustomFilterDnrRules = (force = false) => {
     if (customFilterSyncTimer) {
       clearTimeout(customFilterSyncTimer);
       customFilterSyncTimer = null;
@@ -748,6 +768,38 @@
       }
 
       const settings = cachedSettings || await getSettings();
+      const customSig = buildCustomDnrSig(settings);
+      const wantCustom = Boolean(settings.enabled && settings.features.customFiltersEnabled !== false);
+      if (!wantCustom) {
+        if (!force && lastCustomDnrSig === `OFF|${customSig}`) {
+          return { activeRules: 0, skipped: true };
+        }
+        const existingRules = typeof dnr.getDynamicRules === 'function'
+          ? await dnr.getDynamicRules().catch(() => [])
+          : [];
+        const minId = filtersApi.CUSTOM_DNR_START_ID;
+        const maxId = minId + filtersApi.CUSTOM_DNR_MAX_RULES;
+        const oldCustomIds = existingRules
+          .map((r) => r.id)
+          .filter((id) => id >= minId && id < maxId);
+        if (lastCosmeticCacheSig !== 'EMPTY') {
+          await filtersApi.saveCosmeticCache(null);
+          lastCosmeticCacheSig = 'EMPTY';
+        }
+        if (oldCustomIds.length > 0) {
+          await dnr.updateDynamicRules({ removeRuleIds: oldCustomIds }).catch(() => {});
+        }
+        lastCustomDnrSig = `OFF|${customSig}`;
+        lastCustomRuleCount = 0;
+        return { activeRules: 0 };
+      }
+
+      const store = await filtersApi.getFilterStore();
+      const fullSig = `ON|${customSig}|${buildFilterStoreSig(store)}`;
+      if (!force && fullSig === lastCustomDnrSig) {
+        return { activeRules: lastCustomRuleCount, skipped: true };
+      }
+
       const existingRules = typeof dnr.getDynamicRules === 'function'
         ? await dnr.getDynamicRules().catch(() => [])
         : [];
@@ -757,38 +809,45 @@
         .map((r) => r.id)
         .filter((id) => id >= minId && id < maxId);
 
-      const wantCustom = Boolean(settings.enabled && settings.features.customFiltersEnabled !== false);
-      if (!wantCustom) {
-        await filtersApi.saveCosmeticCache(null);
-        if (oldCustomIds.length > 0) {
-          await dnr.updateDynamicRules({ removeRuleIds: oldCustomIds }).catch(() => {});
-        }
-        return { activeRules: 0 };
+      const dynamicCap = Number(dnr.MAX_NUMBER_OF_DYNAMIC_RULES);
+      const maxCustomAllowed = Number.isFinite(dynamicCap) && dynamicCap > 500
+        ? Math.min(filtersApi.CUSTOM_DNR_MAX_RULES, dynamicCap - 250)
+        : filtersApi.CUSTOM_DNR_MAX_RULES;
+
+      const compileFn = typeof filtersApi.compileAllEnabledFiltersAsync === 'function'
+        ? filtersApi.compileAllEnabledFiltersAsync
+        : filtersApi.compileAllEnabledFilters;
+
+      const compiled = await compileFn(store, {
+        maxNetworkRules: maxCustomAllowed + 250,
+        maxExceptions: 1000,
+        maxGlobalCosmetic: 1800,
+        maxDomainCosmetic: 10000
+      });
+
+      const cosSig = `${(compiled.globalCosmetic || []).length}:${Object.keys(compiled.domainCosmetic || {}).length}:${compiled.stats ? compiled.stats.cosmetic : 0}`;
+      if (cosSig !== lastCosmeticCacheSig) {
+        await filtersApi.saveCosmeticCache(compiled);
+        lastCosmeticCacheSig = cosSig;
       }
 
-      const store = await filtersApi.getFilterStore();
-      const compiled = filtersApi.compileAllEnabledFilters(store, {
-        maxNetworkRules: filtersApi.CUSTOM_DNR_MAX_RULES + 500,
-        maxExceptions: 1200,
-        maxGlobalCosmetic: 3500,
-        maxDomainCosmetic: 15000
-      });
-      await filtersApi.saveCosmeticCache(compiled);
       const excluded = (settings.disabledSites || [])
         .map((s) => normalizeHost(s))
         .filter(Boolean);
-      const addRules = filtersApi.buildDnrRulesFromCompiled(compiled, excluded);
+      const addRules = filtersApi.buildDnrRulesFromCompiled(compiled, excluded).slice(0, maxCustomAllowed);
 
+      let activeCount = 0;
       try {
         await dnr.updateDynamicRules({
           removeRuleIds: oldCustomIds,
           addRules
         });
-        return { activeRules: addRules.length };
+        activeCount = addRules.length;
       } catch (_) {
         await dnr.updateDynamicRules({ removeRuleIds: oldCustomIds }).catch(() => {});
         let applied = 0;
         let consecutiveSingleFailures = 0;
+        let totalSingleFailures = 0;
         let quotaReached = false;
 
         const applyChunk = async (chunk) => {
@@ -800,26 +859,31 @@
           } catch (_) {
             if (chunk.length === 1) {
               consecutiveSingleFailures++;
-              if (consecutiveSingleFailures >= 10) {
+              totalSingleFailures++;
+              if (consecutiveSingleFailures >= 10 || totalSingleFailures >= 35) {
                 quotaReached = true;
               }
               return;
             }
             const mid = Math.floor(chunk.length / 2);
             await applyChunk(chunk.slice(0, mid));
+            await new Promise((r) => setTimeout(r, 0));
             if (!quotaReached) {
               await applyChunk(chunk.slice(mid));
             }
           }
         };
 
-        const BATCH = 500;
+        const BATCH = 250;
         for (let i = 0; i < addRules.length && !quotaReached; i += BATCH) {
           await applyChunk(addRules.slice(i, i + BATCH));
           await new Promise((r) => setTimeout(r, 0));
         }
-        return { activeRules: applied };
+        activeCount = applied;
       }
+      lastCustomDnrSig = fullSig;
+      lastCustomRuleCount = activeCount;
+      return { activeRules: activeCount };
     }).catch(() => ({ activeRules: 0 }));
     return customDnrSyncQueue;
   };
@@ -1258,13 +1322,13 @@
           // Fallback: if any rule shape isn't supported by an older runtime, clear ours and retry individually
           try {
             await dnr.updateDynamicRules({ removeRuleIds: ALL_DNR_RULE_IDS });
+            let n = 0;
             for (const rule of addRules) {
               await dnr.updateDynamicRules({ addRules: [rule] }).catch(() => {});
+              if (++n % 25 === 0) await new Promise((r) => setTimeout(r, 0));
             }
           } catch (_) {}
         }
-
-        await syncCustomFilterDnrRules();
       }
 
       // 2. MAIN-world script registration (GPC + No-Autoplay Gate)
@@ -1402,6 +1466,7 @@
     api.runtime.onStartup.addListener(() => {
       setupContextMenu();
       syncBrowserRules();
+      syncCustomFilterDnrRules();
     });
   }
 
@@ -1415,6 +1480,13 @@
         }
         if (buildRulesConfigSig(ch.newValue) !== buildRulesConfigSig(ch.oldValue)) {
           syncBrowserRules();
+        }
+        if (buildCustomDnrSig(ch.newValue) !== buildCustomDnrSig(ch.oldValue)) {
+          if (customFilterSyncTimer) clearTimeout(customFilterSyncTimer);
+          customFilterSyncTimer = setTimeout(() => {
+            customFilterSyncTimer = null;
+            syncCustomFilterDnrRules();
+          }, 250);
         }
         if (cachedSettings && cachedSettings.enabled && cachedSettings.features && cachedSettings.features.threatFeedSync) {
           maybeAutoSyncThreatFeeds();
@@ -2033,7 +2105,7 @@
         return fetchBpcUrl(request.url, request.options);
       }
       case 'wblock:filters:sync': {
-        const res = await syncCustomFilterDnrRules();
+        const res = await syncCustomFilterDnrRules(true);
         return { ok: true, activeRules: res ? res.activeRules : 0 };
       }
       case 'wblock:filters:fetchUrl': {
@@ -2194,6 +2266,7 @@
   // Initial sync on worker/script start
   setupContextMenu();
   syncBrowserRules();
+  syncCustomFilterDnrRules();
   if (!isStoreEdition) syncImportedUserscripts();
   maybeAutoSyncThreatFeeds();
 

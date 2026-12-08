@@ -1495,7 +1495,13 @@
         currentLearning = learner.mergeLearning(changes[learner.LEARNING_KEY].newValue);
         applyStyles();
       } else if (areaName === 'local' && filtersApi && (changes[filtersApi.COSMETIC_CACHE_KEY] || changes[filtersApi.FILTERS_STORAGE_KEY])) {
-        if (changes[filtersApi.COSMETIC_CACHE_KEY] || changes[filtersApi.FILTERS_STORAGE_KEY]) {
+        if (changes[filtersApi.COSMETIC_CACHE_KEY] && changes[filtersApi.COSMETIC_CACHE_KEY].newValue) {
+          compiledCustomFilters = changes[filtersApi.COSMETIC_CACHE_KEY].newValue;
+          applyCustomFilterStyles();
+        } else if (changes[filtersApi.COSMETIC_CACHE_KEY] && !changes[filtersApi.COSMETIC_CACHE_KEY].newValue) {
+          compiledCustomFilters = { globalCosmetic: [], domainCosmetic: {}, domainCosmeticExclude: {} };
+          applyCustomFilterStyles();
+        } else if (changes[filtersApi.FILTERS_STORAGE_KEY]) {
           refreshCustomFilters();
         }
       }
