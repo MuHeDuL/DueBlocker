@@ -64,7 +64,7 @@
       return null;
     }
 
-    if (!body || body.length > 512 || !isAscii(body) || /[\s<>"]/.test(body)) return null;
+    if (!body || body.length > 512 || !isAscii(body) || /[\s<>"{}\\`]/.test(body)) return null;
 
     // Require meaningful literal content in urlFilter so wildcard-only rules never block all sites/videos
     const literal = body.replace(/[*^|]/g, '');

@@ -2103,7 +2103,7 @@
         return fetchBpcUrl(request.url, request.options);
       }
       case 'wblock:filters:sync': {
-        const res = await syncCustomFilterDnrRules(true);
+        const res = await syncCustomFilterDnrRules(Boolean(request && request.force));
         return { ok: true, activeRules: res ? res.activeRules : 0 };
       }
       case 'wblock:filters:fetchUrl': {

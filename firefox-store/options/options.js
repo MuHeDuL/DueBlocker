@@ -153,6 +153,15 @@
     return filtersApi.saveFilterStore(nextStore);
   };
 
+  const syncFiltersInBackground = (prefixMsg, { force = false } = {}) => {
+    showStatus(`${prefixMsg} (syncing DNR rules...)`);
+    api.runtime.sendMessage({ action: 'wblock:filters:sync', force }).then((res) => {
+      if (res && typeof res.activeRules === 'number') {
+        showStatus(`${prefixMsg} (${formatNum(res.activeRules)} DNR rules active).`);
+      }
+    }).catch(() => {});
+  };
+
   const debounce = (fn, wait = 130) => {
     let timer = null;
     return (...args) => {
@@ -663,9 +672,8 @@
           list.stats = parsed.stats;
           list.updatedAt = Date.now();
           filterStore = await persistFilterStore(filterStore);
-          await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
           renderFilters();
-          showStatus(`Updated "${list.name}".`);
+          syncFiltersInBackground(`Updated "${list.name}"`);
         });
         actions.appendChild(refBtn);
       }
@@ -819,9 +827,8 @@
             try {
               await fetchAndEnableCatalogItem(item);
               filterStore = await persistFilterStore(filterStore);
-              await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
               renderFilters();
-              showStatus(`Updated "${item.name}".`);
+              syncFiltersInBackground(`Updated "${item.name}"`);
             } catch (err) {
               showStatus(`Failed to update "${item.name}": ${err.message}`, true);
               refBtn.disabled = false;
@@ -837,10 +844,8 @@
             if (current) {
               current.enabled = true;
               filterStore = await persistFilterStore(filterStore);
-              const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
               renderFilters();
-              const active = syncRes && typeof syncRes.activeRules === 'number' ? ` (${formatNum(syncRes.activeRules)} DNR active)` : '';
-              showStatus(`Enabled "${item.name}"${active}.`);
+              syncFiltersInBackground(`Enabled "${item.name}"`);
             } else {
               cb.disabled = true;
               statusTag.textContent = 'Fetching...';
@@ -848,10 +853,9 @@
               try {
                 const entry = await fetchAndEnableCatalogItem(item);
                 filterStore = await persistFilterStore(filterStore);
-                const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
                 renderFilters();
                 const net = (entry.stats.networkBlock || 0) + (entry.stats.networkAllow || 0);
-                showStatus(`Enabled "${item.name}" (${formatNum(net)} net, ${formatNum(entry.stats.cosmetic || 0)} cos${syncRes && typeof syncRes.activeRules === 'number' ? ` · ${formatNum(syncRes.activeRules)} DNR` : ''}).`);
+                syncFiltersInBackground(`Enabled "${item.name}" (${formatNum(net)} net, ${formatNum(entry.stats.cosmetic || 0)} cos)`);
               } catch (err) {
                 cb.checked = false;
                 cb.disabled = false;
@@ -862,9 +866,8 @@
           } else if (current) {
             current.enabled = false;
             filterStore = await persistFilterStore(filterStore);
-            await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
             renderFilters();
-            showStatus(`Disabled "${item.name}".`);
+            syncFiltersInBackground(`Disabled "${item.name}"`);
           }
         });
 
@@ -909,16 +912,14 @@
       }));
       await new Promise((r) => setTimeout(r, 45));
     }
-    if (btnEl) btnEl.textContent = 'Syncing DNR rules...';
+    if (btnEl) btnEl.textContent = 'Saving lists...';
     filterStore = await persistFilterStore(filterStore);
-    const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
     renderFilters();
     if (btnEl) {
       btnEl.disabled = false;
       btnEl.textContent = orig;
     }
-    const active = syncRes && typeof syncRes.activeRules === 'number' ? ` · ${formatNum(syncRes.activeRules)} DNR rules active` : '';
-    showStatus(`Enabled ${okCount}/${listsToLoad.length} uBlock lists${active}.`);
+    syncFiltersInBackground(`Enabled ${okCount}/${listsToLoad.length} uBlock lists`);
   };
   if (uboDefaultsBtn) {
     uboDefaultsBtn.addEventListener('click', () => enableCatalogListsBatch(uboCatalogData.flatMap((g) => g.lists).filter((l) => l.defaultOn), uboDefaultsBtn));
@@ -958,10 +959,8 @@
       filterStore.lists.unshift(entry);
     }
     filterStore = await persistFilterStore(filterStore);
-    const syncRes = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
     renderFilters();
-    const activeDnr = syncRes && typeof syncRes.activeRules === 'number' ? ` (${syncRes.activeRules} DNR rules active)` : '';
-    showStatus(`Imported "${entry.name}": ${parsed.stats.networkBlock + parsed.stats.networkAllow} network, ${parsed.stats.cosmetic} cosmetic${activeDnr}.`);
+    syncFiltersInBackground(`Imported "${entry.name}": ${parsed.stats.networkBlock + parsed.stats.networkAllow} network, ${parsed.stats.cosmetic} cosmetic`);
   };
 
   const handleFilterFile = async (file) => {
@@ -1674,30 +1673,34 @@
         return;
       }
       updateAllListsBtn.disabled = true;
-      updateAllListsBtn.textContent = 'Updating...';
       let updated = 0;
-      for (const list of urlLists) {
-        const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: list.sourceUrl }).catch(() => null);
-        if (res && res.ok) {
-          list.rawText = res.text;
-          const parseAsync = filtersApi.parseFilterTextAsync || filtersApi.parseFilterText;
-          list.stats = (await parseAsync(res.text, { statsOnly: true })).stats;
-          list.updatedAt = Date.now();
-          updated++;
-        }
+      const CONCURRENCY = 4;
+      const parseAsync = filtersApi.parseFilterTextAsync || filtersApi.parseFilterText;
+      for (let i = 0; i < urlLists.length; i += CONCURRENCY) {
+        const batch = urlLists.slice(i, i + CONCURRENCY);
+        updateAllListsBtn.textContent = `Updating ${Math.min(i + batch.length, urlLists.length)}/${urlLists.length}...`;
+        await Promise.all(batch.map(async (list) => {
+          const res = await api.runtime.sendMessage({ action: 'wblock:filters:fetchUrl', url: list.sourceUrl }).catch(() => null);
+          if (res && res.ok) {
+            list.rawText = res.text;
+            list.stats = (await parseAsync(res.text, { statsOnly: true })).stats;
+            list.updatedAt = Date.now();
+            updated++;
+          }
+        }));
+        await new Promise((r) => setTimeout(r, 35));
       }
       filterStore = await persistFilterStore(filterStore);
-      await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => {});
       updateAllListsBtn.disabled = false;
       updateAllListsBtn.textContent = 'Update URL Lists';
       renderFilters();
-      showStatus(`Updated ${updated} of ${urlLists.length} URL filter list(s).`);
+      syncFiltersInBackground(`Updated ${updated} of ${urlLists.length} URL filter list(s)`);
     });
   }
 
   if (syncFiltersBtn) {
     syncFiltersBtn.addEventListener('click', async () => {
-      const res = await api.runtime.sendMessage({ action: 'wblock:filters:sync' }).catch(() => null);
+      const res = await api.runtime.sendMessage({ action: 'wblock:filters:sync', force: true }).catch(() => null);
       showStatus(`Filter rules synced (${res && typeof res.activeRules === 'number' ? res.activeRules : 0} active DNR rules).`);
     });
   }
